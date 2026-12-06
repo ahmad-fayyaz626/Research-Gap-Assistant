@@ -1,94 +1,62 @@
-# SPEC-001 — Research Discovery Engine
+# 001 — Research Discovery
 
-- **Status:** Draft for review
-- **Date:** 2026-12-06
-- **Architecture component:** Engine 1 — Research Discovery
+**Status:** Approved for the first Engine 1 release.
 
-This specification follows the [Hybrid Architecture](../../Hybrid_Architecture.md) and the agreed feature scope in the request. The [earlier architecture blueprint](../../Research_Gap_Assistant_Agentic_Architecture_v2.pdf) provides context for query planning, provenance, and ranking. The repository inspection did not find Spec Kit configuration, a constitution, `AGENTS.md`, project-wide requirements, a technology-stack document, or shared data models. The contracts below describe feature behavior for review. Project-wide conformance remains to be checked when those documents are available.
+**Outcome.** Given a research idea and explicit constraints, produce a ranked, traceable shortlist of unique studies for document acquisition. A researcher can see how the idea was interpreted, which queries ran, why each study was selected, and where search coverage was incomplete.
 
-Start here for the behavior the team is agreeing to. Read [plan.md](plan.md) for the proposed design, [tasks.md](tasks.md) for implementation order and handoffs, and [verification.md](verification.md) for the checks and review gate.
+## Scope and boundaries
 
-## Feature overview and objectives
+This feature delivers three-source discovery in milestone 3 in the [roadmap](../../ROADMAP.md). Every valid search run targets OpenAlex, Semantic Scholar, and arXiv under one shared budget. Follow the [architecture](../../ARCHITECTURE.md) for session isolation, model access, study identity, and shared budgets.
 
-Given a research idea, the engine identifies what the user wants to investigate, derives research concepts and search queries, and returns a deduplicated list of relevant scholarly works from OpenAlex. It targets 20–30 papers when enough relevant works are available within the search limits. The result also shows what was searched and which limits or missing information affected coverage.
-
-The output is the input to document processing. A discovery run establishes which papers were found within its search scope. Claims about research gaps or novelty belong to later stages.
-
-## Scope
-
-**In scope**
-
-- Validate the research idea and identify the topic, central concepts, and explicit constraints.
-- Generate topic-aligned search queries, collect OpenAlex results, and record the search scope.
-- Normalize metadata, reconcile duplicate records, rank eligible papers by relevance, and report coverage.
-- Return usable partial results when available and distinguish them from completed searches with few or zero matches.
-
-**Out of scope**
-
-- PDF acquisition, full-text extraction, paper analysis, embeddings for the downstream RAG index, knowledge graph construction, gap discovery, and evidence verification.
-- UI behavior, API endpoints, storage design, provider credentials, and ranking or query-generation algorithms. Implementation choices belong in `plan.md`.
-- Additional literature providers and claims of exhaustive coverage or global research novelty.
-
-## User stories
-
-| ID | User story |
+| Boundary | Responsibility |
 | --- | --- |
-| RD-US-01 | As a researcher, I want papers relevant to my idea so I can start reviewing the literature. |
-| RD-US-02 | As a researcher, I want feedback on unusable input so I can correct it. |
-| RD-US-03 | As a reviewer, I want distinct papers and honest metadata. |
-| RD-US-04 | As a researcher, I want to know whether a short list reflects sparse results or an interrupted search. |
-| RD-US-05 | As a researcher, I want useful feedback when OpenAlex is unavailable or limiting requests. |
-| RD-US-06 | As a downstream consumer, I want a stable identity and provenance for each paper so I can locate the source. |
-
-## Functional requirements
-
-| ID | Requirement |
-| --- | --- |
-| RD-FR-001 | Validate the idea before searching. Reject missing, blank, or malformed input with an actionable reason. Request clarification when the engine cannot establish a usable search intent. |
-| RD-FR-002 | Preserve the original idea and derive a concise intent and key concepts. Distinguish explicit user constraints from inferred concepts, synonyms, and scope. |
-| RD-FR-003 | Generate one or more relevant search queries traceable to the intent and concepts. Any search refinement or broadening used in a run must preserve explicit constraints and be visible in the search summary. |
-| RD-FR-004 | Retrieve candidate records from OpenAlex within the run limits. Record attempted queries, applied filters, outcomes, and the retrieval time for returned records. |
-| RD-FR-005 | Normalize paper identity and bibliographic metadata into the output contract. Preserve provider-supplied identifiers and source links. Represent missing values explicitly and never invent bibliographic details, access status, or abstracts. |
-| RD-FR-006 | Consolidate records with the same OpenAlex work ID or equivalent normalized DOI when identity evidence is consistent. Preserve the contributing query and record references. Keep ambiguous matches separate and surface materially conflicting identity data. |
-| RD-FR-007 | Rank eligible distinct papers by relevance to the original idea and its constraints. Exclude candidates that violate explicit eligibility constraints or fail the agreed relevance policy. Missing optional metadata alone does not make a paper irrelevant. |
-| RD-FR-008 | Return a ranked list of 20–30 relevant papers when at least 20 eligible, distinct candidates are available within run limits. Return all eligible papers when fewer than 20 are available, with the reason for the shortfall. |
-| RD-FR-009 | Distinguish successful completion, completed search with insufficient results, partial coverage, provider or processing failure, invalid input, and clarification needed. An OpenAlex error, timed-out query, or exhausted limit must be visible and must not be reported as a confirmed absence of papers. |
-| RD-FR-010 | Give downstream document processing a stable reference for each returned paper, its source, and any available access metadata. Keep discovery provenance visible at paper and run level. |
-
-## Non-functional requirements
-
-| ID | Requirement |
-| --- | --- |
-| RD-NFR-001 | Bound elapsed time, query attempts, retries, and candidate volume per run. When a limit interrupts coverage, identify it in the outcome. Numerical limits are pending review. |
-| RD-NFR-002 | Respect provider rate-limit signals and any supplied retry delay. Stop within the run budget and distinguish recoverable interruptions from failures that need configuration or input changes. |
-| RD-NFR-003 | Treat ideas and retrieved metadata as untrusted data. They must not change permissions, execution limits, or tool destinations. Exclude credentials and secrets from returned error information. |
-| RD-NFR-004 | Make ranking and coverage reviewable using ranks, applied constraints, source references, and query outcomes. Under fixed candidates and settings, tied records must have a stable order. |
+| Job runner → discovery | Supply the session, job, constraints, configuration, and remaining budgets. The existing worker owns execution, progress delivery, and checkpoints. |
+| Planner and controller | Interpret the idea and propose queries or revisions. The controller validates the proposals, preserves constraints, and authorizes bounded searches. |
+| Discovery provider | Accept a query, filters, and page budget. Return source records, pagination state, and explicit search outcomes. Each adapter handles its source’s metadata, access requirements, pagination, and transport errors. A frozen fixture can implement the same contract. |
+| Normalisation, identity, and ranking | Map source records to comparable fields, resolve study/version identity, evaluate eligibility, and rank unique studies against the original objective. |
+| Discovery → acquisition | Publish ordered study IDs, exact source/version references, available document locations, and coverage. PDF download, legal access checks for acquisition, parsing, passage retrieval, content extraction, and gap reasoning belong downstream. Discovery consumes no attempted-study slots. |
 
 ## Inputs and outputs
 
-These are logical data requirements. Field names, types, and transport representations are deferred to the shared contracts and implementation plan.
+**Inputs.** Session and job IDs, original idea, optional user constraints (including dates and language), evaluation settings, initial selection target (default 25), and configured limits for calls, pages, tokens, retries, and elapsed time. English applies to the initial evaluation. A run with no date constraint searches without a publication-year cutoff.
 
-| Item | Required information |
+**Outputs.** Persist a session-scoped discovery result containing:
+
+- The original idea, interpreted objective, explicit constraints, inferred search terms, query history, and reasons for revisions or stopping.
+- Normalised bibliographic records and provenance linking each hit to the provider, provider work ID, query, and retrieval time. Retain the available DOI, title, authors, publication date and precision, language, venue, publication type, known review status, abstract, version relationships, and access locations.
+- An ordered shortlist with stable study IDs, associated version IDs, relevance score or ranking basis, metadata used, and any limitations. Preserve exclusions and ambiguous duplicate matches with reasons.
+- Coverage counts for retrieved hits, distinct provider records, resolved studies, and selected studies. Record skipped records, failed or truncated requests, remaining shortfall, and completion status. Keep search completion distinct from selection size: a completed search can return zero, and an interrupted search can already contain 25 eligible studies.
+
+## Functional requirements
+
+| ID | Required behaviour |
 | --- | --- |
-| Research request | The original research idea as text. Supported constraints must remain distinguishable from inferred scope. Separately supplied filters are pending review. |
-| Search intent | Interpreted objective, key concepts, explicit constraints, and any inferred synonyms or scope used for searching. |
-| Ranked paper | Stable source identity, provider source reference, rank, contributing query references, and normalized title, authors, venue, publication year, DOI, abstract, and access information where supplied. Missing values remain identifiable. Return only records whose source identity can be traced. |
-| Discovery result | Outcome and reason, interpreted intent and ordered papers when available, attempted queries and filters, query outcomes, retrieval timing, and any coverage limitations. Invalid input and clarification responses include a reason and what the user can correct. |
+| RD-01 | Validate the idea and constraints before external calls. Return an actionable input error for empty text or contradictory dates. Extract the research problem, concepts, and stated context, preserving the user's wording. Record synonyms and inferred methods separately from hard constraints. Apply the clarification policy below. |
+| RD-02 | Generate a bounded set of distinct academic queries covering core terminology and plausible scholarly synonyms. Associate each query with the facet it explores. Inspect returned counts and relevance. When results are sparse or off-topic, revise inferred terms within budget; preserve explicit constraints. Stop on sufficient coverage, exhausted budget, or repeated queries with no progress. |
+| RD-03 | Search all three sources through their adapters. Give each an initial search opportunity before spending the remaining budget on retries or extra pages. Record each source’s actual filters, outcomes, and any unattempted searches. Apply explicit constraints locally when the provider cannot enforce them. Keep unverifiable constrained records identifiable and outside the confirmed shortlist. |
+| RD-04 | Normalise identifiers, dates, publication types, and available abstract text while retaining source identities. Preserve unknown values and original date precision. Missing abstracts permit title-based ranking. Missing DOI permits identification by provider ID. Missing access locations do not establish that a study is irrelevant or inaccessible. Never infer peer review from the presence of a DOI. |
+| RD-05 | Collapse repeated IDs within their provider namespace. Match equivalent normalised DOIs and verified external identifiers across sources. Group a recognized preprint and publication under one study while retaining both versions and their provenance. Flag ambiguous title/author matches for review without automatically merging them. Preserve all query-to-record links after deduplication. |
+| RD-06 | Rank eligible studies by topical relevance to the original idea using available title and abstract text. Proposed baseline: local Sentence Transformers similarity with a stable study-ID tie break. Record ranker version, text fields used, and score. Flag title-only rankings. Exclude records lacking rankable text or traceable identity with a recorded reason. |
+| RD-07 | Select in descending relevance order from the pooled, deduplicated studies up to one run-wide target. A shortfall after bounded search yields a smaller list and explanation. Never pad it with duplicates or records known to be irrelevant. The acquisition stage retains the shared ceiling of 45 attempted studies across initial and verification work. |
+| RD-08 | Bound retries for timeouts, rate limiting, and temporary provider errors. Respect provider retry guidance within the remaining time. Surface permanent request or credential errors without repeated retries. Keep usable earlier pages on later failure. Continue with healthy providers and label incomplete coverage even when the target is met. An outage across all three before any successful page yields failed coverage. Three completed empty searches yield complete coverage with zero selections. Apply the planner fallback below if needed. |
+| RD-09 | Publish stage progress and persist results through the session-scoped job/storage interfaces. On replay, reuse committed work and preserve identity, provenance, and usage without double-counting. Record calls and elapsed time, plus model tokens and estimated cost where applicable. Protect credentials and keep private inputs out of routine logs. |
 
-## Dependencies and constraints
+## Acceptance criteria
 
-- OpenAlex is the required source for discovery. Provider availability, metadata coverage, and rate limits constrain the result.
-- Initial domain is AI and computer science. Enforcement for borderline or interdisciplinary topics is pending review.
-- Document processing consumes the ranked paper records and available access metadata. Discovery does not require a downloadable PDF.
-- The list describes matches found under the recorded queries and limits. A complete run means the planned search finished within scope.
+Exercise these cases through the discovery stage with frozen provider responses, a controlled planner, and a fixed ranking configuration. Live smoke checks exercise each provider separately.
 
-## Open decisions for review
-
-| ID | Decision needed |
+| Case | Observable result |
 | --- | --- |
-| RD-OPEN-01 | What input length limits, structured filters, work types, languages, and date constraints must the first release support? How should the engine handle interdisciplinary requests? |
-| RD-OPEN-02 | What qualifies a result as relevant enough to return, what Precision@10 threshold is acceptable, and how should evaluation score fewer than ten results? |
-| RD-OPEN-03 | Should preprints and published versions with different identifiers count as distinct papers, or should confirmed versions be grouped? What evidence is sufficient to group them? |
-| RD-OPEN-04 | What search, candidate, retry, and time limits apply? Must sparse results trigger query expansion, and should valid input have a fallback if intent or query generation fails? |
-| RD-OPEN-05 | Can abstract or access metadata be omitted from the downstream handoff when absent, and what canonical identifier and coverage status vocabulary will the shared data models require? |
-| RD-OPEN-06 | Where are the approved constitution, agent instructions, requirements, technology stack, and shared data models, and do they add constraints to this specification? |
+| Intent and revision (RD-01–03) | An idea with explicit dates yields distinct topical queries within those dates. A sparse first response leads to a revised query using a synonym. An unconstrained run adds no date filter. Empty input and reversed dates trigger zero external calls. |
+| Metadata gaps (RD-03–06) | A title-only record with a provider ID and no DOI is rankable and labelled. A record with unknown year stays outside an explicitly date-limited shortlist. A metadata record missing usable ranking text is counted with a skip reason. Unknown review status stays unknown. |
+| Study identity (RD-05) | A fixture contains a repeated hit across two queries, DOI spelling variants, a linked preprint/publication pair, and two unrelated papers with similar titles. Repeated hits and linked versions each yield one study slot, both versions remain inspectable, and the unrelated papers remain separate. |
+| Ranking and selection (RD-06–07) | In a labelled fixture with more than 30 eligible studies, a directly relevant paper outranks a known off-topic distractor. The shortlist returns the configured number when enough relevant studies exist. Replaying the frozen run preserves order, including ties. Report Precision@K against team labels for pilot calibration. |
+| Shortfall and failures (RD-02–03, RD-07–08) | Seven eligible studies after exhausting bounded search yield seven selections. Successful empty searches report zero results. A rate limit followed by success recovers within budget. A permanent credential error stops calls that require those credentials while the other adapters continue. A timeout after a successful page preserves that page and marks incomplete coverage. |
+| Source resilience (RD-03, RD-05, RD-07–08) | Rotate the failed source and then the sole healthy source. In each case rank the union of usable pages, report each source’s outcome, and mark coverage partial. If the same study is returned by all three, select it once and retain three provenance links. Test all three failing before any successful page and all three succeeding with no hits. |
+| Recovery and isolation (RD-09) | Resume after a committed page. No duplicate hits, study memberships, charges for committed calls, or shortlist entries appear. A second session cannot retrieve the first session's results. Discovery leaves attempted and successfully analysed counters unchanged. |
+
+## Approved defaults
+
+1. **Selection size.** Target 25 studies across all sources by default, configurable from 20 to 30. A target of 30 leaves up to 15 additional unique acquisition attempts under the global cap.
+2. **Ambiguous intent.** Ask a focused clarification question before searching when interpretations would materially change the corpus.
+3. **Planner outage.** After bounded retries, use deterministic keywords from the original idea, preserve explicit filters, and label the degraded search.

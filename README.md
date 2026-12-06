@@ -1,11 +1,23 @@
 # Research Gap Discovery Assistant
-## System Architecture
 
-The system combines direct LLM analysis, retrieval-augmented generation, knowledge graphs, and evidence verification to find and assess potential research gaps.
+A single-user, local AI course project for investigating possible research gaps in AI and Computer Science. A researcher enters an idea, examines what the selected literature establishes, and sees how each proposed gap fares when the assistant actively searches for counterexamples. A retained gap is a conclusion about the examined corpus at a recorded search date. Worldwide novelty remains unknown.
 
-## Project documentation
+## What a run delivers
 
-- [Architecture guide](docs/architecture/README.md) covers the system flow, directory blueprint, technology stack, and design decisions.
-- [Product vision](docs/product/product-vision.md) defines the intended users and semester demo.
-- [Team conventions](docs/conventions.md) explain the spec-driven workflow and review gates.
-- [SPEC-001](specs/001-research-discovery/spec.md) is the current feature for team review.
+1. A ranked set of studies from OpenAlex, Semantic Scholar, and arXiv, with publication details, access status, and separate counts of attempted and successfully analysed studies.
+2. A comparison matrix and knowledge graph linking paper-level findings to identifiable passages.
+3. A dashboard with candidate gaps, suggested research questions, supporting and conflicting evidence, revisions, decisions, and coverage limitations. The researcher can follow a claim back to the cited version of the paper.
+
+The default run selects about 25 initial studies and proposes up to five gaps. The critic shares a limited search budget across all candidates. English-language research is the initial evaluation scope. User-supplied dates are preserved, with no default publication-year cutoff.
+
+## Course deliverables
+
+The project delivers both the dashboard and a controlled comparison of four systems: basic LLM, standard RAG, fixed sequential workflow, and adaptive agentic workflow. The primary experiment tests whether adaptive decisions improve gap assessment at a comparable resource budget. Team members label examples and review results independently where feasible. The design uses pretrained models and local embeddings. It requires no custom model training.
+
+## Project status and documents
+
+Architecture approved; implementation has yet to begin. Each module starts with a short specification, plan, and task list.
+
+- [Architecture](ARCHITECTURE.md) defines data flow, evidence rules, limits, and evaluation controls.
+- [Roadmap](ROADMAP.md) orders implementation by dependency and gives an acceptance check for each milestone.
+- [Agent instructions](AGENTS.md) describe how to make and verify repository changes.
