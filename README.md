@@ -16,8 +16,8 @@ The project delivers both the dashboard and a controlled comparison of four syst
 
 ## Project status and documents
 
-Architecture approved; implementation has yet to begin. Each module starts with a short specification, plan, and task list.
+The approved project baseline is [ARCHITECTURE.md](ARCHITECTURE.md). Each module starts with a feature specification, implementation plan, and task list. For the course demo, follow one candidate from a cited passage through a counter-search to the critic’s decision.
 
-- [Architecture](ARCHITECTURE.md) defines data flow, evidence rules, limits, and evaluation controls.
+- The [Engine 1 specification](specs/001-research-discovery/spec.md) defines discovery across OpenAlex, Semantic Scholar, and arXiv. Its [plan](specs/001-research-discovery/plan.md) and [tasks](specs/001-research-discovery/tasks.md) describe the proposed implementation and acceptance checks.
 - [Roadmap](ROADMAP.md) orders implementation by dependency and gives an acceptance check for each milestone.
 - [Agent instructions](AGENTS.md) describe how to make and verify repository changes.

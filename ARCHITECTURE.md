@@ -1,5 +1,7 @@
 # Approved architecture
 
+This document is the project baseline. The [Engine 1 specification](specs/001-research-discovery/spec.md) defines the first feature against it. The original diagram and blueprint provide design history.
+
 ## Runtime and data ownership
 
 React and TypeScript submit a research idea and constraints to FastAPI. The API persists the session and queued job in SQLite and returns their IDs immediately. The browser polls for stage, progress, coverage, and completion status. One separate local worker from the same codebase executes one analysis at a time. LangGraph coordinates the research workflow inside that worker.
@@ -55,6 +57,8 @@ Advance the session's corpus version when new evidence is committed. Update the 
 Persist committed stage checkpoints in SQLite. Resume interrupted jobs from the last committed stage. Use stable keys, idempotent writes, and unique study-attempt records so replay can finish partial work across files, SQLite, and Chroma. Reserve shared budget before dispatch. An interrupted external call may already have incurred cost: record the unresolved attempt before any bounded retry.
 
 ## Privacy and evaluation
+
+Treat research ideas, provider records, and paper text as untrusted input. The controller chooses permitted tool destinations and enforces budgets. Validate document download destinations and redirects and bound transfer size and duration. Keep credentials in backend configuration and render external text safely in the dashboard.
 
 Hosted inference can transmit research ideas, queries, and selected paper passages to the configured model service. Make that data flow visible before use. Local embeddings run on-device. Academic searches transmit queries to the selected discovery providers even with local inference. Keep secrets and raw private inputs out of routine logs.
 
