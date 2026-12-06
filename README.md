@@ -16,6 +16,8 @@ The project delivers both the dashboard and a controlled comparison of four syst
 
 ## Project status and documents
 
+Start with the [Milestone 1 walkthrough](specs/000-research-foundation/verification.md). It shows how to run the shared data checks and what the job runner teammate can build on next.
+
 The approved project baseline is [ARCHITECTURE.md](ARCHITECTURE.md). Each module starts with a feature specification, implementation plan, and task list. For the course demo, follow one candidate from a cited passage through a counter-search to the critic’s decision.
 
 - The [Engine 1 specification](specs/001-research-discovery/spec.md) defines discovery across OpenAlex, Semantic Scholar, and arXiv. Its [plan](specs/001-research-discovery/plan.md) and [tasks](specs/001-research-discovery/tasks.md) describe the proposed implementation and acceptance checks.

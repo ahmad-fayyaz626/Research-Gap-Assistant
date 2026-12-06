@@ -1,0 +1,228 @@
+{
+  "id": "edge-latency-v1",
+  "session": {
+    "id": "session-demo",
+    "idea": "How is inference latency evaluated on a Raspberry Pi 4 for this edge benchmark?",
+    "language": "en"
+  },
+  "studies": [
+    {
+      "id": "benchmark",
+      "title": "Synthetic edge benchmark"
+    },
+    {
+      "id": "desktop",
+      "title": "Synthetic desktop evaluation"
+    },
+    {
+      "id": "counterexample",
+      "title": "Synthetic Raspberry Pi follow-up"
+    }
+  ],
+  "versions": [
+    {
+      "id": "benchmark-v1",
+      "study_id": "benchmark",
+      "kind": "preprint",
+      "providers": [
+        {
+          "provider": "arxiv",
+          "work_id": "fixture-preprint"
+        }
+      ]
+    },
+    {
+      "id": "benchmark-v2",
+      "study_id": "benchmark",
+      "kind": "published",
+      "peer_reviewed": true,
+      "providers": [
+        {
+          "provider": "openalex",
+          "work_id": "fixture-published"
+        }
+      ]
+    },
+    {
+      "id": "desktop-v1",
+      "study_id": "desktop",
+      "kind": "unknown",
+      "providers": [
+        {
+          "provider": "semantic_scholar",
+          "work_id": "fixture-desktop"
+        }
+      ]
+    },
+    {
+      "id": "followup-v1",
+      "study_id": "counterexample",
+      "kind": "published",
+      "providers": [
+        {
+          "provider": "openalex",
+          "work_id": "fixture-counterexample"
+        }
+      ]
+    }
+  ],
+  "documents": [
+    {
+      "id": "benchmark-preprint",
+      "session_id": "session-demo",
+      "version_id": "benchmark-v1",
+      "availability": "full_text",
+      "parsing": "parsed",
+      "pages": [
+        "The benchmark measured accuracy but did not report latency on a Raspberry Pi 4."
+      ]
+    },
+    {
+      "id": "benchmark-publication",
+      "session_id": "session-demo",
+      "version_id": "benchmark-v2",
+      "availability": "full_text",
+      "parsing": "parsed",
+      "pages": [
+        "The benchmark measured accuracy but did not report latency on a Raspberry Pi 4."
+      ]
+    },
+    {
+      "id": "desktop-abstract",
+      "session_id": "session-demo",
+      "version_id": "desktop-v1",
+      "availability": "abstract_only",
+      "parsing": "not_attempted",
+      "abstract": "The study reports accuracy on a desktop CPU."
+    },
+    {
+      "id": "followup-paper",
+      "session_id": "session-demo",
+      "version_id": "followup-v1",
+      "availability": "full_text",
+      "parsing": "parsed",
+      "pages": [
+        "The same benchmark measured median inference latency over 100 runs on a Raspberry Pi 4."
+      ]
+    }
+  ],
+  "passages": [
+    {
+      "id": "reported-limitation",
+      "study_id": "benchmark",
+      "document_id": "benchmark-publication",
+      "page": 1,
+      "start": 0,
+      "end": 79,
+      "quote": "The benchmark measured accuracy but did not report latency on a Raspberry Pi 4."
+    },
+    {
+      "id": "desktop-finding",
+      "study_id": "desktop",
+      "document_id": "desktop-abstract",
+      "start": 0,
+      "end": 44,
+      "quote": "The study reports accuracy on a desktop CPU."
+    },
+    {
+      "id": "known-counterexample",
+      "study_id": "counterexample",
+      "document_id": "followup-paper",
+      "page": 1,
+      "start": 0,
+      "end": 87,
+      "quote": "The same benchmark measured median inference latency over 100 runs on a Raspberry Pi 4."
+    }
+  ],
+  "corpora": [
+    {
+      "id": "starting-v1",
+      "document_ids": [
+        "benchmark-preprint",
+        "benchmark-publication",
+        "desktop-abstract"
+      ]
+    },
+    {
+      "id": "expanded-v2",
+      "document_ids": [
+        "benchmark-preprint",
+        "benchmark-publication",
+        "desktop-abstract",
+        "followup-paper"
+      ]
+    }
+  ],
+  "starting_corpus_id": "starting-v1",
+  "discoverable_corpus_id": "expanded-v2",
+  "extractions": [
+    {
+      "study_id": "benchmark",
+      "field": "Raspberry Pi 4 latency reported",
+      "status": "explicit_negative",
+      "value": "The benchmark did not report latency on a Raspberry Pi 4.",
+      "examined_passage_ids": [
+        "reported-limitation"
+      ],
+      "evidence_ids": [
+        "reported-limitation"
+      ]
+    },
+    {
+      "study_id": "desktop",
+      "field": "Sample size",
+      "status": "unreported",
+      "examined_passage_ids": [
+        "desktop-finding"
+      ]
+    },
+    {
+      "study_id": "desktop",
+      "field": "Evaluation platform",
+      "status": "supported",
+      "value": "Desktop CPU",
+      "examined_passage_ids": [
+        "desktop-finding"
+      ],
+      "evidence_ids": [
+        "desktop-finding"
+      ]
+    }
+  ],
+  "revisions": [
+    {
+      "id": "gap-v1",
+      "gap_id": "latency-gap",
+      "corpus_id": "starting-v1",
+      "claim": "Inference latency on a Raspberry Pi 4 has not been measured for this benchmark.",
+      "rationale": "The initial benchmark reports no latency measurement on this device; this is a candidate to check.",
+      "question": "Has anyone measured inference latency on a Raspberry Pi 4 for this benchmark?",
+      "evidence_ids": [
+        "reported-limitation"
+      ]
+    }
+  ],
+  "decisions": [
+    {
+      "revision_id": "gap-v1",
+      "corpus_id": "starting-v1",
+      "outcome": "uncertain",
+      "supporting_ids": [
+        "reported-limitation"
+      ],
+      "reason": "One paper's omission is insufficient to establish that all related work omitted the measurement."
+    },
+    {
+      "revision_id": "gap-v1",
+      "corpus_id": "expanded-v2",
+      "outcome": "reject",
+      "supporting_ids": [
+        "reported-limitation"
+      ],
+      "conflicting_ids": [
+        "known-counterexample"
+      ],
+      "reason": "The follow-up measures the same benchmark on the same device and contradicts the claim."
+    }
+  ]
+}

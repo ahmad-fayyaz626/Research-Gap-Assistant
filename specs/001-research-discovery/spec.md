@@ -2,6 +2,14 @@
 
 **Status:** Approved for the first Engine 1 release.
 
+## Start here
+
+Engine 1 takes a research idea, searches OpenAlex, Semantic Scholar, and arXiv, and gives your teammate one ranked list of studies to process. It explains which searches ran and what might be missing. It does not download or analyze the papers.
+
+1. [Milestone 1](../000-research-foundation/spec.md) establishes the shared data and offline examples.
+2. Milestone 2 adds the local job runner.
+3. Milestone 3 builds Engine 1 and connects it to that runner. Start with the [task list](tasks.md) once its prerequisites are ready. Use the [plan](plan.md) for detail when you reach a task.
+
 **Outcome.** Given a research idea and explicit constraints, produce a ranked, traceable shortlist of unique studies for document acquisition. A researcher can see how the idea was interpreted, which queries ran, why each study was selected, and where search coverage was incomplete.
 
 ## Scope and boundaries
