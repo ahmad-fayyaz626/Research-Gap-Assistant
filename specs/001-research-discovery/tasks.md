@@ -1,8 +1,8 @@
 # Engine 1 — implementation tasks
 
-**Status:** Awaiting approval to implement. Use the [plan](plan.md) for contracts and boundaries and the [specification](spec.md) for RD-01 through RD-09.
+**Status:** Offline implementation tested. Live verification and team review remain open. Use the [plan](plan.md) for design, the [specification](spec.md) for RD-01 through RD-09, and the [verification record](verification.md) for the actual files, commands, and results. The table below describes the original task breakdown. Related checks were grouped by provider, ranking, and workflow in the delivered suite.
 
-Tasks are listed in dependency order. Each names a focused verification file under `tests/discovery/`. Run a file from the repository root with `python -m pytest tests/discovery/<filename> -q`. Use the [plan's verification commands](plan.md#testing-and-verification) for the marked model and live checks.
+Tasks are listed in dependency order. For runnable tests, follow the [verification commands](verification.md#reproduce).
 
 | Task | Depends on | Deliverable and pass condition | Verification file |
 | --- | --- | --- | --- |

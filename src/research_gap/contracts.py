@@ -7,6 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_vali
 
 Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 SourceText = Annotated[str, StringConstraints(min_length=1)]
+Language = Annotated[str, StringConstraints(strip_whitespace=True, pattern=r"^[A-Za-z]{2,3}$")]
 
 
 class Contract(BaseModel):
@@ -18,7 +19,7 @@ class ResearchSession(Contract):
     idea: Text
     date_from: date | None = None
     date_to: date | None = None
-    language: Text | None = None
+    language: Language | None = None
 
     @model_validator(mode="after")
     def check_dates(self) -> Self:

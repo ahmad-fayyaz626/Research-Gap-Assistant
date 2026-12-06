@@ -1,16 +1,17 @@
 from datetime import date
 from typing import Literal, Self
 
-from pydantic import model_validator
+from pydantic import Field, model_validator
 
-from ..contracts import Contract, Text
+from ..contracts import Contract, Language, Text
+from ..discovery.contracts import DiscoveryResult
 
 
 class SubmitResearch(Contract):
     idea: Text
     date_from: date | None = None
     date_to: date | None = None
-    language: Text | None = None
+    language: Language | None = None
 
     @model_validator(mode="after")
     def validate_range(self) -> Self:
@@ -22,6 +23,10 @@ class SubmitResearch(Contract):
 class JobIds(Contract):
     session_id: str
     job_id: str
+
+
+class ClarificationAnswer(Contract):
+    answer: Text = Field(max_length=500)
 
 
 class FixtureResult(Contract):
@@ -36,11 +41,14 @@ class FixtureResult(Contract):
 
 
 class JobView(JobIds):
-    status: Literal["queued", "running", "completed", "failed"]
+    status: Literal["queued", "running", "completed", "failed", "awaiting_clarification"]
     stage: str
     completed_steps: int
     total_steps: int = 2
-    coverage: Literal["fixture_only"] = "fixture_only"
+    coverage: Literal["fixture_only", "pending", "complete", "partial", "failed", "clarification"] = "fixture_only"
     selected_studies: int = 0
+    provider_calls: int = 0
+    committed_search_pages: int = 0
     result: FixtureResult | None = None
     error: str | None = None
+    discovery: DiscoveryResult | None = None

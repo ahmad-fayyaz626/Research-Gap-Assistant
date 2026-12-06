@@ -1,8 +1,10 @@
 # Engine 1 — Research Discovery implementation plan
 
-**Status:** Proposed for approval. The [feature specification](spec.md) is approved. Its recommended choices apply here: target 25 unique studies by default (configurable from 20 to 30 inclusive), ask for clarification when interpretations would materially change the corpus, and use a labelled keyword fallback after planner retries are exhausted.
+**Status:** Implemented for offline review. The [verification record](verification.md) has the actual file map, commands, and live checks still open. Target 25 unique studies by default (configurable from 20 to 30 inclusive), ask for clarification when interpretations would materially change the corpus, and use a labelled keyword fallback after planner retries are exhausted.
 
 ## Delivery boundary
+
+For the worker integration, keep the existing fixture mode and add an explicit discovery mode. Use the same session and job IDs, a SQLite record for each reserved external attempt, and a separate discovery result. Use a configurable Ollama model as the first planner backend and a configured, locally cached Sentence Transformers model for ranking. When the planner is unavailable, apply the approved keyword fallback and disclose it. The offline suite substitutes model responses and scoring without requiring model downloads.
 
 Implement a discovery stage callable by the local worker. It accepts a session-bound request and returns a durable, ranked selection for acquisition. This increment includes OpenAlex, Semantic Scholar, and arXiv. Each adapter implements the same contract. Merge their usable records into a single study pool.
 

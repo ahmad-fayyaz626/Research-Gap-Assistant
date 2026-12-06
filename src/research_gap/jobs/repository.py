@@ -6,6 +6,8 @@ from pathlib import Path
 from uuid import uuid4
 
 from ..contracts import ResearchSession
+from ..discovery.contracts import DiscoveryResult
+from ..discovery.repository import SCHEMA
 from .contracts import FixtureResult, JobIds, JobView, SubmitResearch
 
 STAGES = {0: "load_fixture", 1: "publish_fixture", 2: "finished"}
@@ -54,6 +56,7 @@ class JobRepository:
                     PRIMARY KEY(job_id, step)
                 );
                 """)
+            db.executescript(SCHEMA)
 
     def submit(self, request: SubmitResearch) -> JobIds:
         session = ResearchSession(id=uuid4().hex, **request.model_dump())
@@ -68,13 +71,29 @@ class JobRepository:
 
     def _view(self, db: sqlite3.Connection, ids: JobIds) -> JobView | None:
         row = db.execute(
-            """SELECT j.*, c.output FROM jobs j LEFT JOIN checkpoints c
+            """SELECT j.*, c.output, d.stage AS discovery_stage, d.result AS discovery_result
+               FROM jobs j LEFT JOIN checkpoints c
                    ON c.job_id = j.id AND c.step = j.checkpoint
+               LEFT JOIN discovery_runs d ON d.job_id = j.id
                WHERE j.session_id = ? AND j.id = ?""",
             (ids.session_id, ids.job_id),
         ).fetchone()
         if row is None:
             return None
+        if row["discovery_stage"]:
+            result = DiscoveryResult.model_validate_json(row["discovery_result"]) if row["discovery_result"] else None
+            final = row["status"] in {"completed", "failed"}
+            attempts, pages = db.execute("""
+                SELECT count(*), count(CASE WHEN json_extract(payload, '$.status') = 'success' THEN 1 END)
+                FROM discovery_attempts WHERE job_id = ? AND kind = 'provider'
+                """, (ids.job_id,)).fetchone()
+            return JobView(
+                **ids.model_dump(), status="awaiting_clarification" if row["discovery_stage"] == "clarification"
+                else row["status"], stage=row["discovery_stage"], completed_steps=int(final), total_steps=1,
+                coverage=result.status if result else "pending", selected_studies=len(result.selected) if result else 0,
+                provider_calls=attempts, committed_search_pages=pages,
+                discovery=result, error=result.stop_reason if result and result.status == "failed" else None,
+            )
         output = FixtureResult.model_validate_json(row["output"]) if row["output"] else None
         return JobView(
             **ids.model_dump(),
@@ -90,6 +109,17 @@ class JobRepository:
     def view(self, ids: JobIds) -> JobView | None:
         with self.connect() as db:
             return self._view(db, ids)
+
+    def session(self, ids: JobIds) -> ResearchSession:
+        with self.connect() as db:
+            row = db.execute(
+                """SELECT s.request FROM sessions s JOIN jobs j ON s.id = j.session_id
+                   WHERE s.id = ? AND j.id = ?""",
+                (ids.session_id, ids.job_id),
+            ).fetchone()
+        if row is None:
+            raise ValueError("unknown session and job")
+        return ResearchSession.model_validate_json(row["request"])
 
     def claim(self) -> JobView | None:
         with self.write() as db:

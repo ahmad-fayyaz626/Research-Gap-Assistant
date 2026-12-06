@@ -1,6 +1,7 @@
 """Run one local fixture job at a time in a separate process."""
 
 import argparse
+import os
 import sqlite3
 from contextlib import closing, contextmanager
 from pathlib import Path
@@ -59,6 +60,8 @@ class FixtureWorker:
             job = self.repository.claim()
             if job is None:
                 return False
+            if job.coverage != "fixture_only":
+                raise ValueError("resume this job using discovery mode")
             ids = JobIds(job_id=job.job_id, session_id=job.session_id)
             if job.completed_steps == 0:
                 try:
@@ -75,23 +78,77 @@ class FixtureWorker:
             return True
 
 
+class DiscoveryWorker:
+    def __init__(self, repository, providers, ranker, model=None, *, target=25, limits=None, evaluation=False):
+        from ..discovery.contracts import Limits
+
+        self.repository, self.providers, self.ranker, self.model = repository, providers, ranker, model
+        self.target, self.limits = target, limits or Limits()
+        self.evaluation = evaluation
+
+    def run_next(self) -> bool:
+        from ..discovery.contracts import DiscoveryRequest
+        from ..discovery.repository import Journal
+        from ..discovery.workflow import Discovery
+
+        with worker_slot(self.repository.path):
+            job = self.repository.claim()
+            if job is None or job.status == "awaiting_clarification":
+                return False
+            ids = JobIds(job_id=job.job_id, session_id=job.session_id)
+            request = DiscoveryRequest(
+                session=self.repository.session(ids), job_id=ids.job_id,
+                target=self.target, limits=self.limits, evaluation=self.evaluation,
+            )
+            journal = Journal(self.repository, ids, request)
+            journal.publish(Discovery(journal, self.providers, self.ranker, self.model).run())
+            return True
+
+
+def run_worker(worker, once: bool) -> None:
+    if once:
+        worker.run_next()
+        return
+    while True:
+        if not worker.run_next():
+            sleep(0.5)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--database", type=Path, required=True)
-    parser.add_argument("--fixture", type=Path, required=True)
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--fixture", type=Path)
+    mode.add_argument("--discover", action="store_true")
     parser.add_argument("--once", action="store_true", help="Process at most one queued job")
+    parser.add_argument("--target", type=int, choices=range(20, 31), default=25)
+    parser.add_argument("--evaluation", action="store_true", help="Apply the initial English evaluation scope")
     args = parser.parse_args()
 
     repository = JobRepository(args.database)
     repository.initialize()
-    worker = FixtureWorker(repository, args.fixture)
     try:
-        if args.once:
-            worker.run_next()
+        if args.fixture:
+            run_worker(FixtureWorker(repository, args.fixture), args.once)
         else:
-            while True:
-                if not worker.run_next():
-                    sleep(0.5)
+            import httpx
+            from ..discovery.planner import Ollama
+            from ..discovery.providers import Arxiv, OpenAlex, SemanticScholar
+            from ..discovery.ranking import LocalEmbeddings
+
+            embedding_model = os.environ.get("RG_EMBEDDING_MODEL")
+            embedding_revision = os.environ.get("RG_EMBEDDING_REVISION")
+            if not embedding_model or not embedding_revision:
+                parser.error("set RG_EMBEDDING_MODEL and RG_EMBEDDING_REVISION to a locally available model")
+            with httpx.Client(headers={"User-Agent": "ResearchGapAssistant/0.1"}) as client:
+                providers = (OpenAlex(client, os.environ.get("OPENALEX_API_KEY")),
+                             SemanticScholar(client, os.environ.get("SEMANTIC_SCHOLAR_API_KEY")),
+                             Arxiv(client))
+                model_name = os.environ.get("RG_OLLAMA_MODEL")
+                model = Ollama(client, model_name) if model_name else None
+                ranker = LocalEmbeddings(embedding_model, embedding_revision)
+                run_worker(DiscoveryWorker(repository, providers, ranker, model,
+                                           target=args.target, evaluation=args.evaluation), args.once)
     except WorkerBusy as error:
         parser.exit(2, f"{error}\n")
     except KeyboardInterrupt:

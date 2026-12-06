@@ -1,0 +1,270 @@
+"""Translate OpenAlex, Semantic Scholar, and arXiv responses to one page format."""
+
+from datetime import UTC, datetime
+from email.utils import parsedate_to_datetime
+import json
+import re
+from time import monotonic
+from xml.etree import ElementTree
+import httpx
+
+from .contracts import DiscoveryRequest, Page, Query, Record
+
+
+class SearchError(Exception):
+    def __init__(self, reason: str, retryable: bool = False, delay: float = 0):
+        super().__init__(reason)
+        self.retryable = retryable
+        self.delay = delay
+
+
+def retry_delay(value: str | None) -> float:
+    if not value:
+        return 0
+    try:
+        return max(0, int(value))
+    except ValueError:
+        try:
+            date = parsedate_to_datetime(value)
+            return max(0, (date - datetime.now(UTC)).total_seconds())
+        except (ValueError, TypeError, OverflowError):
+            return 0
+
+
+def request_bytes(client, url, params, headers, timeout) -> bytes:
+    deadline = monotonic() + timeout
+    try:
+        with client.stream(
+            "GET", url, params=params, headers=headers, timeout=timeout, follow_redirects=False
+        ) as response:
+            code = response.status_code
+            if code == 429:
+                raise SearchError("rate_limited", True, retry_delay(response.headers.get("retry-after")))
+            if code >= 500 or code == 408:
+                raise SearchError("temporary_provider_error", True, retry_delay(response.headers.get("retry-after")))
+            if code in (401, 403):
+                raise SearchError("authentication_rejected")
+            if code != 200:
+                raise SearchError(f"request_rejected_{code}")
+            body = bytearray()
+            for chunk in response.iter_bytes():
+                if monotonic() >= deadline:
+                    raise SearchError("timeout", True)
+                body.extend(chunk)
+                if len(body) > 4_000_000:
+                    raise SearchError("response_too_large")
+            return bytes(body)
+    except httpx.TimeoutException:
+        raise SearchError("timeout", True) from None
+    except httpx.RequestError:
+        raise SearchError("connection_error", True) from None
+
+
+def mapping(value) -> dict:
+    return value if isinstance(value, dict) else {}
+
+
+def items(value) -> list:
+    return value if isinstance(value, list) else []
+
+
+def clean(value) -> str | None:
+    return " ".join(value.split()) or None if isinstance(value, str) else None
+
+
+def links(*values) -> tuple[str, ...]:
+    return tuple(dict.fromkeys(
+        value for value in values if isinstance(value, str) and value.startswith(("https://", "http://"))
+    ))
+
+
+def date_filters(request: DiscoveryRequest) -> tuple[str, str]:
+    return tuple(value.isoformat() if value else "" for value in
+                 (request.session.date_from, request.session.date_to))
+
+
+class JsonProvider:
+    min_interval = 0.0
+    headers: dict[str, str]
+
+    def __init__(self, client: httpx.Client, key: str | None = None):
+        self.client = client
+        self.key = key
+        self.headers = {}
+
+    def fetch(self, request, query, cursor, timeout) -> Page:
+        try:
+            raw = json.loads(request_bytes(
+                self.client, self.url, self.parameters(request, query, cursor), self.headers, timeout
+            ))
+            rows, next_cursor = self.unpack(raw)
+            if not isinstance(rows, list):
+                raise ValueError("missing provider records")
+        except (ValueError, TypeError, KeyError, AttributeError):
+            raise SearchError("malformed_response") from None
+        records = [record for row in rows if (record := self.record(mapping(row))) is not None]
+        return Page(records=tuple(records), next_cursor=next_cursor, skipped=len(rows) - len(records))
+
+
+class OpenAlex(JsonProvider):
+    source = "openalex"
+    url = "https://api.openalex.org/works"
+
+    def filters(self, request):
+        start, end = date_filters(request)
+        return {k: v for k, v in (
+            ("from_publication_date", start), ("to_publication_date", end),
+            ("language", request.language)
+        ) if v}
+
+    def parameters(self, request, query, cursor):
+        params = {"search": query.terms, "cursor": cursor or "*", "per_page": request.limits.page_size}
+        if filters := self.filters(request):
+            params["filter"] = ",".join(f"{key}:{value}" for key, value in filters.items())
+        if self.key:
+            params["api_key"] = self.key
+        return params
+
+    def unpack(self, raw):
+        return raw["results"], clean(mapping(raw["meta"]).get("next_cursor"))
+
+    def record(self, row):
+        if not (identity := clean(row.get("id"))):
+            return None
+        positions = [
+            (position, word)
+            for word, offsets in mapping(row.get("abstract_inverted_index")).items()
+            for position in items(offsets)
+            if type(position) is int and position >= 0
+        ]
+        location = mapping(row.get("primary_location"))
+        open_location = mapping(row.get("best_oa_location"))
+        authors = tuple(filter(None, (
+            clean(mapping(mapping(item).get("author")).get("display_name"))
+            for item in items(row.get("authorships"))
+        )))
+        identifiers = mapping(row.get("ids"))
+        arxiv_id = clean(identifiers.get("arxiv"))
+        if not arxiv_id:
+            for item in [location, open_location, *map(mapping, items(row.get("locations")))]:
+                url = clean(item.get("landing_page_url")) or ""
+                if match := re.fullmatch(r"https?://arxiv\.org/abs/([^?#]+)", url):
+                    arxiv_id = match[1]
+                    break
+        return Record(
+            source=self.source, work_id=identity.rsplit("/", 1)[-1],
+            doi=clean(row.get("doi")), arxiv_id=arxiv_id,
+            title=clean(row.get("title")), abstract=" ".join(word for _, word in sorted(positions)) or None,
+            authors=authors, language=clean(row.get("language")), kind=clean(row.get("type")),
+            published=clean(row.get("publication_date")) or clean(str(row.get("publication_year") or "")),
+            venue=clean(mapping(location.get("source")).get("display_name")),
+            locations=links(
+                identity, location.get("landing_page_url"), location.get("pdf_url"),
+                open_location.get("landing_page_url"), open_location.get("pdf_url"),
+            ),
+        )
+
+
+class SemanticScholar(JsonProvider):
+    source = "semantic_scholar"
+    url = "https://api.semanticscholar.org/graph/v1/paper/search"
+    min_interval = 1.0
+
+    def __init__(self, client, key=None):
+        super().__init__(client, key)
+        if key:
+            self.headers["x-api-key"] = key
+
+    def filters(self, request):
+        start, end = date_filters(request)
+        return {"publicationDateOrYear": f"{start}:{end}"} if start or end else {}
+
+    def parameters(self, request, query, cursor):
+        return dict(
+            query=query.terms, offset=cursor or "0", limit=request.limits.page_size,
+            fields="title,abstract,authors,externalIds,year,publicationDate,venue,publicationTypes,url,openAccessPdf",
+            **self.filters(request),
+        )
+
+    def unpack(self, raw):
+        offset = raw.get("next")
+        return raw["data"], str(offset) if type(offset) is int and offset >= 0 else None
+
+    def record(self, row):
+        if not (identity := clean(row.get("paperId"))):
+            return None
+        identifiers = mapping(row.get("externalIds"))
+        kinds = tuple(filter(None, map(clean, items(row.get("publicationTypes")))))
+        return Record(
+            source=self.source, work_id=identity, title=clean(row.get("title")),
+            abstract=clean(row.get("abstract")), doi=clean(identifiers.get("DOI")),
+            arxiv_id=clean(identifiers.get("ArXiv")), venue=clean(row.get("venue")),
+            authors=tuple(filter(None, (clean(mapping(author).get("name")) for author in items(row.get("authors"))))),
+            published=clean(row.get("publicationDate")) or clean(str(row.get("year") or "")),
+            kind=", ".join(kinds) or None,
+            locations=links(row.get("url"), mapping(row.get("openAccessPdf")).get("url")),
+        )
+
+
+ATOM = {"a": "http://www.w3.org/2005/Atom", "arxiv": "http://arxiv.org/schemas/atom",
+        "os": "http://a9.com/-/spec/opensearch/1.1/"}
+
+
+class Arxiv:
+    source = "arxiv"
+    min_interval = 3.0
+    url = "https://export.arxiv.org/api/query"
+
+    def __init__(self, client: httpx.Client):
+        self.client = client
+
+    def filters(self, request):
+        # Enforce publication constraints locally across the same normalized record fields.
+        return {}
+
+    def fetch(self, request, query, cursor, timeout):
+        terms = re.findall(r"[^\W_]+", query.terms)
+        if not terms:
+            raise SearchError("unsearchable_query")
+        offset = int(cursor or "0")
+        params = dict(search_query=" AND ".join(f'all:"{term}"' for term in terms[:14]),
+                      start=offset, max_results=request.limits.page_size, sortBy="relevance")
+        body = request_bytes(self.client, self.url, params, {}, timeout)
+        try:
+            xml = body.decode("utf-8-sig")
+            if re.search(r"<!\s*(?:doctype|entity)\b", xml, re.IGNORECASE):
+                raise ValueError("unsupported XML declarations")
+            feed = ElementTree.fromstring(xml)
+            entries = feed.findall("a:entry", ATOM)
+            total = int(feed.findtext("os:totalResults", namespaces=ATOM))
+            if feed.tag != f"{{{ATOM['a']}}}feed":
+                raise ValueError("missing feed")
+        except (ElementTree.ParseError, ValueError, TypeError):
+            raise SearchError("malformed_response") from None
+        records = [record for entry in entries if (record := self.record(entry)) is not None]
+        if any("/api/errors" in (entry.findtext("a:id", namespaces=ATOM) or "") for entry in entries):
+            raise SearchError("arxiv_feed_error")
+        next_offset = offset + len(entries)
+        return Page(records=tuple(records), skipped=len(entries) - len(records),
+                    next_cursor=str(next_offset) if entries and next_offset < total else None)
+
+    def record(self, entry):
+        def field(path):
+            return clean(entry.findtext(path, namespaces=ATOM))
+
+        url = field("a:id") or ""
+        match = re.fullmatch(r"https?://arxiv\.org/abs/([^?#]+)", url)
+        if not match:
+            return None
+        identity = match[1]
+        published = field("a:published")
+        return Record(
+            source=self.source, work_id=identity, arxiv_id=identity, kind="preprint",
+            doi=field("arxiv:doi"), title=field("a:title"), abstract=field("a:summary"),
+            published=published[:10] if published else None,
+            authors=tuple(filter(None, map(clean, (
+                author.text for author in entry.findall("a:author/a:name", ATOM)
+            )))),
+            locations=links(url, *(item.get("href") for item in entry.findall("a:link", ATOM)
+                                    if item.get("type") == "application/pdf")),
+        )
