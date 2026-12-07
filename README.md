@@ -16,6 +16,14 @@ The project delivers both the dashboard and a controlled comparison of four syst
 
 ## Project status and documents
 
+The [spec index](specs/README.md) maps each of the five engines to its numbered folder and shows where their supporting work belongs.
+
+### Start here as a teammate
+
+1. Open the README on the shared `team/integration` branch. Read the [approved architecture](ARCHITECTURE.md) for the handoff between engines, the [roadmap](ROADMAP.md) for dependencies, and the [repository rules](AGENTS.md) before editing.
+2. Open your engine in the [spec index](specs/README.md). Read its `spec.md`, `plan.md`, `tasks.md`, and `verification.md`. Confirm the inputs you receive and the outputs the next teammate expects before starting implementation.
+3. Create your feature branch from the latest `team/integration`. Review shared contract and fixture changes together, then merge feature PRs into `team/integration` for combined testing. The tested integration branch goes to `main` through a separate PR.
+
 Start with the [Milestone 1 walkthrough](specs/000-research-foundation/verification.md). It shows how to run the shared data checks and what the job runner teammate can build on next.
 
 [Milestone 2](specs/000-local-job-lifecycle/verification.md) shows how to start the local API, submit a job, and run the separate fixture worker. It includes the restart test and the handoff to research discovery.
