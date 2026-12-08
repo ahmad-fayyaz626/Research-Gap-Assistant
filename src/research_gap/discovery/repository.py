@@ -1,4 +1,5 @@
-"""Write-ahead attempt journal and published discovery results in the job database."""
+"""Write-ahead attempt journal and published discovery results in the job database. """
+# Saves search attempts, completed pages, and the final shortlist so the worker can resume after interruption.
 
 from time import time
 from typing import TYPE_CHECKING
@@ -148,7 +149,7 @@ class Journal:
                     ("failed" if result.status == "failed" else "completed", self.ids.job_id, self.ids.session_id),
                 )
 
-
+# this function is called when the user answers a question
 def answer_question(jobs: "JobRepository", ids: JobIds, answer: str, clock=time) -> bool:
     with jobs.write() as db:
         return db.execute(

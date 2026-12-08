@@ -1,14 +1,18 @@
 from datetime import date, datetime, UTC
+import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 
+import httpx
 from fastapi.testclient import TestClient
 
 from research_gap.discovery.contracts import (
-    DiscoveryRequest, Limits, Page, Proposal, Query, Record, SearchAttempt, SOURCES,
+    DiscoveryRequest, DiscoveryResult, Limits, Page, Proposal, Query, Record, SearchAttempt, SOURCES,
 )
-from research_gap.discovery.planner import ModelReply, ModelUnavailable, RESERVED_TOKENS
+from research_gap.discovery.planner import (
+    ModelReply, ModelUnavailable, OmniRoute, RESERVED_TOKENS, keyword_terms, validate_proposal,
+)
 from research_gap.discovery.providers import SearchError
 from research_gap.discovery.repository import Journal
 from research_gap.discovery.workflow import Discovery, operation
@@ -16,6 +20,8 @@ from research_gap.jobs.api import create_app
 from research_gap.jobs.contracts import JobIds, SubmitResearch
 from research_gap.jobs.repository import JobRepository
 from research_gap.jobs.worker import DiscoveryWorker
+
+from .test_omniroute import reply as omniroute_reply
 
 
 class Clock:
@@ -40,8 +46,10 @@ class ScriptedPlanner:
 
     def __init__(self, clarify=False):
         self.clarify = clarify
+        self.contexts = []
 
-    def propose(self, context, timeout):
+    def propose(self, context, timeout, *, attempt=1):
+        self.contexts.append(context)
         if self.clarify and not context["clarification_answer"]:
             return ModelReply(proposal=Proposal(objective="Latency", clarification="Which device?"), tokens=6)
         query = "device delay" if context["used_search_terms"] else "edge latency"
@@ -92,7 +100,8 @@ class WorkflowTests(unittest.TestCase):
                          model or ScriptedPlanner(), self.clock.wait).run()
 
     def test_revision_preserves_constraints_and_shared_study_provenance(self):
-        result = self.run_search(self.journal(), lambda source, *_: Page(records=(shared(source),)))
+        planner = ScriptedPlanner()
+        result = self.run_search(self.journal(), lambda source, *_: Page(records=(shared(source),)), planner)
         self.assertEqual(result.status, "complete")
         self.assertEqual([plan.queries[0].terms for plan in result.plans], ["edge latency", "device delay"])
         self.assertEqual(result.plans[1].parent, 0)
@@ -102,6 +111,20 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(len(result.selected), 1)
         self.assertEqual(len(result.selected[0].versions), 3)
         self.assertTrue(all(search.filters == {"date_from": "2024-01-01"} for search in result.searches))
+        self.assertNotIn("search_summary", planner.contexts[0])
+        self.assertEqual(planner.contexts[1]["used_search_terms"], ["edge latency"])
+        self.assertEqual(planner.contexts[1]["search_summary"], {
+            "unique_studies": 1, "successful_pages": 3, "providers_with_errors": [],
+        })
+
+    def test_planner_discards_provider_syntax_and_keeps_provider_neutral_terms(self):
+        proposal = Proposal(objective="Compare runtimes", queries=(
+            Query(terms="all:latency AND all:tinyml", facet="metric"),
+            Query(terms="title:benchmark", facet="method"),
+            Query(terms="Raspberry Pi TinyML inference latency", facet="device"),
+        ))
+        valid = validate_proposal(proposal, set())
+        self.assertEqual([query.terms for query in valid.queries], ["Raspberry Pi TinyML inference latency"])
 
     def test_one_healthy_source_and_one_failed_source_rotations(self):
         for source in SOURCES:
@@ -116,6 +139,21 @@ class WorkflowTests(unittest.TestCase):
                     self.assertEqual(result.status, "partial")
                     self.assertEqual(len(result.selected), 1)
                     self.assertEqual(result.coverage[source].status, "complete" if sole_survivor else "failed")
+
+    def test_missing_core_key_keeps_other_providers_and_old_results_readable(self):
+        def respond(source, *_):
+            if source == "core":
+                raise SearchError("missing_api_key")
+            return Page(records=(shared(source),))
+
+        result = self.run_search(self.journal(), respond)
+        self.assertEqual(result.status, "partial")
+        self.assertEqual(result.coverage["core"].reasons, ("missing_api_key", "credential_error"))
+        self.assertEqual(sum(source == "core" for source, *_ in self.calls), 1)
+        self.assertEqual(len(result.selected), 1)
+        self.assertEqual({version.source for version in result.selected[0].versions}, {"openalex", "arxiv"})
+        legacy = DiscoveryResult.model_validate_json(result.model_dump_json().replace('"core"', '"semantic_scholar"'))
+        self.assertIn("semantic_scholar", legacy.coverage)
 
     def test_empty_sources_and_total_outage_have_distinct_outcomes(self):
         journal = self.journal()
@@ -160,7 +198,7 @@ class WorkflowTests(unittest.TestCase):
 
     def test_fallback_after_malformed_model_response_and_global_budget(self):
         class Unavailable(ScriptedPlanner):
-            def propose(self, context, timeout):
+            def propose(self, context, timeout, *, attempt=1):
                 raise ModelUnavailable()
         result = self.run_search(
             self.journal(Limits(calls=3, model_tokens=RESERVED_TOKENS)),
@@ -171,6 +209,77 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(result.model_calls, 1)
         self.assertEqual(result.provider_calls, 3)
         self.assertEqual(result.status, "partial")
+
+    def test_fallback_keeps_the_topic_together_for_every_provider(self):
+        idea = "I want to build an AI system that detects fake news on social media"
+        ids = self.repository.submit(SubmitResearch(idea=idea))
+        self.repository.claim()
+        request = DiscoveryRequest(session=self.repository.session(ids), job_id=ids.job_id)
+        journal = Journal(self.repository, ids, request, self.clock)
+        discovery = Discovery(journal, self.adapters(lambda *_: Page()), TestRanker(), wait=self.clock.wait)
+        result = discovery.run()
+
+        self.assertTrue(result.plans[0].fallback)
+        terms = result.plans[0].queries[0].terms
+        self.assertEqual(terms, "fake news detection social media")
+        self.assertEqual(self.calls, [(source, terms, None) for source in SOURCES])
+
+    def test_fallback_removes_request_filler_but_preserves_comparisons_and_negation(self):
+        self.assertEqual(
+            keyword_terms("Please find research papers on machine learning versus deep learning without labels"),
+            "machine learning versus deep learning without labels",
+        )
+        self.assertEqual(
+            keyword_terms("Which studies classify fake news using graph neural networks"),
+            "fake news classification using graph neural networks",
+        )
+
+    def test_omniroute_switches_allowed_models_within_the_model_retry_budget(self):
+        called = []
+        models = ("chatgpt/gpt-6-luna", "chatgpt/gpt-6.1-sol")
+
+        def respond(request):
+            model = json.loads(request.content)["model"]
+            called.append(model)
+            return httpx.Response(429) if model == models[0] else omniroute_reply(model)
+
+        client = self.enterContext(httpx.Client(transport=httpx.MockTransport(respond)))
+        planner = OmniRoute(client, "mock-token", models)
+        journal = self.journal(Limits(calls=3))
+        result = self.run_search(journal, lambda source, *_: Page(records=(shared(source),)), planner)
+        self.assertEqual(called, list(models))
+        self.assertEqual(result.model_calls, 2)
+        self.assertEqual(result.plans[0].served_model, models[1])
+        self.assertFalse(result.plans[0].fallback)
+
+    def test_omniroute_mismatch_disables_further_model_dispatch_even_after_replay(self):
+        calls = []
+
+        def respond(request):
+            calls.append(request)
+            return omniroute_reply("gpt-6.2-sol")
+
+        client = self.enterContext(httpx.Client(transport=httpx.MockTransport(respond)))
+        planner = OmniRoute(client, "mock-token", ("chatgpt/gpt-6-luna", "chatgpt/gpt-6.1-sol"))
+        journal = self.journal()
+        for _ in range(2):
+            result = self.run_search(journal, lambda source, *_: Page(records=(shared(source),)), planner)
+            self.assertEqual(result.model_calls, 1)
+            self.assertEqual(len(result.plans), 1)
+            self.assertTrue(result.plans[0].fallback)
+            self.assertIn("unexpected_model", result.plans[0].reason)
+        self.assertEqual(len(calls), 1)
+
+    def test_oversized_fallback_is_reported_without_a_truncated_search(self):
+        idea = " ".join(f"term{number:03d}" for number in range(40)) + " fake news"
+        ids = self.repository.submit(SubmitResearch(idea=idea))
+        self.repository.claim()
+        request = DiscoveryRequest(session=self.repository.session(ids), job_id=ids.job_id)
+        journal = Journal(self.repository, ids, request, self.clock)
+        discovery = Discovery(journal, self.adapters(lambda *_: Page()), TestRanker(), wait=self.clock.wait)
+        result = discovery.run()
+        self.assertEqual(result.stop_reason, "keyword_query_too_long")
+        self.assertEqual(self.calls, [])
 
     def test_restart_reuses_committed_page_and_reserves_a_new_interrupted_attempt(self):
         journal = self.journal(Limits(calls=5))
@@ -183,8 +292,8 @@ class WorkflowTests(unittest.TestCase):
         journal.settle(first, 1, event.model_dump_json())
         with self.assertRaisesRegex(ValueError, "already settled"):
             journal.settle(first, 1, event.model_dump_json())
-        key = operation("search", "semantic_scholar", query.terms, None)
-        self.assertTrue(journal.reserve(key, 1, "provider", source="semantic_scholar"))
+        key = operation("search", "core", query.terms, None)
+        self.assertTrue(journal.reserve(key, 1, "provider", source="core"))
         reopened = Journal(JobRepository(self.path), journal.ids, journal.request, self.clock)
         result = self.run_search(reopened, lambda source, *_: Page(records=(shared(source),)))
         self.assertNotIn(("openalex", query.terms, None), self.calls)

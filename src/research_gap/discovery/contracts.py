@@ -7,8 +7,9 @@ from pydantic import Field
 
 from ..contracts import Contract, ResearchSession, Text
 
-Source = Literal["openalex", "semantic_scholar", "arxiv"]
-SOURCES: tuple[Source, ...] = ("openalex", "semantic_scholar", "arxiv")
+# Preserve the old source ID for reading completed results already stored in SQLite.
+Source = Literal["openalex", "core", "arxiv", "semantic_scholar"]
+SOURCES: tuple[Source, ...] = ("openalex", "core", "arxiv")
 
 
 class Limits(Contract):
@@ -33,8 +34,11 @@ class DiscoveryRequest(Contract):
         return self.session.language.lower() if self.session.language else ("en" if self.evaluation else None)
 
 
+MAX_QUERY_LENGTH = 240
+
+
 class Query(Contract):
-    terms: Text = Field(max_length=240)
+    terms: Text = Field(max_length=MAX_QUERY_LENGTH)
     facet: Text = Field(max_length=160)
 
 
@@ -46,6 +50,7 @@ class Proposal(Contract):
 
 
 class Plan(Proposal):
+    served_model: str | None = None
     reason: str
     parent: int | None = None
     fallback: bool = False

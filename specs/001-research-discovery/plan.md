@@ -4,9 +4,17 @@
 
 ## Delivery boundary
 
+The model-planning prompt preserves the topic and must-have qualifiers in every query. It requests a primary academic phrase and additional phrases only for distinct facets or synonyms. On revision, the planner sees pooled result counts and prior queries so it can try new terminology without dropping the study scope. Provider syntax and date or language filters are applied by the application.
+
+Use the local OmniRoute gateway when `OMNIROUTE_API_KEY` is set. The discovery worker loads the repository-root `.env` at startup. Existing process environment variables take precedence. The worker selects from an ordered list of concrete provider/model IDs, rejects Astra and GPT-6.2 Sol before sending an idea, and assigns each retry to an allowed model within the existing budget. Use a restricted gateway key and exclude the same models from gateway-side aliases and fallback routes. The gateway receives the same planning context as the hosted Groq adapter.
+
+Groq is an optional hosted query planner selected by `GROQ_API_KEY`. Configure its model with `RG_GROQ_MODEL` (default `openai/gpt-oss-20b`). Use the existing model attempt journal, validated proposal contract, and keyword fallback. Preserve local Ollama configuration for existing users. Choosing Groq sends the research idea, explicit constraints, clarification answer, and planning summary to Groq.
+
+Keyword fallback uses one query from the cleaned research idea. It removes common request openings and grammatical filler words, preserves repeated words in different phrases and terms such as `without` and `versus`, and rewrites a small set of leading action verbs as search terms such as `detection`. It skips repeat queries and reports an oversized keyword query explicitly instead of cutting off its tail.
+
 For the worker integration, keep the existing fixture mode and add an explicit discovery mode. Use the same session and job IDs, a SQLite record for each reserved external attempt, and a separate discovery result. Use a configurable Ollama model as the first planner backend and a configured, locally cached Sentence Transformers model for ranking. When the planner is unavailable, apply the approved keyword fallback and disclose it. The offline suite substitutes model responses and scoring without requiring model downloads.
 
-Implement a discovery stage callable by the local worker. It accepts a session-bound request and returns a durable, ranked selection for acquisition. This increment includes OpenAlex, Semantic Scholar, and arXiv. Each adapter implements the same contract. Merge their usable records into a single study pool.
+Implement a discovery stage callable by the local worker. It accepts a session-bound request and returns a durable, ranked selection for acquisition. The active adapters are OpenAlex, CORE, and arXiv. Each adapter implements the same contract. Merge their usable records into a single study pool. CORE reads `CORE_API_KEY`, uses work search, and retains access links while discarding full text from the search payload. Date and language eligibility are checked locally. Older saved Semantic Scholar results remain readable.
 
 The [roadmap](../../ROADMAP.md) places research contracts, frozen fixtures, and the local job lifecycle before worker integration. The repository currently contains design documents. Develop and test discovery against frozen responses for all three providers, a test job context, and temporary SQLite first. Bind it to the real job runner when that prerequisite exists. FastAPI endpoints, browser polling, document downloads, passage indexing, and the critic belong to their respective milestones. [Architecture](../../ARCHITECTURE.md)
 
@@ -30,9 +38,7 @@ src/research_gap/
   discovery/
     contracts.py                       request, decisions, records, results, provider interface
     planner.py                         interpretation, clarification, revision, fallback
-    providers/openalex.py              OpenAlex requests, page tokens, work records
-    providers/semantic_scholar.py      Semantic Scholar requests, pagination, paper records
-    providers/arxiv.py                 arXiv requests, feed parsing, version identifiers
+    providers.py                       OpenAlex, CORE, and arXiv requests, pagination, and record mapping
     normalize.py                       metadata, dates, identifiers, eligibility
     identity.py                        study/version grouping and match audit
     ranking.py                         representation, relevance scoring and selection
@@ -59,7 +65,7 @@ tests/discovery/
 ## Execution and persistence
 
 1. **Plan.** Validate input and separate inferred terms from explicit constraints. Submit the idea and permitted context to the configured model. Check the structured response before dispatch. Pause on material ambiguity; persist the question and resume after the worker receives the user's answer. If the planner fails after bounded retries, retain hard filters and search with deterministic terms from the original idea. Surface the fallback in the result.
-2. **Search and observe.** Dispatch the initial search to OpenAlex, Semantic Scholar, and arXiv before giving a source further pages or retries. Schedule each source independently so a rate-limited adapter cannot block healthy ones. Enforce the shared call and elapsed-time limits throughout. Record a reason if a limit prevents initial dispatch. Track pagination, duplicate requests, and retry delays by provider and query. Inspect pooled unique yield and topical relevance before revising the query or stopping.
+2. **Search and observe.** Dispatch the initial search to OpenAlex, CORE, and arXiv before giving a source further pages or retries. Schedule each source independently so a rate-limited adapter cannot block healthy ones. Enforce the shared call and elapsed-time limits throughout. Record a reason if a limit prevents initial dispatch. Track pagination, duplicate requests, and retry delays by provider and query. Inspect pooled unique yield and topical relevance before revising the query or stopping.
 3. **Normalize and group.** Map provider-specific fields, including reconstructible abstract text, into version records. Preserve original date precision. Enforce constraints on each version locally when needed; exclude unverified matches from the confirmed selection. Resolve namespaced provider IDs, DOI aliases, verified external IDs, and explicit preprint/publication links across all three sources. Preserve distinct versions and every query membership. Similar titles/authors alone create a review flag. Use stable identity keys and deterministic group representatives.
 4. **Rank and select.** Compare eligible versions' titles and available abstracts to the original objective with local cosine similarity. Proposed study score is the highest eligible version score; retain its version ID. Sort by descending score, then stable study ID, with a stable version-ID tie break inside a study. Exclude confirmed off-topic, untraceable, or unrankable records with reasons. Select up to the target, keeping title-only results identifiable. Calibrate relevance using labelled examples before adopting a numerical cutoff. Selection leaves acquisition counters untouched.
 5. **Commit and recover.** Scope every read/write by session and job membership. Key query pages by run, provider, query, and page token; key hits by page and source identity (or page position for invalid hits). In one SQLite transaction, record the page outcome, memberships, usage settlement, and next checkpoint. Reserve budget and record each external attempt before dispatch. Reuse committed responses after restart. A crash after dispatch can leave an unknown charge: retain the reservation, mark the attempt unresolved, and reserve separately for a bounded retry. Finish by atomically publishing one ordered selection and its coverage summary.
@@ -75,7 +81,7 @@ tests/discovery/
 | All sources unavailable | When all three fail before returning any successful page, record failed discovery with each cause. Three successful empty searches produce a complete, empty result. Any successful page, even an empty one, combined with an outage gives partial coverage. |
 | Empty result, shortfall, or exhausted budget | Report the actual selection and reason. Completed empty queries remain distinguishable from incomplete searches, even when both select zero. |
 
-Progress events expose stage, counts, and limits to the job runner. Log provider/model identity, elapsed time, call counts, token use, and estimated cost when available. Store sensitive research text only in scoped artifacts as required. Keep credentials and private request content out of ordinary logs. The configured model may receive the idea, constraints, and planning observations. OpenAlex, Semantic Scholar, and arXiv receive search terms and applicable filters.
+Progress events expose stage, counts, and limits to the job runner. Log provider/model identity, elapsed time, call counts, token use, and estimated cost when available. Store sensitive research text only in scoped artifacts as required. Keep credentials and private request content out of ordinary logs. The configured model may receive the idea, constraints, and planning observations. OpenAlex, CORE, and arXiv receive search terms and applicable filters.
 
 ## Testing and verification
 

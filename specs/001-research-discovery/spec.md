@@ -4,7 +4,7 @@
 
 ## Start here
 
-Engine 1 takes a research idea, searches OpenAlex, Semantic Scholar, and arXiv, and gives your teammate one ranked list of studies to process. It explains which searches ran and what might be missing. It does not download or analyze the papers.
+Engine 1 takes a research idea, searches OpenAlex, CORE, and arXiv, and gives your teammate one ranked list of studies to process. It explains which searches ran and what might be missing. It does not download or analyze the papers.
 
 1. [Milestone 1](../000-research-foundation/spec.md) establishes the shared data and offline examples.
 2. Milestone 2 adds the local job runner.
@@ -14,7 +14,7 @@ Engine 1 takes a research idea, searches OpenAlex, Semantic Scholar, and arXiv, 
 
 ## Scope and boundaries
 
-This feature delivers three-source discovery in milestone 3 in the [roadmap](../../ROADMAP.md). Every valid search run targets OpenAlex, Semantic Scholar, and arXiv under one shared budget. Follow the [architecture](../../ARCHITECTURE.md) for session isolation, model access, study identity, and shared budgets.
+This feature delivers three-source discovery in milestone 3 in the [roadmap](../../ROADMAP.md). New runs target OpenAlex, CORE, and arXiv under one shared budget. Older saved results preserve the original provider history. Follow the [architecture](../../ARCHITECTURE.md) for session isolation, model access, study identity, and shared budgets.
 
 | Boundary | Responsibility |
 | --- | --- |

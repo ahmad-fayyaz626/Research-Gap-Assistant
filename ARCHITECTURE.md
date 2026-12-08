@@ -12,7 +12,7 @@ React and TypeScript submit a research idea and constraints to FastAPI. The API 
 | Local document storage | Permitted source files and extracted text with version and location mappings. |
 | Persistent ChromaDB | Session- and paper-scoped passage retrieval using local Sentence Transformers embeddings. Rebuildable from the stored sources and index configuration. |
 | NetworkX | Construct and query the evidence-linked graph from validated records. The same records supply the comparison matrix. |
-| Provider adapters | A common discovery interface for OpenAlex, Semantic Scholar, and arXiv. A separate LLM interface supports structured output and tool calling with a configurable local or hosted backend. Implement one model adapter first. |
+| Provider adapters | A common discovery interface for OpenAlex, CORE, and arXiv. A separate LLM interface supports structured output and tool calling with a configurable local or hosted backend. Implement one model adapter first. |
 
 All research data is associated with a session ID, directly or through an explicit membership record. A job identifies one execution. Keep job execution, storage interfaces, and application logic separate. The first release assumes a local single user and requires no external queue, database server, object store, or authentication service.
 
@@ -20,7 +20,7 @@ All research data is associated with a session ID, directly or through an explic
 
 | Engine or stage | Input → action → output |
 | --- | --- |
-| **1. Discovery** | Idea and explicit constraints → planner generates and revises queries within budget → provider adapters return source IDs, queries, dates, metadata, access locations, and search outcomes. The first release searches OpenAlex, Semantic Scholar, and arXiv in each run within one budget. Continue with available providers after a source failure and report coverage per source. Deduplicate the pooled results and rank by relevance to select about 25 unique studies. Use English for initial evaluation and apply only user-specified date constraints. |
+| **1. Discovery** | Idea and explicit constraints → planner generates and revises queries within budget → provider adapters return source IDs, queries, dates, metadata, access locations, and search outcomes. New runs use OpenAlex, CORE, and arXiv within one budget. Continue with available providers after a source failure and report coverage per source. Deduplicate the pooled results and rank by relevance to select about 25 unique studies. Use English for initial evaluation and apply only user-specified date constraints. |
 | **Document processing** | Selected studies → acquire legally accessible full text, or record abstract/metadata availability → parse text with page and source mapping, chunk it, embed locally, and index it. Record failures and partial access. Keep exact document versions and stable passage references. |
 | **2. Research understanding** | Indexed paper → retrieve field-specific passages from that paper → extract problems, methods, datasets, metrics, findings, and limitations. When retrieval is insufficient, broaden the paper-scoped search or inspect relevant sections directly within budget. Return supported fields and explicit unknowns. |
 | **3. Research comparison** | Validated profiles → normalize labels while preserving originals → build a comparison matrix and typed graph. Each factual edge links to its source evidence. Count distinct studies when aggregating support. |

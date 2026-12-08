@@ -34,7 +34,7 @@ class Study(Contract):
 
 
 class ProviderReference(Contract):
-    provider: Literal["openalex", "semantic_scholar", "arxiv"]
+    provider: Literal["openalex", "core", "arxiv", "semantic_scholar"]
     work_id: Text
 
 

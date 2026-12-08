@@ -4,7 +4,7 @@ A single-user, local AI course project for investigating possible research gaps 
 
 ## What a run delivers
 
-1. A ranked set of studies from OpenAlex, Semantic Scholar, and arXiv, with publication details, access status, and separate counts of attempted and successfully analysed studies.
+1. A ranked set of studies from OpenAlex, CORE, and arXiv, with publication details, access status, and separate counts of attempted and successfully analysed studies.
 2. A comparison matrix and knowledge graph linking paper-level findings to identifiable passages.
 3. A dashboard with candidate gaps, suggested research questions, supporting and conflicting evidence, revisions, decisions, and coverage limitations. The researcher can follow a claim back to the cited version of the paper.
 
@@ -24,6 +24,6 @@ Start with the [Milestone 1 walkthrough](specs/000-research-foundation/verificat
 
 The approved project baseline is [ARCHITECTURE.md](ARCHITECTURE.md). Each module starts with a feature specification, implementation plan, and task list. For the course demo, follow one candidate from a cited passage through a counter-search to the critic’s decision.
 
-- The [Engine 1 specification](specs/001-research-discovery/spec.md) defines discovery across OpenAlex, Semantic Scholar, and arXiv. Its [plan](specs/001-research-discovery/plan.md) and [tasks](specs/001-research-discovery/tasks.md) describe the proposed implementation and acceptance checks.
+- The [Engine 1 specification](specs/001-research-discovery/spec.md) defines discovery across OpenAlex, CORE, and arXiv. Its [plan](specs/001-research-discovery/plan.md) and [tasks](specs/001-research-discovery/tasks.md) describe the proposed implementation and acceptance checks.
 - [Roadmap](ROADMAP.md) orders implementation by dependency and gives an acceptance check for each milestone.
 - [Agent instructions](AGENTS.md) describe how to make and verify repository changes.

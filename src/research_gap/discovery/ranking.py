@@ -1,5 +1,10 @@
 """Group study versions, enforce eligibility, and rank the resulting studies."""
 
+# Ranking Documentation: 
+# the purpose of this file?
+
+# [ranking.py] turns raw search results into one ranked shortlist for your teammate to process.
+
 from datetime import date
 from itertools import combinations
 import re
