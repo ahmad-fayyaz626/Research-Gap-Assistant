@@ -1,6 +1,6 @@
 # SPEC-001 — Verification and handoff
 
-The offline implementation is ready for team review. The live arXiv smoke check passed. Live verification of the other providers remains open. Document acquisition is the next milestone after review.
+Engine 1 is implemented and ready for Engine 2 handoff. Follow the [API guide](api-guide.md) to run the worker, test in Postman, and read the discovery shortlist. Document acquisition is the next milestone. A single live end-to-end run using all three current providers remains open.
 
 ## How Engine 1 works
 
@@ -33,6 +33,8 @@ The result includes exact source and version references, access links, provider 
 | `tests/discovery/` | Provider fixtures, synthetic ranking data, offline behavior tests, and opt-in model and provider checks. |
 
 ## Checks
+
+On 2026-12-09, `python -m unittest discover -s tests -v` with `PYTHONPATH` set to `src` passed all **56 offline tests**. The targeted command from the API guide, `python -m unittest discover -s tests -p test_workflow.py -v`, also passed all **16 workflow tests**. These checks cover API and worker lifecycle, clarification, provider rate limits and partial coverage, ranking, and replay after interruption. Two saved live jobs used an OmniRoute model plan and returned 25 studies each with partial coverage. Those jobs predate the replacement of Semantic Scholar with CORE. The separate CORE and arXiv checks below provide live adapter evidence. Live relevance on a held-out set remains unmeasured.
 
 | Requirement | Evidence |
 | --- | --- |

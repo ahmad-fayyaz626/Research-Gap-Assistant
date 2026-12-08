@@ -20,7 +20,7 @@ Start with the [Milestone 1 walkthrough](specs/000-research-foundation/verificat
 
 [Milestone 2](specs/000-local-job-lifecycle/verification.md) shows how to start the local API, submit a job, and run the separate fixture worker. It includes the restart test and the handoff to research discovery.
 
-[Milestone 3](specs/001-research-discovery/verification.md) documents the implemented discovery engine, file responsibilities, and test results. Live provider connectivity remains to be verified.
+[Milestone 3 verification](specs/001-research-discovery/verification.md) records the implemented discovery engine, test results, and remaining live checks. The [Engine 1 API guide](specs/001-research-discovery/api-guide.md) shows teammates how to test in Postman and pass the shortlist to document acquisition and Engine 2.
 
 The approved project baseline is [ARCHITECTURE.md](ARCHITECTURE.md). Each module starts with a feature specification, implementation plan, and task list. For the course demo, follow one candidate from a cited passage through a counter-search to the critic’s decision.
 
