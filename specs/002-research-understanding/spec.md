@@ -84,3 +84,7 @@ The handoff returns one record for each scored study version. It reports abstrac
 ### Step 3 screening safeguards
 
 The batch must echo the exact paper IDs and titles. A mismatched batch is rejected. A field or principal result with an inexact quote or an unsupported number is withheld with its reason. A PDF-only study remains no_abstract in screening. The handoff flags it for full-text processing when a PDF is available and the index stage prioritizes it. Alternate acquired versions are flagged explicitly.
+
+### Step 5 bounded on-demand evidence
+
+Engine 2 accepts one named study and a claim or question. The default budget permits three calls and two retrieval iterations on that study. Search uses a named paper version and supplies up to twelve ranked passages plus adjacent context that fits within the request. Saved evidence IDs and completed calls replay from SQLite. The result identifies pending work when a bound or source limitation prevents completion.

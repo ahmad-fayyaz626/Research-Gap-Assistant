@@ -174,12 +174,18 @@ def main():
     from .preliminary import load_preliminary_profiles, prepare_full_text, run_preliminary_profiles
 
     parser = argparse.ArgumentParser(description=main.__doc__)
-    parser.add_argument("--stage", choices=("screen", "read-screening", "index", "verify", "handoff"), default="verify")
+    parser.add_argument("--stage", choices=("screen", "read-screening", "index", "verify", "handoff", "evidence"), default="verify")
     for name in ("database", "storage", "vector-path"):
         parser.add_argument("--" + name, type=Path, required=name == "database")
     for name in ("session-id", "job-id"):
         parser.add_argument("--" + name, required=True)
     parser.add_argument("--acquisition-seconds", type=float, default=900)
+    parser.add_argument("--study-id")
+    parser.add_argument("--version-id")
+    parser.add_argument("--question")
+    parser.add_argument("--field", choices=FIELDS, default="findings")
+    parser.add_argument("--evidence-calls", type=int, default=3)
+    parser.add_argument("--evidence-iterations", type=int, default=2)
     args = parser.parse_args()
     repo = AcquisitionRepository(JobRepository(args.database), JobIds(session_id=args.session_id, job_id=args.job_id))
     if args.stage == "read-screening":
@@ -203,6 +209,28 @@ def main():
         chunks = ChunkConfig.model_validate(lock["chunk_config"])
         handoff = load_paper_handoff(repo, index_config_key=chunks.key)
         print(json.dumps(handoff.model_dump(mode="json"), ensure_ascii=True))
+        return
+
+    if args.stage == "evidence":
+        from .on_demand import EvidenceBudget, EvidenceRequest, investigate_paper
+
+        if args.study_id is None or args.question is None or args.vector_path is None:
+            parser.error("evidence requires --study-id, --question and --vector-path")
+        lock = _verify_lock(Path("evaluation/datasets/hybrid-retrieval-policy-v3-profile-lock.json"))
+        chunks = ChunkConfig.model_validate(lock["chunk_config"])
+        embedder = LocalSentenceEncoder(*chunks.embedding_identity.split("@"))
+        index = PassageIndex.persistent(repo, chunks, embedder, args.vector_path)
+        load_model_environment()
+        settings = field_settings(**json.loads(os.environ.get("RG_ENGINE2_SETTINGS") or "{}"))
+        if settings.billing_mode != "included_plan":
+            parser.error("evidence requires the included Luna route")
+        request = EvidenceRequest(study_id=args.study_id, version_id=args.version_id, question=args.question,
+                                  field=args.field, budget=EvidenceBudget(max_calls=args.evidence_calls,
+                                                                         max_iterations=args.evidence_iterations))
+        with httpx.Client(trust_env=False) as client:
+            model = OmniRouteExtraction.configured(client, settings, WireSizeBound(), qualified=True)
+            result = investigate_paper(index, request, model, settings)
+        print(json.dumps(result.model_dump(mode="json"), ensure_ascii=True))
         return
 
     if args.storage is None or args.vector_path is None:
