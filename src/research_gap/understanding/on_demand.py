@@ -19,7 +19,7 @@ from .claim_support import normalize_quote, uncovered_terms
 from .contracts import ResearchField
 from .preliminary import _shortlist
 from .strategy_contracts import StrategyModel, StrategySettings, StrictReply
-from .strategy_model import build_payload
+from .strategy_model import build_payload, complete_reserved
 from .strategy_store import StrategyStore
 
 
@@ -185,7 +185,7 @@ class _EvidenceSession:
         if attempt is None:
             return None, "call_or_token_budget_or_unresolved_attempt"
         started = monotonic()
-        reply = self.model.complete(payload, min(self.settings.timeout, remaining))
+        reply = complete_reserved(self.model, self.store, attempt, payload, min(self.settings.timeout, remaining))
         content, error = None, reply.error
         if not error:
             if reply.served_model != self.settings.model:

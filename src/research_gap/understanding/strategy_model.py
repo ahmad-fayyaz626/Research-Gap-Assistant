@@ -3,7 +3,7 @@
 import json
 import os
 from collections import deque
-from time import monotonic, sleep
+from time import monotonic, sleep, time
 from typing import Protocol
 
 from ..discovery.planner import ModelRateLimited, ModelRouteMismatch, ModelUnavailable, OmniRoute
@@ -16,6 +16,13 @@ class TokenCounter(Protocol):
 
     def source_size(self, text: str) -> int: ...
     def input_size(self, payload: dict) -> int: ...
+
+
+def complete_reserved(model, store, attempt, payload, timeout):
+    """Give the live adapter the existing reservation without changing mock adapters."""
+    if isinstance(model, OmniRouteExtraction):
+        return model.complete(payload, timeout, reservation=(store, attempt))
+    return model.complete(payload, timeout)
 
 
 def load_engine2_settings() -> StrategySettings:
@@ -37,6 +44,7 @@ class OmniRouteExtraction:
         self.identity = f"{gateway.identity}:{counter.identity}"
         self.qualified = qualified
         self._dispatches: deque[float] = deque()
+        self._history_path = None
         self.stop_reason: str | None = None
 
     @classmethod
@@ -57,7 +65,7 @@ class OmniRouteExtraction:
     def input_size(self, payload: dict) -> int:
         return self.counter.input_size(payload)
 
-    def complete(self, payload: dict, timeout: float) -> InferenceReply:
+    def complete(self, payload: dict, timeout: float, *, reservation=None) -> InferenceReply:
         settings = self.settings
         if self.stop_reason:
             return InferenceReply(error=self.stop_reason)
@@ -70,6 +78,11 @@ class OmniRouteExtraction:
         rate = settings.requests_per_minute
         if settings.billing_mode == "included_plan":
             rate = min(rate or 6, 6)
+        if rate and reservation:
+            store, attempt = reservation
+            if self._history_path != store.jobs.path:
+                self._restore_dispatches(store, attempt, rate)
+                self._history_path = store.jobs.path
         while True:
             now = monotonic()
             budget = deadline - now
@@ -84,7 +97,10 @@ class OmniRouteExtraction:
             if budget <= 0 or wait >= budget:
                 return InferenceReply(error="time_limit")
             if wait <= 0:
-                self._dispatches.append(now)
+                if rate and reservation:
+                    # Persist before network I/O. A killed or failed response still occupies a slot.
+                    store.plan("", f"rate-dispatch:{attempt}", time())
+                self._dispatches.append(monotonic())
                 break
             sleep(wait)
         try:
@@ -103,6 +119,32 @@ class OmniRouteExtraction:
         if reply.error == "usage_unavailable":
             self.stop_reason = reply.error
         return reply
+
+    def _restore_dispatches(self, store, attempt, rate):
+        wall, clock = time(), monotonic()
+        with store.jobs.connect() as db:
+            rows = db.execute("""SELECT CAST(payload AS REAL) FROM engine2_strategy_plans
+                                 WHERE operation LIKE 'rate-dispatch:%' AND CAST(payload AS REAL) > ?
+                                 ORDER BY CAST(payload AS REAL)""", (wall - 62,)).fetchall()
+            legacy = db.execute("""SELECT c.id FROM engine2_strategy_calls c
+                                   WHERE c.id != ? AND c.status IN ('pending', 'unresolved')
+                                   AND NOT EXISTS (SELECT 1 FROM engine2_strategy_plans p
+                                     WHERE p.session_id=c.session_id AND p.job_id=c.job_id
+                                     AND p.strategy=c.strategy AND p.document_id=''
+                                     AND p.operation IN ('rate-dispatch:' || c.id, 'rate-legacy:' || c.id))
+                                   """, (attempt,)).fetchall()
+            fence = db.execute("""SELECT MAX(CAST(payload AS REAL)) FROM engine2_strategy_plans
+                                  WHERE operation LIKE 'rate-legacy:%'""").fetchone()[0]
+        stamps = [row[0] for row in rows]
+        if legacy:
+            # An older in-flight reservation has no timestamp. Wait a full window once.
+            fence = wall
+            for row in legacy:
+                store.plan("", f"rate-legacy:{row[0]}", fence)
+        if fence is not None and fence > wall - 62:
+            stamps.extend([fence] * rate)
+        if stamps:
+            self._dispatches = deque(clock + min(0, stamp - wall) for stamp in sorted(stamps))
 
     def _reply(self, data: dict) -> InferenceReply:
         try:

@@ -22,7 +22,7 @@ from .strategy_contracts import (ACCEPTED_SUPPORT, BatchClaims, CheckedClaim, Cl
                                  FieldBatchClaims, FullSupportReply, InferenceReply, Strategy,
                                  StrategyModel, StrategyProfile, StrategySettings, StrategySupport, SupportBatchReply,
                                  SupportReply)
-from .strategy_model import build_payload
+from .strategy_model import build_payload, complete_reserved
 from .strategy_store import StrategyStore
 
 BATCH_PROMPT = (
@@ -133,7 +133,7 @@ class StrategyAnalyst:
                 break
             started = monotonic()
             try:
-                reply = self.model.complete(payload, min(self.settings.timeout, remaining))
+                reply = complete_reserved(self.model, self.store, attempt, payload, min(self.settings.timeout, remaining))
             except Exception:
                 reply = InferenceReply(error="inference_unavailable")
             if not reply.error and reply.served_model != self.model.route:

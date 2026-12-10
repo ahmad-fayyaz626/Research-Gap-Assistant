@@ -19,7 +19,7 @@ from ..rag.retrieval import LocalRetriever
 from ..rag.store import PassageIndex
 from .contracts import FIELDS, FieldEvidence, PrincipalResult, ResearchField
 from .strategy_contracts import StrictReply, StrategyModel, StrategySettings, StrategyUsage
-from .strategy_model import build_payload
+from .strategy_model import build_payload, complete_reserved
 from .strategy_store import StrategyStore
 
 
@@ -224,7 +224,7 @@ def _screen_batch(store, model, settings, batch, payload, inputs, *, legacy=Fals
         if attempt is None:
             break
         started = monotonic()
-        reply = model.complete(payload, min(settings.timeout, remaining))
+        reply = complete_reserved(model, store, attempt, payload, min(settings.timeout, remaining))
         error = reply.error
         rows = {}
         if not error:
