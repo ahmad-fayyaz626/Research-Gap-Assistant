@@ -1,6 +1,6 @@
 # 002a — Document Processing
 
-**Status:** Proposed for team review.
+**Status:** Adaptive architecture approved and implemented for new runs. See the [architecture amendment](architecture-amendment.md) and [verification](verification.md) for operating limits and acceptance results.
 
 ## Start here
 
@@ -21,7 +21,7 @@ This package delivers Milestone 4 acquisition and parsing in the [roadmap](../..
 | Job runner / Critic → acquisition | Supply `session_id`, `job_id`, unique `study_id`, candidate `Record` versions (`scored_version_id` and `locations`), and remaining global capacity under the `45`-study cap. |
 | URL & access gate | Filter candidate locations for legally accessible content, validate URL schemes and resolved IPs against SSRF rules, inspect redirects hop-by-hop, and enforce byte and timeout ceilings. |
 | Acquisition → local store & SQLite | Atomically persist permitted files (`source.pdf`, extracted `pages.json`), `PaperVersion`, `SourceDocument`, `study_attempts`, and `CorpusSnapshot` rows scoped to `session_id`. |
-| PDF / text parser | Extract `1`-based normalized page strings (`pages`) with stable character positions, detect empty/scanned/corrupt PDFs, and preserve exact-version abstracts when parsing fails. |
+| PDF / text parser | Preserve `1`-based physical pages, accepted region text, source coordinates, and extraction gaps. Isolate page and region failures and preserve the exact-version abstract. |
 | Acquisition → RAG & Engine 2 | Publish `AcquisitionBatchResult` with `acquired_version_id`, `scored_version_id`, `availability`, `parsing`, failure reasons, and updated `attempted_studies` and `CorpusSnapshot` IDs. |
 
 ## Inputs and outputs
@@ -43,8 +43,8 @@ This package delivers Milestone 4 acquisition and parsing in the [roadmap](../..
 | DP-02 | Acquire only legally accessible open-access full texts (e.g., arXiv PDFs, open-access repositories, provider-supplied open PDF links) or provider-supplied abstracts. Never scrape behind authentication walls, bypass paywalls, or store credentials in stored URLs, artifacts, or logs. |
 | DP-03 | Treat every candidate URL, HTTP redirect, response header, and PDF file as untrusted data. Enforce `http`/`https` schemes only, resolve hostnames prior to connection, reject loopback, private, link-local, multicast, and reserved IPs (re-checking on every manual redirect hop within a strict max-hop bound), stream-check content size (`<= 25 MB`), verify MIME/magic bytes (`%PDF-` or `text/plain`), and enforce request timeouts. |
 | DP-04 | Resolve candidate versions deterministically when multiple versions exist for one `study_id`. Prefer an open-access full-text version when available; if the acquired version differs from Engine 1's `scored_version_id`, record both IDs explicitly so downstream extraction and UI cite the actual text examined. Acquiring a second version of an already-attempted `study_id` consumes zero extra study slots. |
-| DP-05 | Keep `availability` strictly independent from `parsing` per `SourceDocument`. When a full-text fetch or PDF parse fails (HTTP error, timeout, corrupt/encrypted/image-only PDF) and an abstract exists for that exact version, record `availability="full_text"`, `parsing="failed"`, `pages=()`, and retain `abstract`. When no full-text URL exists and an abstract exists, record `availability="abstract_only"`, `parsing="not_attempted"`. With neither, record `availability="metadata_only"`, `parsing="not_attempted"`. |
-| DP-06 | Parse valid PDFs into deterministic `1`-based `pages: tuple[str, ...]` using a single canonical line/whitespace normalization step so character offsets (`start`, `end`) never drift after commit. Detect zero-text/scanned PDFs as `parsing="failed"` (`empty_extracted_text`) rather than silently storing empty pages. |
+| DP-05 | Keep `availability` strictly independent from `parsing` per `SourceDocument`. A downloaded corrupt, encrypted, or image-only PDF is `full_text` with `parsing="failed"`; preserve the exact-version abstract when present. If no PDF is downloaded, record `abstract_only` or `metadata_only` with `parsing="not_attempted"`, and record any failed fetch separately. |
+| DP-06 | Use PyMuPDF to extract native lines. Accept independently ordered regions and quarantine invalid lines, overlaps, or unresolved layout. Use the installed PyMuPDF4LLM conditionally to propose ordering. Admit fallback output only through verified native source alignment and deduplicate overlapping regions. Persist exact region offsets, geometry, parser revisions, and coverage without renumbering pages. |
 | DP-07 | Bound retries for transient HTTP errors (`429`, `408`, `5xx`, transport timeouts) within remaining job time and per-host rate spacing. Stop immediately without retrying on permanent errors (`401`, `403`, `404`, `410`, SSRF blocks, unsupported media types, oversized files, corrupt PDFs). Failure on one study never aborts healthy siblings. |
 | DP-08 | Record external download attempts in SQLite before network dispatch and commit local files atomically (`tmp` + rename) before committing `SourceDocument` and `CorpusSnapshot` rows. On worker restart, reuse committed documents and study-attempt records without re-downloading or duplicating `attempted_studies`. |
 

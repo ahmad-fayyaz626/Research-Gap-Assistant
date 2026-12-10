@@ -18,6 +18,8 @@ The project delivers both the dashboard and a controlled comparison of four syst
 
 The [spec index](specs/README.md) maps each of the five engines to its numbered folder and shows where their supporting work belongs.
 
+Engine 1 discovery and Engine 2 research understanding are implemented. Engine 2 is ready for Engine 3 integration, with production acceptance still open. Start with the [current architecture diagram](image.png), [Engine 2 developer handoff](specs/002-research-understanding/developer-guide.md), and [environment template](.env.example).
+
 ### Start here as a teammate
 
 1. Open the README on the shared `team/integration` branch. Read the [approved architecture](ARCHITECTURE.md) for the handoff between engines, the [roadmap](ROADMAP.md) for dependencies, and the [repository rules](AGENTS.md) before editing.

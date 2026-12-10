@@ -2,6 +2,8 @@
 
 **Status:** Proposed for team review.
 
+The [Engine 2 developer handoff](../002-research-understanding/developer-guide.md#build-engine-3-against-these-contracts) describes the saved records, evidence retrieval, and version checks available for this integration.
+
 ## Start here
 
 Engine 3 takes validated paper profiles from [Engine 2](../002-research-understanding/spec.md), normalizes equivalent terminology while keeping every paper's original wording intact, and builds both a study-level comparison matrix and a typed NetworkX evidence graph tied to an exact corpus snapshot. It also runs whenever [Engine 5](../005-evidence-verification/spec.md) commits newly verified studies so the entire comparison updates consistently. It does not extract claims from raw passages, search external APIs, or propose research gaps.

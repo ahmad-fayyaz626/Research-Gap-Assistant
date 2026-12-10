@@ -13,3 +13,16 @@ Assign an owner and a reviewer before each PR. Keep the [plan](plan.md), [requir
 | RU-T07 · Verify and hand off | Engine 2 reviewer | RU-T06 | Record unit, integration, restart, and offline end-to-end results. Review evidence correctness and completeness on labeled examples. Team approval closes the milestone. |
 
 RU-T02 and RU-T03 can run in parallel after RU-T01. Agree on the owner of each shared file before anyone edits it. Use a separate branch for the Engine 2 work and integrate it through the PRs above. Do not rewrite teammate branches or resolve a shared-contract conflict by dropping either side's behavior.
+## Hybrid understanding acceptance
+
+- Independently score the original pilot, then compare batched and individual verification using the same claim-evidence pairs.
+
+- Implement scoped A/B/C analysis, deterministic batch and claim identities, and durable strategy budgets.
+- Reuse OmniRoute transport and exercise configuration, finish status, served identity, and billing accounting with mocked responses.
+- Verify the worker path and replay against offline fixtures before requesting a live pilot.
+
+- Add the preliminary workflow and read interface. Exercise multi-paper batching, missing abstracts, citation isolation and replay using an offline gateway fixture.
+
+- Step 1 implements profile evidence metadata, the principal-result slot and first-call verification priority. Later steps require separate approval.
+
+- Step 2 exposes the read-only version-bound handoff and adds a version-isolation test.

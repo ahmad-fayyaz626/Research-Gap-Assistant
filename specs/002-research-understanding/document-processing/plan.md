@@ -13,11 +13,11 @@ Document processing connects [Engine 1's shortlist](../../001-research-discovery
 | Python standard library | `ipaddress` and `socket.getaddrinfo` SSRF guards, `hashlib.sha256`, `os.replace` atomic file writes, `sqlite3` transactions, and test clocks. |
 | Pydantic | Validate `AcquisitionConfig`, `AcquisitionOutcome`, `CorpusSnapshot`, `PaperVersion`, and `SourceDocument` invariants at boundaries. |
 | HTTPX | Stream open-access downloads with `follow_redirects=False`, per-hop validation, independent timeouts, and deterministic `MockTransport` tests. |
-| `pypdf` | Extract deterministic `1`-based page text from permitted PDF files without invoking external binaries or network calls. |
+| PyMuPDF | Extract deterministic page text and block geometry. Use page layout to reconstruct two-column reading order and retain block offsets into the stored text. |
 | `unittest` | Run offline unit, SSRF/parser edge-case, SQLite migration, and crash-replay tests. |
 
 ```text
-pyproject.toml                         add pypdf dependency under core/acquisition dependencies
+pyproject.toml                         declare PyMuPDF in the acquisition extra
 src/research_gap/
   acquisition/
     __init__.py
@@ -49,7 +49,7 @@ tests/acquisition/
 1. **Verify cap and replay state.** Query `study_attempts` in SQLite for `job_id`. If `(job_id, study_id)` already has a committed `SourceDocument` in this run, return the committed `AcquisitionOutcome` immediately without downloading or counting another slot. If `count(study_attempts) >= 45`, stop admitting new studies and mark `cap_reached=True`.
 2. **Reserve study slot before dispatch.** Insert `(job_id, study_id, started_at)` into `study_attempts` inside a SQLite `BEGIN IMMEDIATE` transaction before selecting URLs or issuing HTTP calls. This ensures crashed attempts count transparently toward the `45`-study cap until resolved or safely re-evaluated.
 3. **Validate URLs and download safely.** Select candidate PDF/text URLs from `target.versions` (preferring `scored_version_id` first, then open-access siblings). Validate scheme (`http`/`https`), resolve DNS via `socket.getaddrinfo`, verify all resolved IPs are globally routable via `ipaddress.is_global`, and stream with `follow_redirects=False` (re-validating every redirect target up to `max_redirects`). Enforce `max_bytes` during chunk streaming and write to `.tmp` before `os.replace` to `<storage_root>/<session_id>/<document_id>/source.pdf`.
-4. **Parse deterministically or fall back cleanly.** Run `pypdf` over stored bytes inside an exception guard; normalize `\r\n` → `\n` once and drop trailing nulls without stripping page boundaries. If all pages extract empty text or parsing raises, record `availability="full_text"`, `parsing="failed"` with specific reason (`empty_extracted_text`, `encrypted_pdf`, `corrupt_pdf`), and retain the exact version's `abstract` if available. If no permitted full-text URL exists, emit `abstract_only` or `metadata_only` per `SourceDocument` rules.
+4. **Parse deterministically or fall back cleanly.** Run PyMuPDF in a separate process under the remaining acquisition deadline and per-operation timeout. Bound accepted page count and extracted characters. Record ordered block offsets against the canonical page string. Reject detected repair, encryption, corrupt text, missing text, or ambiguous reading order with a safe reason and preserve the exact version's abstract. Keep physical PDF page numbers one-based regardless of printed page labels.
 5. **Commit document and corpus snapshot atomically.** In one SQLite transaction, upsert `studies`, `paper_versions`, `source_documents`, settle `acquisition_attempts`, and write/update the immutable `CorpusSnapshot` (`corpus_snapshots` + `corpus_documents`) for `session_id`.
 
 ## Failure handling

@@ -1,6 +1,6 @@
 # SPEC-002 — Engine 2: Research Understanding
 
-- **Status:** Approved for incremental implementation with deterministic mock extraction and claim-support adapters. Live model selection is deferred.
+- **Status:** Implemented and ready for Engine 3 integration. Live Engine 2 uses the approved included OmniRoute Luna route. Production acceptance remains open.
 - **Roadmap:** Milestone 5, after Milestone 4 provides document processing and evidence retrieval
 
 ## Start here
@@ -12,6 +12,7 @@ Engine 1 **finds studies**. Document processing **turns a permitted source into 
 | [plan.md](plan.md) | Understand the full flow, contracts, and module boundaries. |
 | [tasks.md](tasks.md) | Assign work and merge changes in dependency order. |
 | [verification.md](verification.md) | Run the acceptance checks and record results. |
+| [developer-guide.md](developer-guide.md) | Set up the local environment, operate Engine 2, and consume its evidence in Engine 3. |
 
 ## Input and output
 
@@ -39,11 +40,11 @@ The input is one session-scoped study with the exact indexed document version or
 
 Acquisition and parsing belong to [document processing](document-processing/README.md). Chunking, embedding, and index writes belong to [RAG](rag/README.md). Both are Milestone 4 prerequisites grouped under the Engine 2 folder for planning. Engine 2 analysis itself is Milestone 5. Cross-paper comparison, the graph, gap proposals, and gap decisions belong to later engines. See the [approved architecture](../../ARCHITECTURE.md) and [roadmap](../../ROADMAP.md).
 
-## Field-centric production interface
+## Comprehensive field-centric escalation
 
 Call `research_gap.understanding.field_profiles.run_field_profiles` with the scoped AcquisitionService, acquisition deadline, existing Chroma path, pinned embedder and chunk configuration, and the qualified OmniRouteExtraction adapter. Construct the adapter with field_settings and the existing Engine 1 credentials. The function reads the completed discovery job in that scope and returns a StrategyRun for C. Resume with identical corpus, model identity, settings and storage. An incomplete acquisition is resumable before analysis.
 
-Read each result's profile.fields for the six primary field statuses and each result's claims for its full evidence ledger. Publish only supported entries with an empty possible_conflicts list. Retain source study, version, document, representation, page, region, offsets and quote with each citation. Store unavailable claims for audit. Use document_read_characters divided by canonical_characters for accepted-text reading coverage when the denominator is positive. Inspect parsing and unevaluated_pages separately. The 25-study defaults bound consumption to 950 attempts and 22,500 seconds per job. These are configured ceilings. Production throughput is unmeasured.
+Read `profile.fields` for the six primary field statuses and `claims` for the full evidence ledger. Publish claims with `fully_supported`, exact clause spans, resolving citations, and an empty `possible_conflicts` list. Retain the source study, version, document, representation, page, region, offsets, and quote. Store partial and unavailable claims for audit. Use `document_read_characters / canonical_characters` for accepted-text reading coverage when the denominator is positive. Inspect parsing and unevaluated pages separately. The 25-study defaults bound comprehensive consumption to 950 attempts and 22,500 seconds per job. Production throughput remains unmeasured.
 
 Run the field-centric worker from the repository root with the pinned embedding weights available locally. Supply the completed job's database, artifact directories and scoped identifiers. The JSON output contains coverage, usage, six primary fields and individually supported claims. The complete candidate ledger stays in the job database.
 

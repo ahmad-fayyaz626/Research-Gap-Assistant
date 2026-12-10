@@ -1,6 +1,8 @@
 # Engine 2 — End-to-end implementation plan
 
-**Status:** Proposed for team review. Implementation has not started.
+**Status:** Implementation approved with separate stages for PyMuPDF document processing, local ChromaDB passage indexing and retrieval, and paper analysis with deterministic mock model responses.
+
+The approved offline comprehensive and hybrid extraction strategies are documented in the [architecture amendment](hybrid-understanding-amendment.md) and [implementation and evaluation plan](hybrid-understanding-plan.md). Live inference requires separate approval.
 
 Start at the handoff. Agree on which document and passages Engine 2 will receive and which verified profile Engine 3 will receive. Once that contract and its fixture are merged, the analysis work can proceed against a fake retriever while the Milestone 4 code catches up.
 
@@ -49,7 +51,7 @@ Agree on these details in the first PR:
 6. **Commit the profile and coverage.** In SQLite, atomically save validated fields, profile outcome, and the stage checkpoint or equivalent reference. Use stable keys that include the run and exact source identity. Record extraction configuration separately so a deliberate new analysis can be distinguished from a restart. Reserve shared budget before model calls. Record potentially charged interrupted attempts. A committed field or profile must be reused on retry without duplicating usage.
 7. **Pass the result downstream.** Report full-text and abstract-only outcomes separately. A profile with at least one validated content-level extraction can be counted as analyzed while still listing unknown fields. Metadata-only or all-unknown results retain coverage information and do not count as successful analyses. Count each successful study once per job even if more versions are later analyzed.
 
-There are no new model-provider commitments here. The existing [Ollama planner](../../src/research_gap/discovery/planner.py) returns discovery-specific proposals. Define an extraction-sized interface and use fake responses first. If transport reuse requires changes to the existing adapter, review the shared refactor as a separate change. Record the research text and passages sent to any configured model and keep raw private inputs out of routine logs.
+There are no new model-provider commitments here. The [model adapter](../../src/research_gap/understanding/model.py) reads labeled mock proposals, and a second adapter checks separate support labels. The model interface receives the field, bounded retrieved passages, and limits. The mock makes no network calls. A future live model and its data flow require a separate decision.
 
 ## 4. Planned implementation paths
 
@@ -74,3 +76,9 @@ These are intended paths. Create only the files a task needs.
 - **Update from main before review.** Bring current `main` into the feature branch, resolve any overlap with its author, and rerun the full offline suite before merging. Include the base revision, tests, and any shared-file changes in the PR description. This reduces merge conflicts and catches contract drift that Git cannot detect.
 
 See [tasks.md](tasks.md) for the ordered PR slices and [verification.md](verification.md) for the checks that gate the handoff.
+
+Screen the available abstracts with the existing model adapter and SQLite call ledger. Check each returned citation against the exact frozen abstract. Report screened, unavailable and unresolved profiles. Reuse the acquisition and indexing entry points for full text and the existing verified workflow for deep review.
+
+Step 1 adds field evidence metadata and the principal-result slot to the existing profiles. Check old checkpoints, explicit unknowns, independent question annotations, and a one-call verification budget that goes to the principal result.
+
+Step 2 joins the saved screening, acquisition, index and verified profiles by job, study and exact version. Exercise the handoff with two versions of a study, where only one has verified claims.
