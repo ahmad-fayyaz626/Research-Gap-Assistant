@@ -3,6 +3,10 @@
 import re
 import unicodedata
 
+from pydantic import Field
+
+from ..contracts import Contract, Text
+
 
 _NUMBER = re.compile(
     r"(?<!\w)[+−-]?\d+(?:[.,]\d+)*(?:\s*(?:percentage points?|points?\b|percent\b|%|×|x\b))?"
@@ -63,3 +67,73 @@ def missing_metrics(claim: str, quotes: tuple[str, ...]) -> tuple[str, ...]:
 
     cited = set().union(*(terms(quote) for quote in quotes))
     return tuple(sorted(terms(claim) - cited))
+
+
+class ClauseSpan(Contract):
+    passage_id: Text
+    quote: Text
+    qualifier: Text | None
+
+
+class ClauseSupport(Contract):
+    claim: Text
+    spans: tuple[ClauseSpan, ...] = Field(max_length=5)
+
+
+def claim_clauses(claim: str) -> tuple[str, ...]:
+    claim = re.sub(r"\s*\[[a-f0-9]{64}\]", "", claim)
+    return tuple(part.strip() for part in re.split(r"(?<=[.!?])\s+(?=[A-Z])|\s*;\s*", claim) if part.strip())
+
+
+def _dependent_qualifier(claim: str) -> tuple[str, str]:
+    head, _, tail = normalize_quote(claim).partition(" while ")
+    return head, tail.strip(" .!?").replace(" the ", " ") if re.match(r"\w+ing\b", tail) else ""
+
+
+def complete_clause_qualifiers(assessments: tuple[ClauseSupport, ...]) -> tuple[ClauseSupport, ...]:
+    """Recover a contiguous while qualifier when the model quoted it but left the slot blank."""
+    completed = []
+    for item in assessments:
+        _, qualifier = _dependent_qualifier(item.claim)
+        spans = []
+        for span in item.spans:
+            if qualifier and span.qualifier is None:
+                for sentence in re.split(r"(?<=[.!?])\s+", span.quote):
+                    match = re.search(r"\bwhile\s+.+", sentence, re.I | re.S)
+                    if match and qualifier in normalize_quote(match[0]).replace(" the ", " "):
+                        span = span.model_copy(update={"qualifier": match[0].rstrip(" .!?")})
+                        break
+            spans.append(span)
+        completed.append(item.model_copy(update={"spans": tuple(spans)}))
+    return tuple(completed)
+
+
+def clause_issues(clauses, citations, assessments) -> tuple[str, ...]:
+    """Check exact clause inventory, source substrings and attached while qualifiers."""
+    quotes = {p.id: p.quote for p in citations}
+    if tuple(item.claim for item in assessments) != clauses:
+        return ("clause inventory did not match the original wording and order",)
+    issues = []
+    for item in assessments:
+        if not item.spans or any(
+            span.quote not in quotes.get(span.passage_id, "")
+            or (span.qualifier is not None and span.qualifier not in span.quote)
+            for span in item.spans
+        ):
+            issues.append(f"no valid exact span for: {item.claim}")
+            continue
+        head, qualifier = _dependent_qualifier(item.claim)
+        if qualifier:
+            # Both sides of a dependent qualifier must be in the same cited sentence.
+            # This prevents supplying a preceding experiment's qualifier as separate proof.
+            if not any(
+                span.qualifier
+                and qualifier in normalize_quote(span.qualifier).replace(" the ", " ")
+                and any(
+                    qualifier in sentence.replace(" the ", " ") and not missing_metrics(head, (sentence,))
+                    for sentence in re.split(r"(?<=[.!?])\s+", normalize_quote(span.quote))
+                )
+                for span in item.spans
+            ):
+                issues.append(f"while qualifier is not tied to its result: {item.claim}")
+    return tuple(issues)

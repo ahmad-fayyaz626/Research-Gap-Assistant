@@ -21,6 +21,8 @@ The production individual verifier checks cited numbers, explicit comparators an
 
 On-demand reading places same-page continuation chunks ahead of ordinary surrounding context when a ranked chunk appears to end mid-sentence. Each chunk retains its own exact citation. A single claim can cite both a metric definition and its result, or both parts of a split result, in the same request.
 
+The individual verifier also checks its supported metric vocabulary before inference. A missing metric term yields partial support with the missing term listed. For full support, each clause must have an exact substring from its cited passage and identify any controlling condition within that span. The handoff requires those clause proofs for a model-verified claim.
+
 The [approved amendment](hybrid-understanding-amendment.md) adds separately configured retrieval-first, comprehensive, and hybrid comparison runs. Each run persists its own budget, exact source citations, verified claim inventory, and examination coverage.
 
 The input is one session-scoped study with the exact indexed document version or a recorded source limitation. The output is a paper profile covering the research problem, methods, datasets, metrics, findings, and limitations. Each factual value links to the passage that supports it. The output also tells the next engine which source was examined, which fields remain unknown, and why any analysis was incomplete.

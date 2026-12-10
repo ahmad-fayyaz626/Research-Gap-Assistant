@@ -268,9 +268,14 @@ class UnderstandingTests(unittest.TestCase):
         def respond(request):
             body = json.loads(request.content)
             requests.append(body)
-            entries = json.loads(body["messages"][1]["content"])["evidence"]
+            sent = json.loads(body["messages"][1]["content"])
+            entries = sent["evidence"]
             schema = body["response_format"]["json_schema"]["name"]
-            output = {"verdict": "fully_supported", "uncovered_parts": []}
+            output = {"verdict": "fully_supported", "uncovered_parts": [], "clauses": [
+                {"claim": clause, "spans": [{"passage_id": entries[0]["id"],
+                                            "quote": entries[0]["text"], "qualifier": None}]}
+                for clause in sent.get("claim_clauses", ())
+            ]}
             if schema != "FullSupportReply":
                 output = {fact.field: [] for fact in FACTS}
                 for fact in FACTS:

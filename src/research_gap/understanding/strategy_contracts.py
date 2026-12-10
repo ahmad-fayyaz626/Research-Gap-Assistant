@@ -5,6 +5,7 @@ from typing import Literal, Protocol
 from pydantic import ConfigDict, Field, model_validator
 
 from ..contracts import Contract, Passage, Text
+from .claim_support import ClauseSupport
 from .contracts import PaperProfile, ResearchField
 
 Strategy = Literal["A", "B", "C"]
@@ -121,6 +122,7 @@ class SupportReply(StrictReply):
 class FullSupportReply(SupportReply):
     verdict: Literal["fully_supported", "partially_supported", "contradicted", "insufficient", "unavailable"]
     uncovered_parts: tuple[Text, ...] = Field(max_length=12)
+    clauses: tuple[ClauseSupport, ...] = Field(max_length=24)
 
 
 class ClaimAssessment(StrictReply):
@@ -176,6 +178,7 @@ class CheckedClaim(Contract):
     observations: tuple[ClaimObservation, ...]
     possible_conflicts: tuple[str, ...] = ()
     principal: PrincipalClaim | None = None
+    clause_support: tuple[ClauseSupport, ...] = ()
 
 
 class StrategyUsage(Contract):

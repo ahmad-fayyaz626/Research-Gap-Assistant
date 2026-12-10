@@ -136,7 +136,7 @@ def load_paper_handoff(repo: AcquisitionRepository, *, index_config_key: str) ->
                         if (profile.session_id, profile.job_id, profile.document_id,
                             profile.study_id, profile.version_id) == (*scope, *key):
                             verified.update((c.field, c.assertion.value) for c in checked.claims
-                                            if c.verdict == "fully_supported" and not c.possible_conflicts
+                                            if c.verdict == "fully_supported" and c.clause_support and not c.possible_conflicts
                                             and c.citations and all((p.study_id, p.document_id) == (
                                                 study.id, profile.document_id) for p in c.citations))
                             # Older saved verdicts cannot promote a field to verified.
@@ -188,6 +188,8 @@ def _verified_requests(db, scope, source, index_config_key):
                                           source.study_id, source.acquired_version_id):
             continue
         result = EvidenceResult.model_validate(raw)
+        if not result.clause_support:
+            continue
         for p in result.citations:
             stored = db.execute("""SELECT payload FROM passages WHERE session_id=? AND job_id=?
                                     AND document_id=? AND config_key=? AND passage_id=?""",
@@ -316,7 +318,7 @@ def main():
     print(json.dumps({"usage": result.usage.model_dump(mode="json"), "papers": [
         {**paper.model_dump(mode="json", exclude={"claims"}),
          "claims": [c.model_dump(mode="json") for c in paper.claims
-                    if c.verdict == "fully_supported" and c.citations and not c.possible_conflicts]}
+                    if c.verdict == "fully_supported" and c.clause_support and c.citations and not c.possible_conflicts]}
         for paper in result.papers]}, ensure_ascii=True))
 
 

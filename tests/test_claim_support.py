@@ -4,7 +4,8 @@ from types import SimpleNamespace
 from unittest import TestCase
 from unittest.mock import Mock
 
-from research_gap.understanding.claim_support import missing_metrics
+from research_gap.understanding.claim_support import (ClauseSpan, ClauseSupport, claim_clauses, clause_issues,
+                                                      complete_clause_qualifiers, missing_metrics)
 from research_gap.understanding.on_demand import _EvidenceSession
 
 
@@ -25,3 +26,28 @@ class MetricSupportTests(TestCase):
     def test_unit_and_mapping_stay_distinct(self):
         self.assertEqual(missing_metrics("Gained 6 percentage points.", ("Higher by 6%.",)), ("percentage point",))
         self.assertEqual(missing_metrics("The speedup was 1.11x.", ("A speed-up of 1.11x.",)), ())
+
+    def test_exitlut_qualifier_from_another_result_cannot_support_throughput(self):
+        citation = SimpleNamespace(id="exitlut", quote=(
+            "ExitLUT reduces LUT usage while preserving accuracy and exit behavior. "
+            "Rerunning design-space exploration improves throughput by up to 4.08x."))
+        claim = "After design-space exploration, ExitLUT improves throughput by up to 4.08x while preserving accuracy and exit behavior."
+        assessment = ClauseSupport(claim=claim, spans=(ClauseSpan(
+            passage_id=citation.id, quote=citation.quote, qualifier="preserving accuracy and exit behavior"),))
+        issues = clause_issues(claim_clauses(claim), (citation,), (assessment,))
+        self.assertEqual(len(issues), 1)
+        self.assertIn("while qualifier is not tied", issues[0])
+        bounded = "ExitLUT improves throughput by up to 4.08x."
+        good = assessment.model_copy(update={"claim": bounded, "spans": (ClauseSpan(
+            passage_id=citation.id, quote="improves throughput by up to 4.08x", qualifier=None),)})
+        self.assertEqual(clause_issues(claim_clauses(bounded), (citation,), (good,)), ())
+        self.assertTrue(clause_issues(claim_clauses(claim), (citation,), ()))
+
+    def test_quoted_same_sentence_condition_can_fill_a_missing_slot(self):
+        quote = "NACHOS achieves similar accuracy on CINIC-10 while improving the accuracy\non SVHN."
+        claim = "NACHOS achieves similar accuracy on CINIC-10 while improving accuracy on SVHN."
+        evidence = SimpleNamespace(id="nachos", quote=quote)
+        source = ClauseSupport(claim=claim, spans=(ClauseSpan(passage_id=evidence.id, quote=quote, qualifier=None),))
+        completed = complete_clause_qualifiers((source,))
+        self.assertEqual(completed[0].spans[0].qualifier, "while improving the accuracy\non SVHN")
+        self.assertEqual(clause_issues(claim_clauses(claim), (evidence,), completed), ())

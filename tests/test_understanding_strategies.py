@@ -109,9 +109,14 @@ class UnderstandingStrategiesTests(TestCase):
         settings = StrategySettings(verification_mode="field_individual", verification_calls=1, followups=0)
         def respond(payload, timeout):
             if payload["response_format"]["json_schema"]["name"] == "FullSupportReply":
-                checked = json.loads(payload["messages"][1]["content"])["claim"]
+                sent = json.loads(payload["messages"][1]["content"])
+                checked = sent["claim"]
                 self.assertEqual(checked["value"], "Accuracy improved")
-                return InferenceReply(content='{"verdict":"fully_supported","uncovered_parts":[]}', served_model=self.model.route,
+                proof = [{"claim": sent["claim_clauses"][0], "spans": [
+                    {"passage_id": sent["evidence"][0]["id"], "quote": "Accuracy improved", "qualifier": None}
+                ]}]
+                return InferenceReply(content=json.dumps({"verdict": "fully_supported", "uncovered_parts": [],
+                                                          "clauses": proof}), served_model=self.model.route,
                                       input_tokens=100, output_tokens=10)
             reply = OfflineModel.complete(self.model, payload, timeout)
             data = json.loads(reply.content)

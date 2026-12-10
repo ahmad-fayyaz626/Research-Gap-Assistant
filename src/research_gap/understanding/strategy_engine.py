@@ -14,7 +14,7 @@ from ..rag.retrieval import LocalRetriever
 from ..rag.store import PassageIndex
 from .contracts import FIELDS, CheckedField, FieldEvidence, PaperProfile, PrincipalResult, checked_evidence_level, evidence_source
 from .batch_verification import validate_assessments, verification_batches, verification_payload
-from .claim_support import missing_metrics, uncovered_terms
+from .claim_support import claim_clauses, clause_issues, complete_clause_qualifiers, missing_metrics, uncovered_terms
 from .engine import FIELD_QUERIES
 from .evidence import reviewed_all_text
 from .strategy_batches import _regions, pack_slices, source_slices
@@ -213,8 +213,9 @@ class StrategyAnalyst:
     def _check(self, source, field, proposal, passages, origin, call_cap):
         claimed = self._resolve_proposal(source, proposal, passages)
         if not claimed:
-            return (), "insufficient", "invalid_citation"
+            return (), "insufficient", "invalid_citation", ()
         strict = self.settings.verification_mode == "field_individual"
+        clauses, proof = (), ()
         if strict:
             quotes = tuple(p.quote for p in claimed)
             qualified = tuple(f"versus {q.value}" if q.name == "comparator" else q.value
@@ -222,10 +223,11 @@ class StrategyAnalyst:
             statement = "; ".join((proposal.value, *qualified))
             metrics = missing_metrics(statement, quotes)
             if metrics:
-                return claimed, "partially_supported", "uncited_metric_terms: " + ", ".join(metrics)
+                return claimed, "partially_supported", "uncited_metric_terms: " + ", ".join(metrics), ()
             missing = uncovered_terms(statement, quotes)
             if missing:
-                return claimed, "insufficient", "uncited_claim_terms: " + "; ".join(missing)
+                return claimed, "insufficient", "uncited_claim_terms: " + "; ".join(missing), ()
+            clauses = claim_clauses(statement)
         if self.support:
             key = stable_key("semantic-check", field, proposal.model_dump_json(), *[part.id for part in claimed])
             saved = self.store.plan(source.document.id, key)
@@ -245,23 +247,33 @@ class StrategyAnalyst:
                 "only if every material clause is established by the citations, partially_supported if some clauses "
                 "are established and others are missing, insufficient for ambiguous scope, contradicted for contrary "
                 "evidence, or unavailable when evidence is missing. List all unsupported clauses in uncovered_parts "
-                "for partial support and give an empty list for full support." if strict else
+                "for partial support and give an empty list for full support. Echo claim_clauses exactly and in "
+                "order in clauses. Each clause requires exact source substrings with passage_id, quote and the "
+                "qualifier inside that quote (null if absent). Keep each qualifier attached to its own result."
+                if strict else
                 "Independently check whether the cited evidence entails this exact claim and all "
                 "qualifiers. Return contradicted, insufficient, or unavailable when support is absent."),
-                {"field": field, "claim": proposal.model_dump(mode="json"), "evidence": _evidence(claimed)},
+                {"field": field, "claim": proposal.model_dump(mode="json"), "evidence": _evidence(claimed),
+                 **({"claim_clauses": clauses} if strict else {})},
                 FullSupportReply if strict else SupportReply,
             )
             phase = "verification" if self.settings.verification_mode == "field_individual" else None
             # New verification gets its own operation key. Retain all prior budget charges and saved artifacts.
-            operation = f"{origin}:full-support-v2" if strict else f"{origin}:support"
+            operation = f"{origin}:clause-support-v3" if strict else f"{origin}:support"
             response, _ = self._call(source, operation, claimed, payload, FullSupportReply if strict else SupportReply, call_cap,
                                      phase=phase, phase_cap=self.settings.verification_calls if phase else None)
             verdict = response.verdict if response is not None else "unavailable"
+            if strict and response:
+                proof = complete_clause_qualifiers(response.clauses)
+                if verdict == "fully_supported":
+                    issues = clause_issues(clauses, claimed, proof)
+                    if issues:
+                        return claimed, "partially_supported", "; ".join(issues), proof
             if response and response.uncovered_parts:
-                return claimed, verdict, "uncovered_parts: " + "; ".join(response.uncovered_parts)
+                return claimed, verdict, "uncovered_parts: " + "; ".join(response.uncovered_parts), proof
         if strict and verdict == "supported":
             verdict = "unavailable"
-        return claimed, verdict, None if verdict in ACCEPTED_SUPPORT else f"claim_{verdict}"
+        return claimed, verdict, None if verdict in ACCEPTED_SUPPORT else f"claim_{verdict}", proof
 
     @staticmethod
     def _validate_principal(field):
@@ -295,7 +307,7 @@ class StrategyAnalyst:
                     citations = self._resolve_proposal(source, proposal, passages)
                     verdict, warning = ("unavailable", None) if citations else ("insufficient", "invalid_citation")
                 else:
-                    citations, verdict, warning = self._check(source, name, proposal, passages, origin, call_cap)
+                    citations, verdict, warning, _ = self._check(source, name, proposal, passages, origin, call_cap)
                 if warning:
                     diagnostics.append(warning)
                 scope = (_field_identity(name, proposal) if self.settings.verification_mode == "field_individual"
@@ -367,7 +379,7 @@ class StrategyAnalyst:
             if self.support:
                 responses = []
                 for claim in batch:
-                    parts, verdict, _ = self._check(source, claim.field, claim.assertion,
+                    parts, verdict, _, _ = self._check(source, claim.field, claim.assertion,
                                                     claim.citations, "local-verification", cap)
                     responses.append((claim.id, verdict, tuple(part.id for part in parts)))
             else:
@@ -488,11 +500,11 @@ class StrategyAnalyst:
                     results.append(claim)
                     continue
                 proposal = claim.assertion.model_copy(update={"evidence_ids": tuple(p.id for p in claim.citations)})
-                evidence, verdict, warning = self._check(source, claim.field, proposal, claim.citations,
+                evidence, verdict, warning, proof = self._check(source, claim.field, proposal, claim.citations,
                                                          claim.id, self.settings.paper_calls)
                 observation = ClaimObservation(origin="final", verdict=verdict, evidence_ids=proposal.evidence_ids,
                                                resolved_ids=tuple(p.id for p in evidence))
-                results.append(claim.model_copy(update={"verdict": verdict,
+                results.append(claim.model_copy(update={"verdict": verdict, "clause_support": proof,
                                                         "observations": (*claim.observations, observation)}))
                 if warning:
                     diagnostics.append(warning)

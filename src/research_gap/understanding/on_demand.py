@@ -15,7 +15,8 @@ from ..rag.hybrid import POLICY_REVISION, HybridPolicy, HybridRetriever, rank_po
 from ..rag.provenance import resolve_hit
 from ..rag.retrieval import LocalRetriever
 from ..rag.store import PassageIndex
-from .claim_support import missing_metrics, normalize_quote, uncovered_terms
+from .claim_support import (ClauseSupport, claim_clauses, clause_issues, complete_clause_qualifiers,
+                            missing_metrics, normalize_quote, uncovered_terms)
 from .contracts import ResearchField
 from .preliminary import _shortlist
 from .strategy_contracts import StrategyModel, StrategySettings, StrictReply
@@ -44,7 +45,7 @@ class EvidenceReading(StrictReply):
 
 
 SupportVerdict = Literal["fully_supported", "partially_supported", "insufficient", "contradicted"]
-VERIFICATION_REVISION = "full-support-v2"
+VERIFICATION_REVISION = "clause-support-v3"
 
 
 class EvidenceVerdict(StrictReply):
@@ -54,6 +55,7 @@ class EvidenceVerdict(StrictReply):
     uncovered_parts: tuple[Text, ...] = Field(max_length=12)
     narrower_claim: Text | None
     narrowing_quote: Text | None
+    clauses: tuple[ClauseSupport, ...] = Field(max_length=24)
 
     @model_validator(mode="after")
     def check_coverage(self):
@@ -82,6 +84,7 @@ class EvidenceResult(Contract):
     uncovered_parts: tuple[str, ...] = ()
     field: ResearchField = "findings"
     index_config_key: str | None = None
+    clause_support: tuple[ClauseSupport, ...] = ()
 
     @model_validator(mode="after")
     def check_status(self):
@@ -247,12 +250,13 @@ class _EvidenceSession:
                 return EvidenceVerdict(verdict="partially_supported", reason="uncited_metric_terms",
                                        scope_qualifiers=(), uncovered_parts=tuple(
                                            f"metric: {term}" for term in missing_measurements[:12]),
-                                       narrower_claim=narrower, narrowing_quote=narrower), None
+                                       narrower_claim=narrower, narrowing_quote=narrower, clauses=()), None
             missing = uncovered_terms(value, quotes)
             if missing:
                 return EvidenceVerdict(verdict="insufficient", reason="uncited_claim_terms",
                                        scope_qualifiers=(), uncovered_parts=missing[:12],
-                                       narrower_claim=None, narrowing_quote=None), None
+                                       narrower_claim=None, narrowing_quote=None, clauses=()), None
+            clauses = claim_clauses(value)
             payload = build_payload(
                 self.settings,
                 "Check whether the cited passages entail the exact claim, including numbers, units, "
@@ -264,17 +268,30 @@ class _EvidenceSession:
                 "claim retaining only the supported part. Copy a short exact phrase (3–8 words, without quotation "
                 "marks) from the evidence into both narrowing_quote and narrower_claim. Otherwise use null for both "
                 "narrowing fields. "
-                "For full support give an empty uncovered_parts list.",
-                {"claim": value, "evidence": [{"id": p.id, "page": p.page, "text": p.quote} for p in citations]},
+                "For full support give an empty uncovered_parts list. In clauses echo every supplied clause "
+                "verbatim and in order. For each, cite the smallest exact substrings supporting it, specifying "
+                "passage_id, quote (copy line breaks), and qualifier (the exact controlling condition inside "
+                "that quote, or null if none). Conditions must apply to that result, not another sentence's result. "
+                "A clause without support uses an empty spans list. Do not join fragments into invented quotes.",
+                {"claim": value, "claim_clauses": clauses,
+                 "evidence": [{"id": p.id, "page": p.page, "text": p.quote} for p in citations]},
                 EvidenceVerdict)
-            return self.call(suffix, payload, EvidenceVerdict, allowed)
+            response, error = self.call(suffix, payload, EvidenceVerdict, allowed)
+            if response and response.verdict == "fully_supported":
+                proof = complete_clause_qualifiers(response.clauses)
+                response = response.model_copy(update={"clauses": proof})
+                issues = clause_issues(clauses, citations, proof)
+                if issues:
+                    response = response.model_copy(update={"verdict": "partially_supported",
+                        "reason": "clause_support_not_established", "uncovered_parts": issues})
+            return response, error
 
         first, error = check(claim, "verify")
         if first is None:
             return dict(status="evidence_found_unverified", claim=claim, reason=error, pending=("verify_claim",))
         if first.verdict == "fully_supported":
             return dict(status="verified", claim=claim, reason=first.reason, verdict=first.verdict,
-                        scope_qualifiers=first.scope_qualifiers)
+                        scope_qualifiers=first.scope_qualifiers, clause_support=first.clauses)
         narrower, quote = first.narrower_claim, first.narrowing_quote
         anchor = normalize_quote(quote).strip('"“”') if quote else ""
         anchored = (narrower and len(anchor) >= 12 and normalize_quote(narrower) != normalize_quote(claim)
@@ -283,14 +300,14 @@ class _EvidenceSession:
             second, retry_error = check(narrower, "verify_narrower")
             if second and second.verdict == "fully_supported":
                 return dict(status="verified", claim=narrower, reason=second.reason, verdict=second.verdict,
-                            scope_qualifiers=second.scope_qualifiers)
+                            scope_qualifiers=second.scope_qualifiers, clause_support=second.clauses)
             return dict(status="evidence_found_unverified", claim=claim, reason=retry_error or second.reason,
                         verdict=first.verdict, scope_qualifiers=first.scope_qualifiers,
-                        uncovered_parts=first.uncovered_parts,
+                        uncovered_parts=first.uncovered_parts, clause_support=first.clauses,
                         pending=("verify_narrower_claim",) if retry_error else ())
         return dict(status="evidence_found_unverified", claim=claim, reason=first.reason,
                     verdict=first.verdict, scope_qualifiers=first.scope_qualifiers,
-                    uncovered_parts=first.uncovered_parts)
+                    uncovered_parts=first.uncovered_parts, clause_support=first.clauses)
 
 
 def investigate_paper(index: PassageIndex, request: EvidenceRequest, model: StrategyModel,

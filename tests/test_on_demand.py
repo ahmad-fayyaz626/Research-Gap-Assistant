@@ -83,6 +83,9 @@ class EvidenceRequestsTests(TestCase):
             return {"verdict": "fully_supported" if supported else "partially_supported",
                     "reason": "Limited to experiment 1.", "scope_qualifiers": ["Experiment 1"],
                     "uncovered_parts": [] if supported else ["Improved latency was not established."],
+                    "clauses": [{"claim": sent["claim_clauses"][0],
+                                 "spans": [{"passage_id": sent["evidence"][0]["id"],
+                                            "quote": narrow, "qualifier": None}]}] if supported else [],
                     "narrower_claim": None if supported else narrow,
                     "narrowing_quote": None if supported else narrow}
         result = self.run_request(self.request, self.model(respond))
@@ -102,7 +105,7 @@ class EvidenceRequestsTests(TestCase):
             quote = sent["evidence"][0]["text"]
             return {"verdict": "partially_supported", "reason": "Outcome is missing.",
                     "uncovered_parts": ["Latency improvement."],
-                    "scope_qualifiers": [], "narrower_claim": quote, "narrowing_quote": quote}
+                    "scope_qualifiers": [], "narrower_claim": quote, "narrowing_quote": quote, "clauses": []}
         result = self.run_request(self.request, self.model(respond))
         self.assertEqual((result.status, result.calls), ("evidence_found_unverified", 3))
         self.assertTrue(result.citations)
@@ -146,7 +149,10 @@ class EvidenceRequestsTests(TestCase):
                         "evidence_ids": [p["id"] for p in passages], "follow_up": None}
             self.assertEqual(len(sent["evidence"]), 2)
             return {"verdict": "fully_supported", "reason": "Latency and baseline cited.",
-                    "scope_qualifiers": [], "uncovered_parts": [], "narrower_claim": None, "narrowing_quote": None}
+                    "scope_qualifiers": [], "uncovered_parts": [], "narrower_claim": None, "narrowing_quote": None,
+                    "clauses": [{"claim": sent["claim_clauses"][0], "spans": [
+                        {"passage_id": p["id"], "quote": p["text"], "qualifier": None} for p in sent["evidence"]
+                    ]}]}
         result = self.run_request(self.request, self.model(respond))
         self.assertEqual((result.status, result.calls), ("verified", 2))
         self.assertEqual(len({p.id for p in result.citations}), 2)
