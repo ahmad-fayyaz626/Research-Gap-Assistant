@@ -3,7 +3,7 @@
 from unittest import TestCase
 
 from research_gap.contracts import Extraction
-from research_gap.understanding.contracts import CheckedField, FieldEvidence, validate_gap_evidence
+from research_gap.understanding.contracts import CheckedField, FieldEvidence, PrincipalResult, validate_gap_evidence
 
 
 class GapEvidenceTests(TestCase):
@@ -34,3 +34,9 @@ class GapEvidenceTests(TestCase):
             validate_gap_evidence((evidence,), kind="scoped_absence")
         self.assertEqual(validate_gap_evidence((evidence,), kind="scoped_absence", explicit_negative=negative),
                          "verified_basis")
+
+    def test_principal_result_kind_and_legacy_empty_slot(self):
+        stated = {"status": "stated", "evidence_level": "abstract", "quote": "Compute decreased by 50%."}
+        self.assertEqual(PrincipalResult(value="Compute decreased", magnitude="50%", **stated).kind, "quantitative")
+        self.assertEqual(PrincipalResult(value="Compute decreased", **stated).kind, "qualitative")
+        self.assertEqual(PrincipalResult(status="source_limited", evidence_level="none").kind, "none")

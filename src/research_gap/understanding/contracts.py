@@ -23,6 +23,20 @@ class FieldEvidence(Contract):
 
 
 class PrincipalResult(FieldEvidence):
+    kind: Literal["quantitative", "qualitative", "none"]
+
+    @model_validator(mode="before")
+    @classmethod
+    def classify_result(cls, raw):
+        if not isinstance(raw, dict):
+            return raw
+        if not raw.get("value"):
+            kind = "none"
+        else:
+            magnitude = raw.get("magnitude") or ""
+            kind = "quantitative" if any(char.isdecimal() for char in magnitude) else "qualitative"
+        return {**raw, "kind": kind}
+
     value: str | None = None
     comparator: str | None = None
     metric: str | None = None

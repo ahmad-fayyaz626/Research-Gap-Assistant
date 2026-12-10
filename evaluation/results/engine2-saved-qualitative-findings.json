@@ -1,0 +1,64 @@
+[
+  {
+    "title": "A Survey of Early Exit Deep Neural Networks in NLP",
+    "version_id": "arxiv:2501.07670v1",
+    "findings": {
+      "value": "The abstract states that early exit methods reduce inference latency and improve robustness against adversarial attacks.",
+      "evidence": {
+        "version_id": "arxiv:2501.07670v1",
+        "abstract_sha256": "91e3367dae5532ebcb410c289db58a89fa504e72a7a982ac78191084d57a57bb",
+        "start": 615,
+        "end": 780,
+        "quote": "By attaching classifiers at different layers, early exit methods not only reduce inference latency but also improve the model robustness against adversarial attacks."
+      }
+    },
+    "findings_status": {
+      "status": "stated",
+      "evidence_level": "abstract",
+      "reason": null
+    },
+    "principal_result": {
+      "status": "not_stated_in_abstract",
+      "evidence_level": "abstract",
+      "reason": "no_observation_in_examined_abstract",
+      "kind": "none",
+      "value": null,
+      "comparator": null,
+      "metric": null,
+      "magnitude": null,
+      "quote": null,
+      "evidence_ids": []
+    }
+  },
+  {
+    "title": "Why should we add early exits to neural networks?",
+    "version_id": "arxiv:2004.12814v2",
+    "findings": {
+      "value": "The abstract identifies claimed advantages including reduced inference time, reduced tendency to overfitting and vanishing gradients, and distribution across multi-tier computation platforms.",
+      "evidence": {
+        "version_id": "arxiv:2004.12814v2",
+        "abstract_sha256": "438198be2dcaeedcb2b67902fc2afbf796a8bf83c5a315dfbba9c09ab4e732ec",
+        "start": 312,
+        "end": 572,
+        "quote": "These multi-output networks have a number of advantages, including: (i) significant reductions of the inference time, (ii) reduced tendency to overfitting and vanishing gradients, and (iii) capability of being distributed over multi-tier computation platforms."
+      }
+    },
+    "findings_status": {
+      "status": "stated",
+      "evidence_level": "abstract",
+      "reason": null
+    },
+    "principal_result": {
+      "status": "not_stated_in_abstract",
+      "evidence_level": "abstract",
+      "reason": "no_observation_in_examined_abstract",
+      "kind": "none",
+      "value": null,
+      "comparator": null,
+      "metric": null,
+      "magnitude": null,
+      "quote": null,
+      "evidence_ids": []
+    }
+  }
+]
