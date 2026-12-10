@@ -1,0 +1,1004 @@
+{
+  "scope": "Exact ten prior claim texts and citations, copied job. No evidence retrieval calls.",
+  "route": "chatgpt/gpt-6-luna",
+  "combined_call_cap": 25,
+  "combined_calls": 20,
+  "unresolved_response_hook_dispatches": 1,
+  "earlier_pass": {
+    "seconds": 47.93699999999808,
+    "calls": 5,
+    "cap": 25,
+    "dispatch": [
+      {
+        "rank": 5,
+        "status": 200,
+        "warning_headers": [],
+        "warning_body": false,
+        "seconds_since_first_dispatch": 0.0
+      },
+      {
+        "rank": 6,
+        "status": 200,
+        "warning_headers": [],
+        "warning_body": false,
+        "seconds_since_first_dispatch": 11.907
+      },
+      {
+        "rank": 16,
+        "status": 200,
+        "warning_headers": [],
+        "warning_body": false,
+        "seconds_since_first_dispatch": 22.25
+      },
+      {
+        "rank": 17,
+        "status": 200,
+        "warning_headers": [],
+        "warning_body": false,
+        "seconds_since_first_dispatch": 32.594
+      },
+      {
+        "rank": 20,
+        "status": 200,
+        "warning_headers": [],
+        "warning_body": false,
+        "seconds_since_first_dispatch": 42.938
+      }
+    ],
+    "outcomes": [
+      {
+        "rank": 5,
+        "title": "Early-Exit Graph Neural Networks",
+        "seconds": 11.985000000000582,
+        "calls": 1,
+        "original_claim": "The supplied passages establish no single principal result with a stated comparator, metric, and magnitude; they characterize EEGNNs as achieving competitive results and favorable accuracy\u2013efficiency trade-offs, without quantifying the magnitude.",
+        "citations": [
+          {
+            "id": "5f3ef6c10a503bf68363ffaec59ec2cfb7525a9421b010cf27366f1e357c94c0",
+            "study_id": "877c50eaa46b5c52a65c0906024da99e",
+            "document_id": "61b9dd98cbb9c396a26f7f23bfe9b5c0bdcc9927643c1257fb0fd101aa5174e0",
+            "page": 1,
+            "start": 0,
+            "end": 930,
+            "quote": "smoothing, over-squashing or more generally van-\nishing gradients prevent these model to properly\nlearn, remains largely unexplored. To address this,\nwe introduce Symmetric-Anti-Symmetric GNNs\n(SAS-GNN), whose symmetry-based inductive bi-\nases yield stable intermediate representations that\nsupport safe early exits. Building on this back-\nbone, we propose Early-Exit GNNs (EEGNNs),\nwhich attach confidence-aware exit neural heads\nwhich are trainable end-to-end based on the task\nobjective, enabling on-the-fly termination at node\nor graph level. Experiments show that EEGNNs\nlearn task-driven exit strategies, while achieving\ncompetitive results on heterophilic graphs and\nlong-range tasks. Even when not outperform-\ning the strongest baselines, EEGNNs consistently\ndeliver favorable accuracy\u2013efficiency trade-offs\nthanks to their adaptive and parameter-efficient\ndesign. We plan to release the code to reproduce\nour experiments.",
+            "representation_id": "9e4b3617e308a0550e63a490a56715d1f0129212cfff703b3396908bddc4bd27",
+            "region_id": "8e6e25a22da13a8c2c8f36125aa84e14109ec36b71b529a345ca89b08519427c"
+          }
+        ],
+        "result": {
+          "status": "evidence_found_unverified",
+          "claim": "The supplied passages establish no single principal result with a stated comparator, metric, and magnitude; they characterize EEGNNs as achieving competitive results and favorable accuracy\u2013efficiency trade-offs, without quantifying the magnitude.",
+          "reason": "The passage describes EEGNNs as achieving competitive results and favorable accuracy\u2013efficiency trade-offs, and does not state a numerical magnitude for either. But it does not establish that the supplied passages contain no single principal result with a stated comparator, metric, and magnitude: this is the only supplied passage, and it does not rule out results elsewhere.",
+          "verdict": "partially_supported",
+          "scope_qualifiers": [
+            "The evidence concerns EEGNNs on heterophilic graphs and long-range tasks.",
+            "The favorable trade-off is qualified by the passage\u2019s statement that EEGNNs may not outperform the strongest baselines."
+          ],
+          "uncovered_parts": [
+            "The assertion that the supplied passages establish no single principal result with a stated comparator, metric, and magnitude."
+          ]
+        }
+      },
+      {
+        "rank": 6,
+        "title": "Pruning Early Exit Networks",
+        "seconds": 6.375,
+        "calls": 1,
+        "original_claim": "On ResNet-56/CIFAR-10, pruning the entire network at once is better in general than ordered pruning, though the two approaches are close at high accuracy rates; both reduce computational cost by half at the cost of a 4% decrease in accuracy.",
+        "citations": [
+          {
+            "id": "ed56920f80bbf129f2ae2e42ac74f2f21bd7fb0b5d72c490fa91776aeae7f1c8",
+            "study_id": "60518edb940d59178184aa4495f0c218",
+            "document_id": "ca749e2f8193f83f0a7d0c627c0de6f274304710cc1ab8598d633f48070acd1c",
+            "page": 1,
+            "start": 0,
+            "end": 700,
+            "quote": "Deep learning models that perform well often have high computational costs. In\nthis paper, we combine two approaches that try to reduce the computational cost\nwhile keeping the model performance high: pruning and early exit networks. We\nevaluate two approaches of pruning early exit networks: (1) pruning the entire\nnetwork at once, (2) pruning the base network and additional linear classi\ufb01ers in an\nordered fashion. Experimental results show that pruning the entire network at once\nis a better strategy in general. However, at high accuracy rates, the two approaches\nhave a similar performance, which implies that the processes of pruning and early\nexit can be separated without loss of optimality.",
+            "representation_id": "363c413005b27b5f30b629a63d8104b194cfdb9ac88f35d17d5fb132a146dfec",
+            "region_id": "4a30e7a66d9c3b163833eed569511abbae85171d41327e9bb7c4220bf9711c61"
+          },
+          {
+            "id": "73fe743b9a77e704910ddc1112c8028a71de382149d349e5944394d2470434d4",
+            "study_id": "60518edb940d59178184aa4495f0c218",
+            "document_id": "ca749e2f8193f83f0a7d0c627c0de6f274304710cc1ab8598d633f48070acd1c",
+            "page": 4,
+            "start": 0,
+            "end": 317,
+            "quote": "In terms of computational cost, pruning all layers at once reduces the computational cost by up to\n15% compared to ordered pruning, but the performances are close at high accuracy rates as seen from\nFig. 3b. Both approaches are able to reduce the computational cost by half at the cost of 4% decrease\nin the accuracy.",
+            "representation_id": "363c413005b27b5f30b629a63d8104b194cfdb9ac88f35d17d5fb132a146dfec",
+            "region_id": "77d62fd8a558c8e1cdd8b0bdfb6a02fd46bc2431cf5468b9dc4e9a1a9d3cb4f1"
+          },
+          {
+            "id": "04eb2f367915bc5e19439e87c1fb825f08040b7b96682cd5a709fd79e590894d",
+            "study_id": "60518edb940d59178184aa4495f0c218",
+            "document_id": "ca749e2f8193f83f0a7d0c627c0de6f274304710cc1ab8598d633f48070acd1c",
+            "page": 1,
+            "start": 0,
+            "end": 114,
+            "quote": "We compare the following two approaches using a ResNet-56 and CIFAR-10 He et al. [2016],\nKrizhevsky et al. [2009]:",
+            "representation_id": "363c413005b27b5f30b629a63d8104b194cfdb9ac88f35d17d5fb132a146dfec",
+            "region_id": "937a9531a2d4f8c4b4b141b200a3ebfae520b6a29f2916a46f000cf45464f058"
+          }
+        ],
+        "result": {
+          "status": "verified",
+          "claim": "On ResNet-56/CIFAR-10, pruning the entire network at once is better in general than ordered pruning, though the two approaches are close at high accuracy rates; both reduce computational cost by half at the cost of a 4% decrease in accuracy.",
+          "reason": "The evidence identifies ResNet-56 and CIFAR-10 as the comparison setting (04eb2f367915bc5e19439e87c1fb825f08040b7b96682cd5a709fd79e590894d). It states that pruning the entire network at once is better in general, while performance is close at high accuracy rates (ed56920f80bbf129f2ae2e42ac74f2f21bd7fb0b5d72c490fa91776aeae7f1c8). It also states that both approaches can halve computational cost at a 4% decrease in accuracy (73fe743b9a77e704910ddc1112c8028a71de382149d349e5944394d2470434d4).",
+          "verdict": "fully_supported",
+          "scope_qualifiers": []
+        }
+      },
+      {
+        "rank": 7,
+        "title": "QuickNets: Saving Training and Preventing Overconfidence in Early-Exit Neural Architectures",
+        "seconds": 0.031000000002677552,
+        "calls": 0,
+        "original_claim": "Compared with standard end-to-end networks trained using backpropagation, QuickNets reduced inference cost by 1.11\u00d7 on MNIST and 1.14\u00d7 on Fashion-MNIST, and training cost by 1.4\u00d7 and 1.55\u00d7, respectively; on CIFAR-10, inference speed increased by more than 2\u00d7 and training cost by 1.58\u00d7, but accuracy was reduced. Slightly improved performance was reported on MNIST and Fashion-MNIST.",
+        "citations": [
+          {
+            "id": "2b2cdb380c8ffc9886a9173e23de4dd093a3a504392a8b8a5ef7e4985f897766",
+            "study_id": "a246a814759954518e2fa41044a28fe9",
+            "document_id": "cbdc07699f4ade0f316b4199652903a2e30ff6a82fb7ddd6d584dc3ede43d839",
+            "page": 6,
+            "start": 0,
+            "end": 568,
+            "quote": "We compare the performance of QuickNets to standard end-to-end networks trained using backpropagation. We also\nmeasure the average cost of inference and training for each network. The results are summarized in 1. Using QuickNets,\nwe are able to speed up inference for MNIST and Fashion-MNIST by 1.11x and 1.14x. In addition the cost of training is\nreduced by 1.4x and 1.55x respectively. We note that on MNIST and FASHION-MNIST the performance of QuickNet\nis improved sightly. We hypothesize that this might be due to the reduction in over-thinking Kaya et al. (2019).",
+            "representation_id": "e56fdd7731e6c742f6ec42f6ddbf1c8f64bba546f227993b26a15d26fd2e6ca0",
+            "region_id": "98082f8816f50779d412e1f2dd56f4ad0481d2ca6f0cf1e8a8e497b9149b0919"
+          },
+          {
+            "id": "eecce6dde6ef49d04a17fe9a6871cff360fe00c1d08bfb71838e1f99a0203006",
+            "study_id": "a246a814759954518e2fa41044a28fe9",
+            "document_id": "cbdc07699f4ade0f316b4199652903a2e30ff6a82fb7ddd6d584dc3ede43d839",
+            "page": 6,
+            "start": 0,
+            "end": 248,
+            "quote": "For CIFAR-10, the speed-up during training and testing is more apparent. We are able to increase the inference speed\nby more than 2x and the training cost by 1.58x. However, due to the block-wise training approach, QuickNet have a\nreduced accuracy.",
+            "representation_id": "e56fdd7731e6c742f6ec42f6ddbf1c8f64bba546f227993b26a15d26fd2e6ca0",
+            "region_id": "21e93ce4017ec2a0be4845d0e737ba43dbe616bbf41bc1110645791bf45959e9"
+          }
+        ],
+        "result": {
+          "status": "evidence_found_unverified",
+          "claim": "Compared with standard end-to-end networks trained using backpropagation, QuickNets reduced inference cost by 1.11\u00d7 on MNIST and 1.14\u00d7 on Fashion-MNIST, and training cost by 1.4\u00d7 and 1.55\u00d7, respectively; on CIFAR-10, inference speed increased by more than 2\u00d7 and training cost by 1.58\u00d7, but accuracy was reduced. Slightly improved performance was reported on MNIST and Fashion-MNIST.",
+          "reason": "uncited_claim_terms",
+          "verdict": "insufficient",
+          "scope_qualifiers": [],
+          "uncovered_parts": [
+            "comparator: 2"
+          ]
+        }
+      },
+      {
+        "rank": 9,
+        "title": "AEBNAS: Strengthening Exit Branches in Early-Exit Networks through Hardware-Aware Neural Architecture Search",
+        "seconds": 0.06299999999828287,
+        "calls": 0,
+        "original_claim": "On CIFAR-10, at a similar average MAC level, AEBNAS achieved 74.64% accuracy with 2.47 million MACs\u20146.86 percentage points higher than EDANAS and 1.99 points higher than NACHOS; at 16.7 million MACs it reached 84.42% accuracy. (The paper also reports higher accuracy with the same or lower average MACs than state-of-the-art approaches across CIFAR-10, CIFAR-100, and SVHN.)",
+        "citations": [
+          {
+            "id": "ba6ca1a4b1e4b6a4de9df1c3f63f60957b34e29af174eed69ed059289e27c974",
+            "study_id": "343c9154c2fd56fab3d45a5a35f5bee5",
+            "document_id": "f2b57f42d209755d549c6004e8774946d1eca8c655213e7ebcd06e75439df108",
+            "page": 5,
+            "start": 0,
+            "end": 603,
+            "quote": "For CIFAR-10 dataset, we report results targeting two\naverage MACs budgets: 2 million and 17 million. AEBNAS de-\nsigned early-exit models with 2.47 million MACs achieving\n74.64% accuracy. Compared to EDANAS and NACHOS at\na similar MACs level, AEBNAS achieved significantly higher\naccuracy \u20146.86% higher than EDANAS and 1.99% higher\nthan NACHOS. When compared to manually designed archi-\ntectures, AEBNAS substantially reduced average number of\nMACs while achieving superior or comparable accuracy. At\nthe higher target MACs, AEBNAS further improved accuracy,\nreaching 84.42% with only 16.7 million MACs.",
+            "representation_id": "fa8c7df1c0153b312dece2c2e713c34e8cc1aa687b2a0b643d968ad0ec20e300",
+            "region_id": "e96242132fdaec353ffc820abf4eaadb6cd484263f9e031dc8e4d47a40c69a18"
+          },
+          {
+            "id": "58b1d5c7c1c2ac450b1fdacc4f2126dfe0927264445d739e159b064cb2647ea3",
+            "study_id": "343c9154c2fd56fab3d45a5a35f5bee5",
+            "document_id": "f2b57f42d209755d549c6004e8774946d1eca8c655213e7ebcd06e75439df108",
+            "page": 1,
+            "start": 0,
+            "end": 1447,
+            "quote": "Abstract\u2014Early-exit networks are effective solutions for reduc-\ning the overall energy consumption and latency of deep learning\nmodels by adjusting computation based on the complexity of\ninput data. By incorporating intermediate exit branches into the\narchitecture, they provide less computation for simpler samples,\nwhich is particularly beneficial for resource-constrained devices\nwhere energy consumption is crucial. However, designing early-\nexit networks is a challenging and time-consuming process due\nto the need to balance efficiency and performance. Recent works\nhave utilized Neural Architecture Search (NAS) to design more ef-\nficient early-exit networks, aiming to reduce average latency while\nimproving model accuracy by determining the best positions and\nnumber of exit branches in the architecture. Another important\nfactor affecting the efficiency and accuracy of early-exit networks\nis the depth and types of layers in the exit branches. In this\npaper, we use hardware-aware NAS to strengthen exit branches,\nconsidering both accuracy and efficiency during optimization.\nOur performance evaluation on the CIFAR-10, CIFAR-100, and\nSVHN datasets demonstrates that our proposed framework,\nwhich considers varying depths and layers for exit branches along\nwith adaptive threshold tuning, designs early-exit networks that\nachieve higher accuracy with the same or lower average number\nof MACs compared to the state-of-the-art approaches.",
+            "representation_id": "fa8c7df1c0153b312dece2c2e713c34e8cc1aa687b2a0b643d968ad0ec20e300",
+            "region_id": "d236ea850ff191d075e19595ed5efd610e5be9f2ea88adf198ab9bbf65973612"
+          }
+        ],
+        "result": {
+          "status": "evidence_found_unverified",
+          "claim": "On CIFAR-10, at a similar average MAC level, AEBNAS achieved 74.64% accuracy with 2.47 million MACs\u20146.86 percentage points higher than EDANAS and 1.99 points higher than NACHOS; at 16.7 million MACs it reached 84.42% accuracy. (The paper also reports higher accuracy with the same or lower average MACs than state-of-the-art approaches across CIFAR-10, CIFAR-100, and SVHN.)",
+          "reason": "uncited_claim_terms",
+          "verdict": "insufficient",
+          "scope_qualifiers": [],
+          "uncovered_parts": [
+            "number or unit: 6.86 percentage points",
+            "number or unit: 1.99",
+            "comparator: state-of-the-art approaches across cifar-10"
+          ]
+        }
+      },
+      {
+        "rank": 13,
+        "title": "Rethinking Calibration for Early-Exit Neural Networks",
+        "seconds": 0.0470000000022992,
+        "calls": 0,
+        "original_claim": "Compared with confidence calibration (including temperature calibration), the proposed EEFP-based approach and confidence correction achieve superior cost\u2013accuracy trade-offs; the supplied passages report a qualitative improvement, not a numerical magnitude. Temperature calibration slightly improves over baseline, while confidence correction improves EEFP despite increasing ECE.",
+        "citations": [
+          {
+            "id": "a0e899d7c06b1b84b9fc0b1ebe8222052b0352cfa96b1d93c7b9ce451413498f",
+            "study_id": "33c477d5d2c1540fbfa5d49bd4bc6efe",
+            "document_id": "fab73d1f46962066bb7e16634ce7d1449f18ffee2fef90329a02d63be4c03ee3",
+            "page": 1,
+            "start": 0,
+            "end": 1012,
+            "quote": "Early-exit neural networks (EENNs) accelerate\ninference by allowing intermediate classifiers to\nstop computation once predictions are confident\nenough.\nMost methods rely on confidence\nthresholds for exiting, and consequently, improv-\ning classifier calibration is widely assumed to\nimprove performance. In this work, we challenge\nthis assumption and show that calibration alone\nis not sufficient for EENNs to exploit adaptive\ncomputation. To address this insufficiency, we\nintroduce Early-Exit Failure Prediction (EEFP),\nwhich accounts for both prediction correctness\nand the cost of further computation. We also\npropose a lightweight, EEFP-motivated procedure\nto improve the intermediate classifiers, which can\ndirectly replace calibration in EENNs. Extensive\nexperiments demonstrate that our approach\nachieves\nsuperior\ncost-accuracy\ntrade-offs\ncompared to calibration, and EEFP more reliably\nreflects overall EENN performance. Our code is\navailable at https://github.com/gmum/\nrethinking-calibration-for-eenns.",
+            "representation_id": "bcc8b77908e0bf99f6d62f23ee78948907c74e01ff35818516df6fe5440eeb7c",
+            "region_id": "226178836e0febe24a55735fc2db5e3eb5412f5dc68beed04240a8c315d9e015"
+          },
+          {
+            "id": "76c60900c243688575a50d04d55ff618ff9386e68d62a46e951e09a96d44f348",
+            "study_id": "33c477d5d2c1540fbfa5d49bd4bc6efe",
+            "document_id": "fab73d1f46962066bb7e16634ce7d1449f18ffee2fef90329a02d63be4c03ee3",
+            "page": 7,
+            "start": 0,
+            "end": 640,
+            "quote": "The results are consistent across both architectures, and the\nnetworks with our proposed correction obtain clearly better\ncost-accuracy characteristics, although calibrated networks\nalso achieve slight improvements over the baseline. Tem-\nperature calibration reduces ECE and slightly improves the\nEEFP score. In contrast, our confidence correction increases\nECE while improving EEFP. Importantly, the relative qual-\nity of the models is accurately reflected by the EEFP scores\nof the internal classifiers, whereas ECE does not reliably\npredict end-to-end early-exit performance, supporting the\nvalidity of our proposed metric and approach.",
+            "representation_id": "bcc8b77908e0bf99f6d62f23ee78948907c74e01ff35818516df6fe5440eeb7c",
+            "region_id": "f0628ea9f0a06aaaeea9273739f947e2e6d7bb580aafaf4b1ca6a97affeba947"
+          }
+        ],
+        "result": {
+          "status": "evidence_found_unverified",
+          "claim": "Compared with confidence calibration (including temperature calibration), the proposed EEFP-based approach and confidence correction achieve superior cost\u2013accuracy trade-offs; the supplied passages report a qualitative improvement, not a numerical magnitude. Temperature calibration slightly improves over baseline, while confidence correction improves EEFP despite increasing ECE.",
+          "reason": "uncited_claim_terms",
+          "verdict": "insufficient",
+          "scope_qualifiers": [],
+          "uncovered_parts": [
+            "comparator: confidence calibration"
+          ]
+        }
+      },
+      {
+        "rank": 15,
+        "title": "ExitLUT: Boolean Early Exits for Efficient FPGA-Based Neural Network Inference",
+        "seconds": 0.030999999999039574,
+        "calls": 0,
+        "original_claim": "For ATHEENA-style CNN accelerators, ExitLUT reduces exit-decision LUT usage by 2.58\u00d7 versus ATHEENA\u2019s softmax exit path and eliminates decision-path DSP usage; after design-space exploration, it improves throughput by up to 4.08\u00d7 over static fpgaConvNet and 1.82\u00d7 over ATHEENA, while preserving accuracy and exit behavior. For LUT-based NNs, it achieves 1.41\u20131.89\u00d7 average time-to-decision speedup over static NeuraLUT-Assemble designs, with under 1% LUT overhead.",
+        "citations": [
+          {
+            "id": "61524aaafd58340e68acbb49f3165739a872ff19951a1e9cb5e344dc3a6bde84",
+            "study_id": "7418bf86143e53babde05bf1e444fa03",
+            "document_id": "01d8faafdd74e028b691650b0f2e0f6a1e60f7afb62cb47ffd0ff045047c9918",
+            "page": 1,
+            "start": 0,
+            "end": 1040,
+            "quote": "Abstract\u2014Early exit neural networks reduce average inference\ncost by terminating once sufficient confidence is reached. On FP-\nGAs, conventional confidence-based exits add arithmetic control\npaths poorly matched to LUT fabrics, consuming resources that\ncould otherwise support the main datapath. We present ExitLUT,\nwhich replaces softmax-style exit decisions with learned Boolean\nfunctions mapped directly into FPGA LUTs. In our CNN evalu-\nation, fpgaConvNet is the static spatial-dataflow baseline, while\nATHEENA is its softmax-based early exit extension. ExitLUT\nreduces ATHEENA\u2019s exit-decision LUT usage by 2.58\u00d7 over\nthe softmax path and eliminates decision-path DSP usage, while\npreserving accuracy and exit behavior. Rerunning design-space\nexploration reinvests these savings into the datapath, improv-\ning throughput by up to 4.08\u00d7 over fpgaConvNet and 1.82\u00d7\nover ATHEENA. For LUT-based NNs, embedded ExitLUT exits\nachieve 1.41\u20131.89\u00d7 average time-to-decision speedup over static\nNeuraLUT-Assemble designs with under 1% LUT overhead.",
+            "representation_id": "6e12268ca13e37521e042b4d7e7f50c6700d966de58817c760418adb9c8dc586",
+            "region_id": "0e3cb141125455427618e8005765637cd3adbaa0b80078d2359cb6cfba12d03d"
+          }
+        ],
+        "result": {
+          "status": "evidence_found_unverified",
+          "claim": "For ATHEENA-style CNN accelerators, ExitLUT reduces exit-decision LUT usage by 2.58\u00d7 versus ATHEENA\u2019s softmax exit path and eliminates decision-path DSP usage; after design-space exploration, it improves throughput by up to 4.08\u00d7 over static fpgaConvNet and 1.82\u00d7 over ATHEENA, while preserving accuracy and exit behavior. For LUT-based NNs, it achieves 1.41\u20131.89\u00d7 average time-to-decision speedup over static NeuraLUT-Assemble designs, with under 1% LUT overhead.",
+          "reason": "uncited_claim_terms",
+          "verdict": "insufficient",
+          "scope_qualifiers": [],
+          "uncovered_parts": [
+            "comparator: static fpgaconvnet"
+          ]
+        }
+      },
+      {
+        "rank": 16,
+        "title": "NACHOS: Neural Architecture Search for Hardware Constrained Early Exit Neural Networks",
+        "seconds": 10.578000000001339,
+        "calls": 1,
+        "original_claim": "Compared with state-of-the-art EENNs, NACHOS finds networks with a similar computational demand to EDANAS and similar accuracy on CINIC-10, while improving accuracy on CIFAR-10, SVHN, and Imagenette; the passage reports no numerical magnitude. It is also competitive with expert-designed models on CIFAR-10, CINIC-10, and Imagenette, but performs worse on SVHN. [09d5d428da7056bf6a04a6a10f8a2e86b6d50580257a5765cfe6e9331b563219]",
+        "citations": [
+          {
+            "id": "09d5d428da7056bf6a04a6a10f8a2e86b6d50580257a5765cfe6e9331b563219",
+            "study_id": "9f6a7559d5575945afd08a02e49dbcf6",
+            "document_id": "0746b30670cba27027d840f456bbc66184243bec36c5cd7c3c4c3fcc61709945",
+            "page": 11,
+            "start": 0,
+            "end": 509,
+            "quote": "Comparing NACHOS with the other state-of-the-art EENNs\nwe show that NACHOS is effective in selecting a competitive\nnetwork in terms of best trade-off between the two objectives\nof the search. In particular, NACHOS is able to find an\nEENN with similar computational demand to EDANAS with\nsimilar accuracy on CINIC-10 while improving the accuracy\non CIFAR-10, SVHN, and Imagenette. Moreover, NACHOS\nis competitive with the expert-designed models on CIFAR-\n10, CINIC-10, and Imagenette while it performs worse on",
+            "representation_id": "c3059a842035007d4b8936aca8fa02ccdb4c9420ef82054feec1e9586aca5ce2",
+            "region_id": "e5699fbdabd0a13b6a89461b81bcafff8a7337013dc59adb648c4764a821a862"
+          }
+        ],
+        "result": {
+          "status": "evidence_found_unverified",
+          "claim": "Compared with state-of-the-art EENNs, NACHOS finds networks with a similar computational demand to EDANAS and similar accuracy on CINIC-10, while improving accuracy on CIFAR-10, SVHN, and Imagenette; the passage reports no numerical magnitude. It is also competitive with expert-designed models on CIFAR-10, CINIC-10, and Imagenette, but performs worse on SVHN. [09d5d428da7056bf6a04a6a10f8a2e86b6d50580257a5765cfe6e9331b563219]",
+          "reason": "The passage supports the comparisons with state-of-the-art EENNs and expert-designed models on the named datasets. However, the supplied excerpt ends after \u201cperforms worse on,\u201d so it does not establish that NACHOS performs worse on SVHN. The excerpt also does not itself state that no numerical magnitude is reported.",
+          "verdict": "partially_supported",
+          "scope_qualifiers": [],
+          "uncovered_parts": [
+            "The claim that NACHOS performs worse than expert-designed models on SVHN is not established by the supplied passage.",
+            "The assertion that the passage reports no numerical magnitude is not established by this excerpt."
+          ]
+        }
+      },
+      {
+        "rank": 17,
+        "title": "Early-Exit Neural Networks with Nested Prediction Sets",
+        "seconds": 10.796999999998661,
+        "calls": 1,
+        "original_claim": "The paper\u2019s principal result is that its AVCS-based procedure yields nested estimates of predictive uncertainty across the exits of EENNs; no numerical magnitude or direct comparator is established in the supplied passages.",
+        "citations": [
+          {
+            "id": "948e156a2e12b83e5c9e1def11b3bad710b740928a64e6f2e10566743de6fe00",
+            "study_id": "f7309a5f5d4456b29df4eadcef088865",
+            "document_id": "c24b5a0d6da5400ff0bc7ad22c7307c3d4addf7db9efaf8e663a8acf3f605083",
+            "page": 2,
+            "start": 0,
+            "end": 822,
+            "quote": "et al., 2023]. Importantly, AVCSs are guaranteed to have\na non-increasing interval width [Howard et al., 2021] and\nare therefore nested by definition. Our main insight is that\nAVCSs can be applied (with assumptions) when only one\ndata point is observed, as is the case when constructing\nthe prediction set for a single test point. To achieve this\nfor EENNs, we consider the model parameters (e.g., the\noutput weights) to be \u2018streaming\u2019 across exits. We detail\nthe approximations necessary to make AVCSs applicable\nfor the sequential prediction setting of EENNs and provide\nbounds on the errors introduced by our approximations. In\nour experiments across various classification and regres-\nsion tasks, we demonstrate that our AVCS-based procedure\nyields nested estimates of predictive uncertainty across the\nexits of EENNs.",
+            "representation_id": "dbe0de3f9435ee6f59023bfbc908cc0b096717500535c56ff6645ae17da3790b",
+            "region_id": "e7d926c3c590c2421440d8516c5542a034774274305713547e55abb4f9e9eada"
+          }
+        ],
+        "result": {
+          "status": "evidence_found_unverified",
+          "claim": "The paper\u2019s principal result is that its AVCS-based procedure yields nested estimates of predictive uncertainty across the exits of EENNs; no numerical magnitude or direct comparator is established in the supplied passages.",
+          "reason": "The passage explicitly states that the AVCS-based procedure yields nested estimates of predictive uncertainty across EENN exits. It does not establish that this is the paper\u2019s principal result, nor does it address whether a numerical magnitude or direct comparator is established in the supplied passages.",
+          "verdict": "partially_supported",
+          "scope_qualifiers": [
+            "The result is reported for experiments across various classification and regression tasks.",
+            "The passage describes estimates of predictive uncertainty across the exits of EENNs."
+          ],
+          "uncovered_parts": [
+            "That this is the paper\u2019s principal result.",
+            "That no numerical magnitude or direct comparator is established in the supplied passages."
+          ]
+        }
+      },
+      {
+        "rank": 20,
+        "title": "Early-Exit Graph Neural Networks for Link Prediction",
+        "seconds": 6.921999999998661,
+        "calls": 1,
+        "original_claim": "On the HeaRT benchmark, early-exit strategies use substantially less compute than the baseline across all datasets; on Citeseer, node exiting uses roughly 5\u00d7 fewer FLOPs than the baseline at layer 15. Link-prediction quality is dataset-dependent: on Citeseer subgraph exiting matches or exceeds the oracle on Hits@10 and both methods substantially outperform the baseline on all metrics; on PubMed node exiting underperforms the baseline on MRR and Hits@1 while subgraph exiting stays competitive; on ogbl-ddi both methods improve over the baseline on Hits@10, while MRR results are comparable.",
+        "citations": [
+          {
+            "id": "8d186f258557c6c568f2c6e488300281db1ae77947aba6c03f96f0e44bd4f9ad",
+            "study_id": "e578594bbe765816b69d0701c9db56c9",
+            "document_id": "e2bd0dd416d7f3c6b50dc4a9a526566a5d712790924b1fde77c711e1f85fda6d",
+            "page": 6,
+            "start": 0,
+            "end": 569,
+            "quote": "which is expected: the neighbourhood consensus constraint in subgraph exiting delays individual\nnodes from freezing. On Citeseer and PubMed, both methods resolve nearly all nodes by layer 8\u201310,\nwell before the final layer. The middle column shows cumulative FLOPs (computed via Eq. 6). Both\nearly-exit strategies use substantially less compute than the baseline across all datasets. Node exiting\nis consistently cheaper than subgraph exiting, since it freezes nodes more aggressively. On Citeseer,\nnode exiting uses roughly 5\u00d7 fewer FLOPs than the baseline at layer 15.",
+            "representation_id": "80a07e31b8802874eae60276dbd4c3dd716e47cfc7509a243beda44eadd3c158",
+            "region_id": "4a88e1b5fa0c0b47bccbcc8ca6c82fb652823a8e17df3b518b8f69e4ab06939e"
+          },
+          {
+            "id": "f3ff6397339b6c91ac38f75ba56af54bfcbf8e183874026a8e8cac552ff8bdc2",
+            "study_id": "e578594bbe765816b69d0701c9db56c9",
+            "document_id": "e2bd0dd416d7f3c6b50dc4a9a526566a5d712790924b1fde77c711e1f85fda6d",
+            "page": 6,
+            "start": 0,
+            "end": 451,
+            "quote": "The right column shows link prediction quality (MRR, Hits@1, Hits@10). On Citeseer, subgraph\nexiting matches or exceeds the oracle on Hits@10, and both methods substantially outperform the\nbaseline on all metrics. On PubMed, the picture is more mixed: node exiting underperforms the\nbaseline on MRR and Hits@1, while subgraph exiting stays competitive. On ogbl-ddi, both methods\nimprove over the baseline on Hits@10, though MRR results are comparable.",
+            "representation_id": "80a07e31b8802874eae60276dbd4c3dd716e47cfc7509a243beda44eadd3c158",
+            "region_id": "b64e8687f39c64bcadef00ddc8c6cd5399551c9100be5ce3a0a9f4e6205d407d"
+          }
+        ],
+        "result": {
+          "status": "verified",
+          "claim": "On the HeaRT benchmark, early-exit strategies use substantially less compute than the baseline across all datasets; on Citeseer, node exiting uses roughly 5\u00d7 fewer FLOPs than the baseline at layer 15. Link-prediction quality is dataset-dependent: on Citeseer subgraph exiting matches or exceeds the oracle on Hits@10 and both methods substantially outperform the baseline on all metrics; on PubMed node exiting underperforms the baseline on MRR and Hits@1 while subgraph exiting stays competitive; on ogbl-ddi both methods improve over the baseline on Hits@10, while MRR results are comparable.",
+          "reason": "The cited passages directly support each material clause, including the across-dataset compute comparison, the Citeseer layer-15 FLOPs figure, and the dataset-specific link-prediction results on the stated metrics.",
+          "verdict": "fully_supported",
+          "scope_qualifiers": []
+        }
+      },
+      {
+        "rank": 23,
+        "title": "Zero Time Waste: Recycling Predictions in Early Exit Neural Networks",
+        "seconds": 0.014999999999417923,
+        "calls": 0,
+        "original_claim": "ZTW achieves a significantly better accuracy-versus-inference-time trade-off than other recently proposed early-exit methods; the supplied passages do not establish a single quantitative magnitude for this principal result.",
+        "citations": [
+          {
+            "id": "a576b1a8bb3e1a55a6fa2d06094091b5dde915555436f9ae5cc41034764efd08",
+            "study_id": "f2e60853509d5168bdad5f909b0bcbe3",
+            "document_id": "d12c55300a7963f01fd21e9548c08d5501d12bb844f310ba91a3882dd2fb00fa",
+            "page": 1,
+            "start": 0,
+            "end": 1008,
+            "quote": "The problem of reducing processing time of large deep learning models is a fun-\ndamental challenge in many real-world applications. Early exit methods strive\ntowards this goal by attaching additional Internal Classi\ufb01ers (ICs) to intermediate\nlayers of a neural network. ICs can quickly return predictions for easy examples\nand, as a result, reduce the average inference time of the whole model. However,\nif a particular IC does not decide to return an answer early, its predictions are\ndiscarded, with its computations effectively being wasted. To solve this issue, we\nintroduce Zero Time Waste (ZTW), a novel approach in which each IC reuses\npredictions returned by its predecessors by (1) adding direct connections between\nICs and (2) combining previous outputs in an ensemble-like manner. We conduct\nextensive experiments across various datasets and architectures to demonstrate that\nZTW achieves a signi\ufb01cantly better accuracy vs. inference time trade-off than\nother recently proposed early exit methods.",
+            "representation_id": "06cbcabfab8402da50cd660226ca062e15e4f5bc46f9d129948dd4bb047f7ef2",
+            "region_id": "3454aed5d3129c42ab1ba6c0e47fddf5785721828bbde8af12e9870065fc06dd"
+          }
+        ],
+        "result": {
+          "status": "evidence_found_unverified",
+          "claim": "ZTW achieves a significantly better accuracy-versus-inference-time trade-off than other recently proposed early-exit methods; the supplied passages do not establish a single quantitative magnitude for this principal result.",
+          "reason": "uncited_claim_terms",
+          "verdict": "insufficient",
+          "scope_qualifiers": [],
+          "uncovered_parts": [
+            "comparator: other recently proposed early-exit methods"
+          ]
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 3473,
+      "output_tokens": 1035
+    },
+    "peak_rolling_60s": 5
+  },
+  "final_pass": {
+    "seconds": 140.2029999999977,
+    "calls": 14,
+    "cap": 25,
+    "dispatch": [
+      {
+        "rank": 5,
+        "status": 200,
+        "warning_headers": [],
+        "warning_body": false,
+        "seconds_since_first_dispatch": 0.0
+      },
+      {
+        "rank": 5,
+        "status": 200,
+        "warning_headers": [],
+        "warning_body": false,
+        "seconds_since_first_dispatch": 10.343
+      },
+      {
+        "rank": 6,
+        "status": 200,
+        "warning_headers": [],
+        "warning_body": false,
+        "seconds_since_first_dispatch": 20.687
+      },
+      {
+        "rank": 6,
+        "status": 200,
+        "warning_headers": [],
+        "warning_body": false,
+        "seconds_since_first_dispatch": 31.031
+      },
+      {
+        "rank": 7,
+        "status": 200,
+        "warning_headers": [],
+        "warning_body": false,
+        "seconds_since_first_dispatch": 41.375
+      },
+      {
+        "rank": 13,
+        "status": 200,
+        "warning_headers": [],
+        "warning_body": false,
+        "seconds_since_first_dispatch": 51.718
+      },
+      {
+        "rank": 15,
+        "status": 200,
+        "warning_headers": [],
+        "warning_body": false,
+        "seconds_since_first_dispatch": 62.062
+      },
+      {
+        "rank": 16,
+        "status": 200,
+        "warning_headers": [],
+        "warning_body": false,
+        "seconds_since_first_dispatch": 72.406
+      },
+      {
+        "rank": 16,
+        "status": 200,
+        "warning_headers": [],
+        "warning_body": false,
+        "seconds_since_first_dispatch": 82.75
+      },
+      {
+        "rank": 17,
+        "status": 200,
+        "warning_headers": [],
+        "warning_body": false,
+        "seconds_since_first_dispatch": 93.093
+      },
+      {
+        "rank": 17,
+        "status": 200,
+        "warning_headers": [],
+        "warning_body": false,
+        "seconds_since_first_dispatch": 103.437
+      },
+      {
+        "rank": 20,
+        "status": 200,
+        "warning_headers": [],
+        "warning_body": false,
+        "seconds_since_first_dispatch": 113.781
+      },
+      {
+        "rank": 23,
+        "status": 200,
+        "warning_headers": [],
+        "warning_body": false,
+        "seconds_since_first_dispatch": 124.125
+      },
+      {
+        "rank": 23,
+        "status": 200,
+        "warning_headers": [],
+        "warning_body": false,
+        "seconds_since_first_dispatch": 134.468
+      }
+    ],
+    "outcomes": [
+      {
+        "rank": 5,
+        "title": "Early-Exit Graph Neural Networks",
+        "seconds": 14.65599999999904,
+        "calls": 2,
+        "original_claim": "The supplied passages establish no single principal result with a stated comparator, metric, and magnitude; they characterize EEGNNs as achieving competitive results and favorable accuracy\u2013efficiency trade-offs, without quantifying the magnitude.",
+        "citations": [
+          {
+            "id": "5f3ef6c10a503bf68363ffaec59ec2cfb7525a9421b010cf27366f1e357c94c0",
+            "study_id": "877c50eaa46b5c52a65c0906024da99e",
+            "document_id": "61b9dd98cbb9c396a26f7f23bfe9b5c0bdcc9927643c1257fb0fd101aa5174e0",
+            "page": 1,
+            "start": 0,
+            "end": 930,
+            "quote": "smoothing, over-squashing or more generally van-\nishing gradients prevent these model to properly\nlearn, remains largely unexplored. To address this,\nwe introduce Symmetric-Anti-Symmetric GNNs\n(SAS-GNN), whose symmetry-based inductive bi-\nases yield stable intermediate representations that\nsupport safe early exits. Building on this back-\nbone, we propose Early-Exit GNNs (EEGNNs),\nwhich attach confidence-aware exit neural heads\nwhich are trainable end-to-end based on the task\nobjective, enabling on-the-fly termination at node\nor graph level. Experiments show that EEGNNs\nlearn task-driven exit strategies, while achieving\ncompetitive results on heterophilic graphs and\nlong-range tasks. Even when not outperform-\ning the strongest baselines, EEGNNs consistently\ndeliver favorable accuracy\u2013efficiency trade-offs\nthanks to their adaptive and parameter-efficient\ndesign. We plan to release the code to reproduce\nour experiments.",
+            "representation_id": "9e4b3617e308a0550e63a490a56715d1f0129212cfff703b3396908bddc4bd27",
+            "region_id": "8e6e25a22da13a8c2c8f36125aa84e14109ec36b71b529a345ca89b08519427c"
+          }
+        ],
+        "result": {
+          "status": "verified",
+          "claim": "The passage says EEGNNs achieve competitive results on heterophilic graphs and long-range tasks and deliver favorable accuracy\u2013efficiency trade-offs.",
+          "reason": "The passage explicitly states that EEGNNs achieve competitive results on heterophilic graphs and long-range tasks and consistently deliver favorable accuracy\u2013efficiency trade-offs.",
+          "verdict": "fully_supported",
+          "scope_qualifiers": [
+            "The trade-off claim is qualified as applying even when EEGNNs do not outperform the strongest baselines.",
+            "The passage attributes the trade-offs to their adaptive and parameter-efficient design."
+          ]
+        },
+        "independent_quote_review": {
+          "verdict": "full",
+          "reason": "Narrowed to the qualitative EEGNN findings; removed the assertion about what the whole prompt establishes."
+        }
+      },
+      {
+        "rank": 6,
+        "title": "Pruning Early Exit Networks",
+        "seconds": 21.96900000000096,
+        "calls": 2,
+        "original_claim": "On ResNet-56/CIFAR-10, pruning the entire network at once is better in general than ordered pruning, though the two approaches are close at high accuracy rates; both reduce computational cost by half at the cost of a 4% decrease in accuracy.",
+        "citations": [
+          {
+            "id": "ed56920f80bbf129f2ae2e42ac74f2f21bd7fb0b5d72c490fa91776aeae7f1c8",
+            "study_id": "60518edb940d59178184aa4495f0c218",
+            "document_id": "ca749e2f8193f83f0a7d0c627c0de6f274304710cc1ab8598d633f48070acd1c",
+            "page": 1,
+            "start": 0,
+            "end": 700,
+            "quote": "Deep learning models that perform well often have high computational costs. In\nthis paper, we combine two approaches that try to reduce the computational cost\nwhile keeping the model performance high: pruning and early exit networks. We\nevaluate two approaches of pruning early exit networks: (1) pruning the entire\nnetwork at once, (2) pruning the base network and additional linear classi\ufb01ers in an\nordered fashion. Experimental results show that pruning the entire network at once\nis a better strategy in general. However, at high accuracy rates, the two approaches\nhave a similar performance, which implies that the processes of pruning and early\nexit can be separated without loss of optimality.",
+            "representation_id": "363c413005b27b5f30b629a63d8104b194cfdb9ac88f35d17d5fb132a146dfec",
+            "region_id": "4a30e7a66d9c3b163833eed569511abbae85171d41327e9bb7c4220bf9711c61"
+          },
+          {
+            "id": "73fe743b9a77e704910ddc1112c8028a71de382149d349e5944394d2470434d4",
+            "study_id": "60518edb940d59178184aa4495f0c218",
+            "document_id": "ca749e2f8193f83f0a7d0c627c0de6f274304710cc1ab8598d633f48070acd1c",
+            "page": 4,
+            "start": 0,
+            "end": 317,
+            "quote": "In terms of computational cost, pruning all layers at once reduces the computational cost by up to\n15% compared to ordered pruning, but the performances are close at high accuracy rates as seen from\nFig. 3b. Both approaches are able to reduce the computational cost by half at the cost of 4% decrease\nin the accuracy.",
+            "representation_id": "363c413005b27b5f30b629a63d8104b194cfdb9ac88f35d17d5fb132a146dfec",
+            "region_id": "77d62fd8a558c8e1cdd8b0bdfb6a02fd46bc2431cf5468b9dc4e9a1a9d3cb4f1"
+          },
+          {
+            "id": "04eb2f367915bc5e19439e87c1fb825f08040b7b96682cd5a709fd79e590894d",
+            "study_id": "60518edb940d59178184aa4495f0c218",
+            "document_id": "ca749e2f8193f83f0a7d0c627c0de6f274304710cc1ab8598d633f48070acd1c",
+            "page": 1,
+            "start": 0,
+            "end": 114,
+            "quote": "We compare the following two approaches using a ResNet-56 and CIFAR-10 He et al. [2016],\nKrizhevsky et al. [2009]:",
+            "representation_id": "363c413005b27b5f30b629a63d8104b194cfdb9ac88f35d17d5fb132a146dfec",
+            "region_id": "937a9531a2d4f8c4b4b141b200a3ebfae520b6a29f2916a46f000cf45464f058"
+          }
+        ],
+        "result": {
+          "status": "evidence_found_unverified",
+          "claim": "On ResNet-56/CIFAR-10, pruning the entire network at once is better in general than ordered pruning, though the two approaches are close at high accuracy rates; both reduce computational cost by half at the cost of a 4% decrease in accuracy.",
+          "reason": "The evidence supports that both approaches can reduce computational cost by half at the cost of a 4% accuracy decrease, but the claim omits the study scope: the comparison uses ResNet-56 and CIFAR-10.",
+          "verdict": "partially_supported",
+          "scope_qualifiers": [
+            "The two approaches are compared using ResNet-56 and CIFAR-10 (evidence 04eb2f367915bc5e19439e87c1fb825f08040b7b96682cd5a709fd79e590894d)."
+          ],
+          "uncovered_parts": [
+            "That both approaches reduce computational cost by half at a 4% accuracy decrease specifically on ResNet-56/CIFAR-10."
+          ],
+          "pending": []
+        },
+        "independent_quote_review": {
+          "verdict": "not_verified",
+          "reason": "The original spans separately establish setup and result. The original passed the earlier live pass and was rejected in the final pass; its proposed narrower wording dropped the setup."
+        }
+      },
+      {
+        "rank": 7,
+        "title": "QuickNets: Saving Training and Preventing Overconfidence in Early-Exit Neural Architectures",
+        "seconds": 8.484000000000378,
+        "calls": 1,
+        "original_claim": "Compared with standard end-to-end networks trained using backpropagation, QuickNets reduced inference cost by 1.11\u00d7 on MNIST and 1.14\u00d7 on Fashion-MNIST, and training cost by 1.4\u00d7 and 1.55\u00d7, respectively; on CIFAR-10, inference speed increased by more than 2\u00d7 and training cost by 1.58\u00d7, but accuracy was reduced. Slightly improved performance was reported on MNIST and Fashion-MNIST.",
+        "citations": [
+          {
+            "id": "2b2cdb380c8ffc9886a9173e23de4dd093a3a504392a8b8a5ef7e4985f897766",
+            "study_id": "a246a814759954518e2fa41044a28fe9",
+            "document_id": "cbdc07699f4ade0f316b4199652903a2e30ff6a82fb7ddd6d584dc3ede43d839",
+            "page": 6,
+            "start": 0,
+            "end": 568,
+            "quote": "We compare the performance of QuickNets to standard end-to-end networks trained using backpropagation. We also\nmeasure the average cost of inference and training for each network. The results are summarized in 1. Using QuickNets,\nwe are able to speed up inference for MNIST and Fashion-MNIST by 1.11x and 1.14x. In addition the cost of training is\nreduced by 1.4x and 1.55x respectively. We note that on MNIST and FASHION-MNIST the performance of QuickNet\nis improved sightly. We hypothesize that this might be due to the reduction in over-thinking Kaya et al. (2019).",
+            "representation_id": "e56fdd7731e6c742f6ec42f6ddbf1c8f64bba546f227993b26a15d26fd2e6ca0",
+            "region_id": "98082f8816f50779d412e1f2dd56f4ad0481d2ca6f0cf1e8a8e497b9149b0919"
+          },
+          {
+            "id": "eecce6dde6ef49d04a17fe9a6871cff360fe00c1d08bfb71838e1f99a0203006",
+            "study_id": "a246a814759954518e2fa41044a28fe9",
+            "document_id": "cbdc07699f4ade0f316b4199652903a2e30ff6a82fb7ddd6d584dc3ede43d839",
+            "page": 6,
+            "start": 0,
+            "end": 248,
+            "quote": "For CIFAR-10, the speed-up during training and testing is more apparent. We are able to increase the inference speed\nby more than 2x and the training cost by 1.58x. However, due to the block-wise training approach, QuickNet have a\nreduced accuracy.",
+            "representation_id": "e56fdd7731e6c742f6ec42f6ddbf1c8f64bba546f227993b26a15d26fd2e6ca0",
+            "region_id": "21e93ce4017ec2a0be4845d0e737ba43dbe616bbf41bc1110645791bf45959e9"
+          }
+        ],
+        "result": {
+          "status": "verified",
+          "claim": "Compared with standard end-to-end networks trained using backpropagation, QuickNets reduced inference cost by 1.11\u00d7 on MNIST and 1.14\u00d7 on Fashion-MNIST, and training cost by 1.4\u00d7 and 1.55\u00d7, respectively; on CIFAR-10, inference speed increased by more than 2\u00d7 and training cost by 1.58\u00d7, but accuracy was reduced. Slightly improved performance was reported on MNIST and Fashion-MNIST.",
+          "reason": "The cited passages support the stated comparisons with standard end-to-end networks trained using backpropagation, the MNIST and Fashion-MNIST inference and training figures, the slight performance improvement on those datasets, and the CIFAR-10 speed and training-cost figures along with reduced accuracy.",
+          "verdict": "fully_supported",
+          "scope_qualifiers": []
+        },
+        "independent_quote_review": {
+          "verdict": "partial",
+          "reason": "The original metric substitution remains. The quote describes inference speedups; the claim calls them inference-cost reductions."
+        }
+      },
+      {
+        "rank": 9,
+        "title": "AEBNAS: Strengthening Exit Branches in Early-Exit Networks through Hardware-Aware Neural Architecture Search",
+        "seconds": 0.0319999999992433,
+        "calls": 0,
+        "original_claim": "On CIFAR-10, at a similar average MAC level, AEBNAS achieved 74.64% accuracy with 2.47 million MACs\u20146.86 percentage points higher than EDANAS and 1.99 points higher than NACHOS; at 16.7 million MACs it reached 84.42% accuracy. (The paper also reports higher accuracy with the same or lower average MACs than state-of-the-art approaches across CIFAR-10, CIFAR-100, and SVHN.)",
+        "citations": [
+          {
+            "id": "ba6ca1a4b1e4b6a4de9df1c3f63f60957b34e29af174eed69ed059289e27c974",
+            "study_id": "343c9154c2fd56fab3d45a5a35f5bee5",
+            "document_id": "f2b57f42d209755d549c6004e8774946d1eca8c655213e7ebcd06e75439df108",
+            "page": 5,
+            "start": 0,
+            "end": 603,
+            "quote": "For CIFAR-10 dataset, we report results targeting two\naverage MACs budgets: 2 million and 17 million. AEBNAS de-\nsigned early-exit models with 2.47 million MACs achieving\n74.64% accuracy. Compared to EDANAS and NACHOS at\na similar MACs level, AEBNAS achieved significantly higher\naccuracy \u20146.86% higher than EDANAS and 1.99% higher\nthan NACHOS. When compared to manually designed archi-\ntectures, AEBNAS substantially reduced average number of\nMACs while achieving superior or comparable accuracy. At\nthe higher target MACs, AEBNAS further improved accuracy,\nreaching 84.42% with only 16.7 million MACs.",
+            "representation_id": "fa8c7df1c0153b312dece2c2e713c34e8cc1aa687b2a0b643d968ad0ec20e300",
+            "region_id": "e96242132fdaec353ffc820abf4eaadb6cd484263f9e031dc8e4d47a40c69a18"
+          },
+          {
+            "id": "58b1d5c7c1c2ac450b1fdacc4f2126dfe0927264445d739e159b064cb2647ea3",
+            "study_id": "343c9154c2fd56fab3d45a5a35f5bee5",
+            "document_id": "f2b57f42d209755d549c6004e8774946d1eca8c655213e7ebcd06e75439df108",
+            "page": 1,
+            "start": 0,
+            "end": 1447,
+            "quote": "Abstract\u2014Early-exit networks are effective solutions for reduc-\ning the overall energy consumption and latency of deep learning\nmodels by adjusting computation based on the complexity of\ninput data. By incorporating intermediate exit branches into the\narchitecture, they provide less computation for simpler samples,\nwhich is particularly beneficial for resource-constrained devices\nwhere energy consumption is crucial. However, designing early-\nexit networks is a challenging and time-consuming process due\nto the need to balance efficiency and performance. Recent works\nhave utilized Neural Architecture Search (NAS) to design more ef-\nficient early-exit networks, aiming to reduce average latency while\nimproving model accuracy by determining the best positions and\nnumber of exit branches in the architecture. Another important\nfactor affecting the efficiency and accuracy of early-exit networks\nis the depth and types of layers in the exit branches. In this\npaper, we use hardware-aware NAS to strengthen exit branches,\nconsidering both accuracy and efficiency during optimization.\nOur performance evaluation on the CIFAR-10, CIFAR-100, and\nSVHN datasets demonstrates that our proposed framework,\nwhich considers varying depths and layers for exit branches along\nwith adaptive threshold tuning, designs early-exit networks that\nachieve higher accuracy with the same or lower average number\nof MACs compared to the state-of-the-art approaches.",
+            "representation_id": "fa8c7df1c0153b312dece2c2e713c34e8cc1aa687b2a0b643d968ad0ec20e300",
+            "region_id": "d236ea850ff191d075e19595ed5efd610e5be9f2ea88adf198ab9bbf65973612"
+          }
+        ],
+        "result": {
+          "status": "evidence_found_unverified",
+          "claim": "On CIFAR-10, at a similar average MAC level, AEBNAS achieved 74.64% accuracy with 2.47 million MACs\u20146.86 percentage points higher than EDANAS and 1.99 points higher than NACHOS; at 16.7 million MACs it reached 84.42% accuracy. (The paper also reports higher accuracy with the same or lower average MACs than state-of-the-art approaches across CIFAR-10, CIFAR-100, and SVHN.)",
+          "reason": "uncited_claim_terms",
+          "verdict": "insufficient",
+          "scope_qualifiers": [],
+          "uncovered_parts": [
+            "number or unit: 6.86 percentage points",
+            "number or unit: 1.99 points"
+          ]
+        },
+        "independent_quote_review": {
+          "verdict": "not_verified",
+          "reason": "The source uses percent; the claim?s percentage-point wording failed the lexical check."
+        }
+      },
+      {
+        "rank": 13,
+        "title": "Rethinking Calibration for Early-Exit Neural Networks",
+        "seconds": 14.062000000001717,
+        "calls": 1,
+        "original_claim": "Compared with confidence calibration (including temperature calibration), the proposed EEFP-based approach and confidence correction achieve superior cost\u2013accuracy trade-offs; the supplied passages report a qualitative improvement, not a numerical magnitude. Temperature calibration slightly improves over baseline, while confidence correction improves EEFP despite increasing ECE.",
+        "citations": [
+          {
+            "id": "a0e899d7c06b1b84b9fc0b1ebe8222052b0352cfa96b1d93c7b9ce451413498f",
+            "study_id": "33c477d5d2c1540fbfa5d49bd4bc6efe",
+            "document_id": "fab73d1f46962066bb7e16634ce7d1449f18ffee2fef90329a02d63be4c03ee3",
+            "page": 1,
+            "start": 0,
+            "end": 1012,
+            "quote": "Early-exit neural networks (EENNs) accelerate\ninference by allowing intermediate classifiers to\nstop computation once predictions are confident\nenough.\nMost methods rely on confidence\nthresholds for exiting, and consequently, improv-\ning classifier calibration is widely assumed to\nimprove performance. In this work, we challenge\nthis assumption and show that calibration alone\nis not sufficient for EENNs to exploit adaptive\ncomputation. To address this insufficiency, we\nintroduce Early-Exit Failure Prediction (EEFP),\nwhich accounts for both prediction correctness\nand the cost of further computation. We also\npropose a lightweight, EEFP-motivated procedure\nto improve the intermediate classifiers, which can\ndirectly replace calibration in EENNs. Extensive\nexperiments demonstrate that our approach\nachieves\nsuperior\ncost-accuracy\ntrade-offs\ncompared to calibration, and EEFP more reliably\nreflects overall EENN performance. Our code is\navailable at https://github.com/gmum/\nrethinking-calibration-for-eenns.",
+            "representation_id": "bcc8b77908e0bf99f6d62f23ee78948907c74e01ff35818516df6fe5440eeb7c",
+            "region_id": "226178836e0febe24a55735fc2db5e3eb5412f5dc68beed04240a8c315d9e015"
+          },
+          {
+            "id": "76c60900c243688575a50d04d55ff618ff9386e68d62a46e951e09a96d44f348",
+            "study_id": "33c477d5d2c1540fbfa5d49bd4bc6efe",
+            "document_id": "fab73d1f46962066bb7e16634ce7d1449f18ffee2fef90329a02d63be4c03ee3",
+            "page": 7,
+            "start": 0,
+            "end": 640,
+            "quote": "The results are consistent across both architectures, and the\nnetworks with our proposed correction obtain clearly better\ncost-accuracy characteristics, although calibrated networks\nalso achieve slight improvements over the baseline. Tem-\nperature calibration reduces ECE and slightly improves the\nEEFP score. In contrast, our confidence correction increases\nECE while improving EEFP. Importantly, the relative qual-\nity of the models is accurately reflected by the EEFP scores\nof the internal classifiers, whereas ECE does not reliably\npredict end-to-end early-exit performance, supporting the\nvalidity of our proposed metric and approach.",
+            "representation_id": "bcc8b77908e0bf99f6d62f23ee78948907c74e01ff35818516df6fe5440eeb7c",
+            "region_id": "f0628ea9f0a06aaaeea9273739f947e2e6d7bb580aafaf4b1ca6a97affeba947"
+          }
+        ],
+        "result": {
+          "status": "evidence_found_unverified",
+          "claim": "Compared with confidence calibration (including temperature calibration), the proposed EEFP-based approach and confidence correction achieve superior cost\u2013accuracy trade-offs; the supplied passages report a qualitative improvement, not a numerical magnitude. Temperature calibration slightly improves over baseline, while confidence correction improves EEFP despite increasing ECE.",
+          "reason": "The passages support the qualitative comparison: the abstract reports superior cost\u2013accuracy trade-offs compared to calibration, and the results passage says the proposed correction has clearly better cost\u2013accuracy characteristics. They also support the stated temperature-calibration and confidence-correction effects. They do not establish that the proposed approach is specifically EEFP-based, or explicitly characterize the comparison as having no reported numerical magnitude.",
+          "verdict": "partially_supported",
+          "scope_qualifiers": [],
+          "uncovered_parts": [
+            "That the proposed approach achieving superior cost\u2013accuracy trade-offs is specifically EEFP-based.",
+            "That the supplied passages report a qualitative improvement, not a numerical magnitude."
+          ]
+        },
+        "independent_quote_review": {
+          "verdict": "not_verified",
+          "reason": "The verifier flagged the attribution and the negative statement about magnitude. No valid anchored retry was returned."
+        }
+      },
+      {
+        "rank": 15,
+        "title": "ExitLUT: Boolean Early Exits for Efficient FPGA-Based Neural Network Inference",
+        "seconds": 7.562999999998283,
+        "calls": 1,
+        "original_claim": "For ATHEENA-style CNN accelerators, ExitLUT reduces exit-decision LUT usage by 2.58\u00d7 versus ATHEENA\u2019s softmax exit path and eliminates decision-path DSP usage; after design-space exploration, it improves throughput by up to 4.08\u00d7 over static fpgaConvNet and 1.82\u00d7 over ATHEENA, while preserving accuracy and exit behavior. For LUT-based NNs, it achieves 1.41\u20131.89\u00d7 average time-to-decision speedup over static NeuraLUT-Assemble designs, with under 1% LUT overhead.",
+        "citations": [
+          {
+            "id": "61524aaafd58340e68acbb49f3165739a872ff19951a1e9cb5e344dc3a6bde84",
+            "study_id": "7418bf86143e53babde05bf1e444fa03",
+            "document_id": "01d8faafdd74e028b691650b0f2e0f6a1e60f7afb62cb47ffd0ff045047c9918",
+            "page": 1,
+            "start": 0,
+            "end": 1040,
+            "quote": "Abstract\u2014Early exit neural networks reduce average inference\ncost by terminating once sufficient confidence is reached. On FP-\nGAs, conventional confidence-based exits add arithmetic control\npaths poorly matched to LUT fabrics, consuming resources that\ncould otherwise support the main datapath. We present ExitLUT,\nwhich replaces softmax-style exit decisions with learned Boolean\nfunctions mapped directly into FPGA LUTs. In our CNN evalu-\nation, fpgaConvNet is the static spatial-dataflow baseline, while\nATHEENA is its softmax-based early exit extension. ExitLUT\nreduces ATHEENA\u2019s exit-decision LUT usage by 2.58\u00d7 over\nthe softmax path and eliminates decision-path DSP usage, while\npreserving accuracy and exit behavior. Rerunning design-space\nexploration reinvests these savings into the datapath, improv-\ning throughput by up to 4.08\u00d7 over fpgaConvNet and 1.82\u00d7\nover ATHEENA. For LUT-based NNs, embedded ExitLUT exits\nachieve 1.41\u20131.89\u00d7 average time-to-decision speedup over static\nNeuraLUT-Assemble designs with under 1% LUT overhead.",
+            "representation_id": "6e12268ca13e37521e042b4d7e7f50c6700d966de58817c760418adb9c8dc586",
+            "region_id": "0e3cb141125455427618e8005765637cd3adbaa0b80078d2359cb6cfba12d03d"
+          }
+        ],
+        "result": {
+          "status": "verified",
+          "claim": "For ATHEENA-style CNN accelerators, ExitLUT reduces exit-decision LUT usage by 2.58\u00d7 versus ATHEENA\u2019s softmax exit path and eliminates decision-path DSP usage; after design-space exploration, it improves throughput by up to 4.08\u00d7 over static fpgaConvNet and 1.82\u00d7 over ATHEENA, while preserving accuracy and exit behavior. For LUT-based NNs, it achieves 1.41\u20131.89\u00d7 average time-to-decision speedup over static NeuraLUT-Assemble designs, with under 1% LUT overhead.",
+          "reason": "The abstract explicitly reports all claimed comparisons and results for the CNN and LUT-based NN evaluations, including the stated baselines, factors, resource effects, accuracy and exit-behavior preservation, and LUT overhead.",
+          "verdict": "fully_supported",
+          "scope_qualifiers": [
+            "The throughput improvements are after rerunning design-space exploration and reinvesting the savings into the datapath.",
+            "The 1.41\u20131.89\u00d7 time-to-decision speedups apply to embedded ExitLUT exits for LUT-based NNs versus static NeuraLUT-Assemble designs.",
+            "The accuracy and exit-behavior preservation statement is reported for the CNN evaluation."
+          ]
+        },
+        "independent_quote_review": {
+          "verdict": "partial",
+          "reason": "The quote attaches preserved accuracy and exit behavior to the softmax-path replacement; the accepted claim attaches that qualifier to a separate post-exploration throughput result."
+        }
+      },
+      {
+        "rank": 16,
+        "title": "NACHOS: Neural Architecture Search for Hardware Constrained Early Exit Neural Networks",
+        "seconds": 19.889999999999418,
+        "calls": 2,
+        "original_claim": "Compared with state-of-the-art EENNs, NACHOS finds networks with a similar computational demand to EDANAS and similar accuracy on CINIC-10, while improving accuracy on CIFAR-10, SVHN, and Imagenette; the passage reports no numerical magnitude. It is also competitive with expert-designed models on CIFAR-10, CINIC-10, and Imagenette, but performs worse on SVHN. [09d5d428da7056bf6a04a6a10f8a2e86b6d50580257a5765cfe6e9331b563219]",
+        "citations": [
+          {
+            "id": "09d5d428da7056bf6a04a6a10f8a2e86b6d50580257a5765cfe6e9331b563219",
+            "study_id": "9f6a7559d5575945afd08a02e49dbcf6",
+            "document_id": "0746b30670cba27027d840f456bbc66184243bec36c5cd7c3c4c3fcc61709945",
+            "page": 11,
+            "start": 0,
+            "end": 509,
+            "quote": "Comparing NACHOS with the other state-of-the-art EENNs\nwe show that NACHOS is effective in selecting a competitive\nnetwork in terms of best trade-off between the two objectives\nof the search. In particular, NACHOS is able to find an\nEENN with similar computational demand to EDANAS with\nsimilar accuracy on CINIC-10 while improving the accuracy\non CIFAR-10, SVHN, and Imagenette. Moreover, NACHOS\nis competitive with the expert-designed models on CIFAR-\n10, CINIC-10, and Imagenette while it performs worse on",
+            "representation_id": "c3059a842035007d4b8936aca8fa02ccdb4c9420ef82054feec1e9586aca5ce2",
+            "region_id": "e5699fbdabd0a13b6a89461b81bcafff8a7337013dc59adb648c4764a821a862"
+          }
+        ],
+        "result": {
+          "status": "verified",
+          "claim": "NACHOS finds an EENN with similar computational demand to EDANAS and similar accuracy on CINIC-10 while improving accuracy on CIFAR-10, SVHN, and Imagenette.",
+          "reason": "The passage explicitly states that NACHOS finds an EENN with computational demand similar to EDANAS, has similar accuracy on CINIC-10, and improves accuracy on CIFAR-10, SVHN, and Imagenette.",
+          "verdict": "fully_supported",
+          "scope_qualifiers": []
+        },
+        "independent_quote_review": {
+          "verdict": "full",
+          "reason": "The narrowed claim dropped the expert-model SVHN clause cut off in the source and retained the supported EDANAS comparisons."
+        }
+      },
+      {
+        "rank": 17,
+        "title": "Early-Exit Neural Networks with Nested Prediction Sets",
+        "seconds": 20.610000000000582,
+        "calls": 2,
+        "original_claim": "The paper\u2019s principal result is that its AVCS-based procedure yields nested estimates of predictive uncertainty across the exits of EENNs; no numerical magnitude or direct comparator is established in the supplied passages.",
+        "citations": [
+          {
+            "id": "948e156a2e12b83e5c9e1def11b3bad710b740928a64e6f2e10566743de6fe00",
+            "study_id": "f7309a5f5d4456b29df4eadcef088865",
+            "document_id": "c24b5a0d6da5400ff0bc7ad22c7307c3d4addf7db9efaf8e663a8acf3f605083",
+            "page": 2,
+            "start": 0,
+            "end": 822,
+            "quote": "et al., 2023]. Importantly, AVCSs are guaranteed to have\na non-increasing interval width [Howard et al., 2021] and\nare therefore nested by definition. Our main insight is that\nAVCSs can be applied (with assumptions) when only one\ndata point is observed, as is the case when constructing\nthe prediction set for a single test point. To achieve this\nfor EENNs, we consider the model parameters (e.g., the\noutput weights) to be \u2018streaming\u2019 across exits. We detail\nthe approximations necessary to make AVCSs applicable\nfor the sequential prediction setting of EENNs and provide\nbounds on the errors introduced by our approximations. In\nour experiments across various classification and regres-\nsion tasks, we demonstrate that our AVCS-based procedure\nyields nested estimates of predictive uncertainty across the\nexits of EENNs.",
+            "representation_id": "dbe0de3f9435ee6f59023bfbc908cc0b096717500535c56ff6645ae17da3790b",
+            "region_id": "e7d926c3c590c2421440d8516c5542a034774274305713547e55abb4f9e9eada"
+          }
+        ],
+        "result": {
+          "status": "verified",
+          "claim": "The experiments demonstrate that the AVCS-based procedure yields nested estimates of predictive uncertainty across the exits of EENNs.",
+          "reason": "The passage explicitly states that, in experiments across various classification and regression tasks, the AVCS-based procedure yields nested estimates of predictive uncertainty across EENN exits.",
+          "verdict": "fully_supported",
+          "scope_qualifiers": [
+            "The experiments cover various classification and regression tasks.",
+            "The claim concerns estimates of predictive uncertainty across EENN exits."
+          ]
+        },
+        "independent_quote_review": {
+          "verdict": "full",
+          "reason": "The narrowed claim dropped the assertion that the full input lacked magnitude or a comparator, and restricted the statement to the experimental finding."
+        }
+      },
+      {
+        "rank": 20,
+        "title": "Early-Exit Graph Neural Networks for Link Prediction",
+        "seconds": 12.28099999999904,
+        "calls": 1,
+        "original_claim": "On the HeaRT benchmark, early-exit strategies use substantially less compute than the baseline across all datasets; on Citeseer, node exiting uses roughly 5\u00d7 fewer FLOPs than the baseline at layer 15. Link-prediction quality is dataset-dependent: on Citeseer subgraph exiting matches or exceeds the oracle on Hits@10 and both methods substantially outperform the baseline on all metrics; on PubMed node exiting underperforms the baseline on MRR and Hits@1 while subgraph exiting stays competitive; on ogbl-ddi both methods improve over the baseline on Hits@10, while MRR results are comparable.",
+        "citations": [
+          {
+            "id": "8d186f258557c6c568f2c6e488300281db1ae77947aba6c03f96f0e44bd4f9ad",
+            "study_id": "e578594bbe765816b69d0701c9db56c9",
+            "document_id": "e2bd0dd416d7f3c6b50dc4a9a526566a5d712790924b1fde77c711e1f85fda6d",
+            "page": 6,
+            "start": 0,
+            "end": 569,
+            "quote": "which is expected: the neighbourhood consensus constraint in subgraph exiting delays individual\nnodes from freezing. On Citeseer and PubMed, both methods resolve nearly all nodes by layer 8\u201310,\nwell before the final layer. The middle column shows cumulative FLOPs (computed via Eq. 6). Both\nearly-exit strategies use substantially less compute than the baseline across all datasets. Node exiting\nis consistently cheaper than subgraph exiting, since it freezes nodes more aggressively. On Citeseer,\nnode exiting uses roughly 5\u00d7 fewer FLOPs than the baseline at layer 15.",
+            "representation_id": "80a07e31b8802874eae60276dbd4c3dd716e47cfc7509a243beda44eadd3c158",
+            "region_id": "4a88e1b5fa0c0b47bccbcc8ca6c82fb652823a8e17df3b518b8f69e4ab06939e"
+          },
+          {
+            "id": "f3ff6397339b6c91ac38f75ba56af54bfcbf8e183874026a8e8cac552ff8bdc2",
+            "study_id": "e578594bbe765816b69d0701c9db56c9",
+            "document_id": "e2bd0dd416d7f3c6b50dc4a9a526566a5d712790924b1fde77c711e1f85fda6d",
+            "page": 6,
+            "start": 0,
+            "end": 451,
+            "quote": "The right column shows link prediction quality (MRR, Hits@1, Hits@10). On Citeseer, subgraph\nexiting matches or exceeds the oracle on Hits@10, and both methods substantially outperform the\nbaseline on all metrics. On PubMed, the picture is more mixed: node exiting underperforms the\nbaseline on MRR and Hits@1, while subgraph exiting stays competitive. On ogbl-ddi, both methods\nimprove over the baseline on Hits@10, though MRR results are comparable.",
+            "representation_id": "80a07e31b8802874eae60276dbd4c3dd716e47cfc7509a243beda44eadd3c158",
+            "region_id": "b64e8687f39c64bcadef00ddc8c6cd5399551c9100be5ce3a0a9f4e6205d407d"
+          }
+        ],
+        "result": {
+          "status": "verified",
+          "claim": "On the HeaRT benchmark, early-exit strategies use substantially less compute than the baseline across all datasets; on Citeseer, node exiting uses roughly 5\u00d7 fewer FLOPs than the baseline at layer 15. Link-prediction quality is dataset-dependent: on Citeseer subgraph exiting matches or exceeds the oracle on Hits@10 and both methods substantially outperform the baseline on all metrics; on PubMed node exiting underperforms the baseline on MRR and Hits@1 while subgraph exiting stays competitive; on ogbl-ddi both methods improve over the baseline on Hits@10, while MRR results are comparable.",
+          "reason": "The cited passages support the compute comparison across all datasets and the specific Citeseer FLOPs statement at layer 15. They also support each dataset-specific link-prediction comparison, including the stated metrics and qualifications.",
+          "verdict": "fully_supported",
+          "scope_qualifiers": []
+        },
+        "independent_quote_review": {
+          "verdict": "full",
+          "reason": "The page 6 spans jointly cover compute and quality across the named datasets."
+        }
+      },
+      {
+        "rank": 23,
+        "title": "Zero Time Waste: Recycling Predictions in Early Exit Neural Networks",
+        "seconds": 19.35900000000038,
+        "calls": 2,
+        "original_claim": "ZTW achieves a significantly better accuracy-versus-inference-time trade-off than other recently proposed early-exit methods; the supplied passages do not establish a single quantitative magnitude for this principal result.",
+        "citations": [
+          {
+            "id": "a576b1a8bb3e1a55a6fa2d06094091b5dde915555436f9ae5cc41034764efd08",
+            "study_id": "f2e60853509d5168bdad5f909b0bcbe3",
+            "document_id": "d12c55300a7963f01fd21e9548c08d5501d12bb844f310ba91a3882dd2fb00fa",
+            "page": 1,
+            "start": 0,
+            "end": 1008,
+            "quote": "The problem of reducing processing time of large deep learning models is a fun-\ndamental challenge in many real-world applications. Early exit methods strive\ntowards this goal by attaching additional Internal Classi\ufb01ers (ICs) to intermediate\nlayers of a neural network. ICs can quickly return predictions for easy examples\nand, as a result, reduce the average inference time of the whole model. However,\nif a particular IC does not decide to return an answer early, its predictions are\ndiscarded, with its computations effectively being wasted. To solve this issue, we\nintroduce Zero Time Waste (ZTW), a novel approach in which each IC reuses\npredictions returned by its predecessors by (1) adding direct connections between\nICs and (2) combining previous outputs in an ensemble-like manner. We conduct\nextensive experiments across various datasets and architectures to demonstrate that\nZTW achieves a signi\ufb01cantly better accuracy vs. inference time trade-off than\nother recently proposed early exit methods.",
+            "representation_id": "06cbcabfab8402da50cd660226ca062e15e4f5bc46f9d129948dd4bb047f7ef2",
+            "region_id": "3454aed5d3129c42ab1ba6c0e47fddf5785721828bbde8af12e9870065fc06dd"
+          }
+        ],
+        "result": {
+          "status": "verified",
+          "claim": "ZTW achieves a significantly better accuracy vs. inference time trade-off than other recently proposed early exit methods.",
+          "reason": "The cited passage explicitly states that ZTW achieves a significantly better accuracy-versus-inference-time trade-off than other recently proposed early exit methods. It does not specify a particular dataset or architecture, so the claim is supported at the scope stated.",
+          "verdict": "fully_supported",
+          "scope_qualifiers": [
+            "The evidence presents this as a result of experiments across various datasets and architectures."
+          ]
+        },
+        "independent_quote_review": {
+          "verdict": "full",
+          "reason": "The narrowed claim retains the qualitative trade-off and drops the assertion about what the supplied passages do not quantify."
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 9732,
+      "output_tokens": 2072
+    },
+    "peak_rolling_60s": 6
+  },
+  "offline_adjacency": [
+    {
+      "shortlist_rank": 1,
+      "ranked": 12,
+      "context": 18,
+      "estimated_input_bound": 14199,
+      "spans": [
+        {
+          "ordinal": 20,
+          "rank": 11,
+          "context_rank": null,
+          "page": 2,
+          "id": "dba7e632143e2f202e3c9498fe2d31db55efdec1dc1d9913d6b92e438700ef97",
+          "quote": "Our experiments show that EENets achieve simi-\nlar accuracy compared to their counterpart ResNets\n(He et al., 2016) with relative computational costs of"
+        },
+        {
+          "ordinal": 21,
+          "rank": null,
+          "context_rank": 11,
+          "page": 2,
+          "id": "3570785efeecdbeea216c5d2f16015891d966dde0faa070141da5f65117405df",
+          "quote": "30% on SVHN (Netzer et al., 2011), 20% on CIFAR10\n(Krizhevsky, 2009) and 42% on Tiny-ImageNet (Fei-Fei"
+        },
+        {
+          "ordinal": 22,
+          "rank": null,
+          "context_rank": 12,
+          "page": 2,
+          "id": "17477e2b515a98119f86dac3ff24c5af3b14b27c5d70e10bc8f06b9d15d1a457",
+          "quote": "et al., 2014) datasets."
+        }
+      ]
+    },
+    {
+      "shortlist_rank": 22,
+      "ranked": 12,
+      "context": 9,
+      "estimated_input_bound": 13645,
+      "spans": [
+        {
+          "ordinal": 69,
+          "rank": 4,
+          "context_rank": null,
+          "page": 7,
+          "id": "a18b26775f1689626ea495751fd9ea7e5ba2dee593b7b316fae7835cc36fa7b9",
+          "quote": "TABLE IV\nCOMPARISON OF THE FINAL TEST ACCURACY OF EARLY EXIT BRANCHES USING DIFFERENT TRAINING METHODS"
+        },
+        {
+          "ordinal": 70,
+          "rank": 7,
+          "context_rank": null,
+          "page": 7,
+          "id": "cbd01505c97ba0cf3be18dfbdea80b6b69dc67f40b112901837d7559f4540faf",
+          "quote": "Our results are summarized in Table IV. The \ufb01rst three\ncolumns of the table determine the case under study; the\nnext four columns compare the \ufb01nal accuracy of different\ntraining approaches for each case; and the last four columns\nsummarize the optimal hyper-parameters discovered for each\ncase. We can observe that in all 16 cases, the accuracy of\nour method (curriculum and anti-curriculum) is higher than\nthe accuracy of the models trained following the vanilla\napproach. Notice that in \ufb01ve of the cases the accuracy of the\nanti-curriculum strategy is better than that of curriculum. The\nfact that anti-curriculum can achieve superior results is hardly\nsurprising, since there are many documented cases in the\nliterature where the anti-curriculum approach yields higher\nperformance than the curriculum approach [16]. One possible\nexplanation is that anti-curriculum forces the network to\nfocus on the boundary cases and ambiguous examples early\non and thus performs better when separating the classes.\nWe can also observe that for three of the cases involving\nthe Inception backbone network, the selected teacher is the\nInception network as well. Thus these cases are examples\nof self-taught teacher transfer. Finally, we note that the best\noptimizer found for two of the DenseNet cases is SGD while\nin all other cases the Adam optimizer is selected."
+        }
+      ]
+    }
+  ],
+  "tests": {
+    "collected": 126,
+    "skipped": 4,
+    "failed": 0,
+    "seconds": 61.174
+  }
+}

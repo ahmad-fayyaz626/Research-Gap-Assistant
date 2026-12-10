@@ -19,6 +19,8 @@ The batched verifier returns a separate cited verdict for each claim. Exact cita
 
 The production individual verifier checks cited numbers, explicit comparators and scope phrases before semantic verification. An on-demand verdict of `partially_supported` lists the uncovered clauses and permits one evidence-anchored narrowing attempt within the original budget. Only the exact wording with `fully_supported` and valid citations enters the verified handoff count or provides a verified basis for a gap. Historical `supported` verdicts stay in their saved results and do not qualify for the new handoff.
 
+On-demand reading places same-page continuation chunks ahead of ordinary surrounding context when a ranked chunk appears to end mid-sentence. Each chunk retains its own exact citation. A single claim can cite both a metric definition and its result, or both parts of a split result, in the same request.
+
 The [approved amendment](hybrid-understanding-amendment.md) adds separately configured retrieval-first, comprehensive, and hybrid comparison runs. Each run persists its own budget, exact source citations, verified claim inventory, and examination coverage.
 
 The input is one session-scoped study with the exact indexed document version or a recorded source limitation. The output is a paper profile covering the research problem, methods, datasets, metrics, findings, and limitations. Each factual value links to the passage that supports it. The output also tells the next engine which source was examined, which fields remain unknown, and why any analysis was incomplete.

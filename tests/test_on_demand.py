@@ -13,7 +13,7 @@ from research_gap.jobs.repository import JobRepository
 from research_gap.rag.contracts import ChunkConfig
 from research_gap.rag.store import PassageIndex
 from research_gap.understanding.field_profiles import field_settings, load_paper_handoff, WireSizeBound
-from research_gap.understanding.on_demand import EvidenceBudget, EvidenceRequest, investigate_paper
+from research_gap.understanding.on_demand import EvidenceBudget, EvidenceRequest, _context_ids, investigate_paper
 from research_gap.understanding.strategy_contracts import InferenceReply
 from test_acquisition import candidate, ranked
 from test_rag import FixtureEncoder, stored_document
@@ -122,3 +122,31 @@ class EvidenceRequestsTests(TestCase):
         self.assertIn("scope: only", result.uncovered_parts)
         self.assertIn("scope: on the test set", result.uncovered_parts)
         self.assertIn("comparator: resnet", result.uncovered_parts)
+
+    def test_late_ranked_cutoff_gets_two_adjacent_same_page_chunks_first(self):
+        def part(name, text, page=2):
+            return SimpleNamespace(id=name, quote=text, page=page)
+
+        first = [part(str(i), "A complete sentence.") for i in range(10)]
+        cut = part("cut", "Our experiments achieved similar accuracy at relative costs of")
+        numeric = part("numbers", "30% on SVHN, 20% on CIFAR10 and 42% on Tiny-ImageNet (Fei-Fei")
+        close = part("close", "et al., 2014) datasets.")
+        after = part("after", "References", page=3)
+        ranked = [p.id for p in first] + ["cut", "after"]
+        ordered = (*first, cut, numeric, close, after)
+        self.assertEqual(_context_ids(ordered, ranked, set())[:2], ["numbers", "close"])
+        self.assertNotIn("numbers", _context_ids(ordered, ranked, {"numbers"}))
+        self.assertNotIn("close", _context_ids(ordered, ranked, {"numbers"}))
+
+    def test_one_claim_can_cite_metric_and_result_in_the_same_request(self):
+        def respond(sent):
+            if "ranked_passages" in sent:
+                passages = sent["ranked_passages"][:2]
+                return {"claim": "The paper measured latency against the baseline.",
+                        "evidence_ids": [p["id"] for p in passages], "follow_up": None}
+            self.assertEqual(len(sent["evidence"]), 2)
+            return {"verdict": "fully_supported", "reason": "Latency and baseline cited.",
+                    "scope_qualifiers": [], "uncovered_parts": [], "narrower_claim": None, "narrowing_quote": None}
+        result = self.run_request(self.request, self.model(respond))
+        self.assertEqual((result.status, result.calls), ("verified", 2))
+        self.assertEqual(len({p.id for p in result.citations}), 2)

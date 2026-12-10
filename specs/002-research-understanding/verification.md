@@ -208,3 +208,16 @@ The citation-density rule reduced reference hits from 24 to 19 over the same 30 
 Offline Step 5 checks passed two tests in 3.345 seconds. Step 6 and handoff checks passed nine tests in 4.180 seconds. The full pinned regression command above reported Ran 121 tests in 92.591s and OK. Covered cases include all twelve ranked passages in one reading call, logged pending work when the shared bound was reached, exact wording after one cited narrowing retry, failed retry retention, and invoking the gap gate from the handoff.
 
 The bounded live check used six of the 30 permitted Luna calls at six per minute and took 57.0 seconds after model startup. Three reading calls consumed 39.4 seconds and three verifier calls consumed 15.6 seconds, including any adapter rate-limit wait. Each reading call contained twelve ranked passages. The pruning trade-off verified with page 4, accuracy versus FLOPs verified with pages 2 and 3, and the Layer Normalization validation-only claim was scoped to the attentive-reader experiment with page 7 evidence. No live retry was needed. Layer Normalization used its saved indexed validation paper with a one-paper fixture shortlist. [Scoped live results and ledger telemetry](../../evaluation/results/engine2-round-b-live-evidence.json)
+
+## Final acceptance fix round
+
+```powershell
+$env:PYTHONPATH='src;.local/engine1-check-deps'
+.local/engine2-venv/Scripts/python.exe -m unittest discover -s tests -v
+```
+
+The suite reported `Ran 126 tests in 61.174s` and `OK (skipped=4)`. The rate-limit test replays the 34 measured arrival times and checks that the limiter reduces eight oversubscribed rolling windows to zero. Across the two instrumented live passes, all 19 retained responses returned HTTP 200 with zero warning signals in the captured headers and body. One earlier dispatch was charged to the evaluation cap after its response hook failed before telemetry could settle. The final pass peaked at six dispatches in 60 seconds. Its shortest seven-dispatch span was 62.062 seconds. Pacing history lives with the adapter instance and the check measures a single worker.
+
+Rechecking the ten saved statements and their exact citations used 20 of 25 available calls across both passes and the unresolved dispatch. The final pass used 14 calls and took 140.203 seconds. Luna returned seven fully supported results, including four narrowed statements. Independent quote review found five fully supported outputs and two remaining partial false accepts. The other three were unverified. The full-support acceptance criterion failed. The recheck tested the saved statements and did not run fresh extraction or score headlines. [Original seven partial outputs](../../evaluation/results/engine2-partial-support-audit.md) · [Verdicts and timing](../../evaluation/results/engine2-full-support-recheck.json)
+
+The offline context replay added two same-page continuations to the rank-11 chunk for shortlist paper 1. For shortlist paper 22, both the metric caption and result narrative fit in one request at ranks 4 and 7. The unit fixture proved both IDs reach the verifier and survive in the cited result. That establishes the citation path. Live model citation selection for those two papers remains unmeasured. These checks used zero Luna calls.
