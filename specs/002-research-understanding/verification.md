@@ -196,3 +196,7 @@ The five-abstract live probe used one Luna call within a two-call ceiling. It re
 The read-only handoff against the 25-paper snapshot returned 25 records with 49 saved supported claims in about 2.22 seconds including CLI startup. It made zero Luna calls. Two records had a different acquired version and received zero verified claims from that version. Indexed status describes the configured document index and can include indexed abstracts. The handoff reports full-text availability independently.
 
 Step 3 added offline cases for missing, duplicate and foreign IDs, title mismatch, inexact quote, and unsupported numbers. The PDF-only test screened without Luna, selected the full-text route, and indexed the fixture PDF. The two focused tests passed in 3.765 seconds.
+
+## Round A final regression
+
+The pinned offline command above reported Ran 114 tests in 88.524s and OK. Step 7's three focused validator tests passed in 0.003s. They reject unknown and rejected fields as support for absence assertions, cap abstract observations at tentative, and require a verified explicit negative for a study-scoped absence claim. The handoff check returned all 25 rows and exactly two version mismatches, both with zero verified claims attached from the other version. Round A made zero Luna calls.

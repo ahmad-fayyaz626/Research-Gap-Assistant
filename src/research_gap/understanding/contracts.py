@@ -154,3 +154,23 @@ def evidence_source(document: SourceDocument) -> Literal["full_text", "partial_f
     if document.parsing == "parsed":
         return "full_text"
     return "abstract" if document.abstract else "none"
+
+GapClaimKind = Literal["hypothesis", "scoped_absence", "universal_absence"]
+GapEvidenceStrength = Literal["tentative", "verified_basis"]
+
+
+def validate_gap_evidence(fields: tuple[FieldEvidence, ...], *, kind: GapClaimKind,
+                          explicit_negative: CheckedField | None = None) -> GapEvidenceStrength:
+    """Guard the Engine 3 handoff before evidence is used to support a gap."""
+    if kind not in {"hypothesis", "scoped_absence", "universal_absence"}:
+        raise ValueError("unknown gap claim kind")
+    if not fields or any(item.status != "stated" or item.evidence_level == "none" for item in fields):
+        raise ValueError("gap evidence must come from stated fields")
+    if kind == "universal_absence":
+        raise ValueError("paper fields cannot establish universal absence")
+    if kind == "scoped_absence":
+        if (explicit_negative is None or explicit_negative.extraction.status != "explicit_negative"
+                or explicit_negative.evidence not in fields
+                or explicit_negative.evidence.evidence_level != "verified"):
+            raise ValueError("scoped absence requires a verified explicit negative")
+    return ("verified_basis" if all(item.evidence_level == "verified" for item in fields) else "tentative")

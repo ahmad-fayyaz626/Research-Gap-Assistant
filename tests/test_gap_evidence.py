@@ -1,0 +1,36 @@
+"""Exercise the factual boundary of the Engine 2 comparison handoff."""
+
+from unittest import TestCase
+
+from research_gap.contracts import Extraction
+from research_gap.understanding.contracts import CheckedField, FieldEvidence, validate_gap_evidence
+
+
+class GapEvidenceTests(TestCase):
+    def test_nobody_studied_this_fails_for_unknown_and_rejected_fields(self):
+        for label in ("not_stated_in_abstract", "not_found_in_full_text",
+                      "source_limited", "rejected_by_verifier"):
+            with self.subTest(label=label):
+                missing = FieldEvidence(status=label, evidence_level="none", reason="fixture")
+                with self.assertRaisesRegex(ValueError, "stated fields"):
+                    validate_gap_evidence((missing,), kind="universal_absence")
+                with self.assertRaisesRegex(ValueError, "stated fields"):
+                    validate_gap_evidence((missing,), kind="scoped_absence")
+
+    def test_abstract_observations_cap_hypothesis_at_tentative(self):
+        verified = FieldEvidence(status="stated", evidence_level="verified")
+        abstract = FieldEvidence(status="stated", evidence_level="abstract")
+        self.assertEqual(validate_gap_evidence((abstract, verified), kind="hypothesis"), "tentative")
+        self.assertEqual(validate_gap_evidence((verified,), kind="hypothesis"), "verified_basis")
+        with self.assertRaisesRegex(ValueError, "universal absence"):
+            validate_gap_evidence((verified,), kind="universal_absence")
+
+    def test_scoped_absence_requires_verified_explicit_negative(self):
+        evidence = FieldEvidence(status="stated", evidence_level="verified")
+        negative = CheckedField(evidence=evidence, extraction=Extraction(
+            study_id="study", field="metrics", status="explicit_negative",
+            value="The authors did not measure power.", evidence_ids=("quote",), examined_passage_ids=("quote",)))
+        with self.assertRaisesRegex(ValueError, "explicit negative"):
+            validate_gap_evidence((evidence,), kind="scoped_absence")
+        self.assertEqual(validate_gap_evidence((evidence,), kind="scoped_absence", explicit_negative=negative),
+                         "verified_basis")

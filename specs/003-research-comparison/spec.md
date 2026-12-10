@@ -63,3 +63,7 @@ Exercise these cases offline with validated `PaperProfile` fixtures (including `
 
 1. **Normalization precedence.** Apply deterministic string canonicalization and curated alias mapping first; treat optional LLM label clustering as additive, auditable, and disabled by default in fixed-baseline experiments unless matched across systems.
 2. **Preprint folding priority.** When both a preprint and published version of one `study_id` are analyzed, prefer the peer-reviewed published version's field extraction on direct duplicates while keeping non-overlapping passage citations from both versions inspectable.
+
+### Round A gap evidence boundary
+
+Call validate_gap_evidence before using field evidence to support a hypothesis or an absence assertion. A stated abstract observation can support a tentative lead. An absence assertion scoped to a study requires its verified explicit negative. A universal absence assertion fails validation. This gate is available to the Engine 3 consumer.
