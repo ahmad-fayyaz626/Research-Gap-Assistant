@@ -17,7 +17,7 @@ from .provenance import resolve_hit
 from .retrieval import LocalRetriever
 from .sections import FIELD_SECTIONS, section_cues
 
-POLICY_REVISION = "hybrid-fields-v1"
+POLICY_REVISION = "hybrid-fields-v2"
 
 
 class HybridPolicy(Contract):
@@ -28,7 +28,7 @@ class HybridPolicy(Contract):
     lexical_weight: float = Field(default=1, ge=0, le=4)
     section_weight: float = Field(default=0, ge=0, le=4)
     exclude_bibliography: bool = True
-    ranking: Literal["lexical_first", "fusion"] = "lexical_first"
+    ranking: Literal["lexical_first", "fusion", "field_fusion"] = "field_fusion"
 
 
 @dataclass
@@ -66,11 +66,17 @@ def rank_pool(pool: CandidatePool, policy: HybridPolicy, limit: int,
     for weight, rankings in ((policy.dense_weight, pool.dense), (policy.lexical_weight, pool.lexical),
                              (policy.section_weight, (pool.section,))):
         if weight:
-            for pid, score in _branch_scores(rankings).items():
+            best = _branch_scores(rankings)
+            if policy.ranking == "field_fusion" and rankings:
+                # Favor agreement on the actual requested field/query over title expansions.
+                focused = _branch_scores(rankings[:1])
+                for pid, score in focused.items():
+                    best[pid] += 0.15 * score
+            for pid, score in best.items():
                 scores[pid] += weight * score
     result = []
     accepted = [pool.passages[pid] for pid in examined if pid in pool.passages]
-    lexical_scores = _branch_scores(pool.lexical) if policy.ranking == "lexical_first" and policy.lexical_weight else {}
+    lexical_scores = _branch_scores(pool.lexical) if policy.ranking in {"lexical_first", "field_fusion"} and policy.lexical_weight else {}
     # Keep lexical ordering when it has a match. Dense candidates fill a shallow result.
     for pid in sorted(scores, key=lambda pid: (0, -lexical_scores[pid], pid) if pid in lexical_scores
                       else (1, -scores[pid], pid)):
@@ -81,6 +87,11 @@ def rank_pool(pool: CandidatePool, policy: HybridPolicy, limit: int,
         accepted.append(passage)
         if len(result) == limit:
             break
+    if policy.ranking == "field_fusion":
+        # Rerank bounded bands of results after overlap removal so a matching candidate
+        # stays within the original result window.
+        result = [hit for start in range(0, len(result), 5)
+                  for hit in sorted(result[start:start + 5], key=lambda pair: -pair[1])]
     return tuple(result)
 
 
@@ -156,13 +167,16 @@ class HybridRetriever:
 
     def candidates(self, scope: RetrievalQuery, source: AcquisitionOutcome, research_field: FieldName,
                    *, title: str = "", abstract: str | None = None, deadline: float | None = None,
-                   section: bool = False) -> CandidatePool:
+                   section: bool = False, focus_query: str | None = None) -> CandidatePool:
         end = monotonic() + self.policy.seconds
         deadline = end if deadline is None else min(end, deadline)
         status = self._open(scope, source)
         if status is None:
             return CandidatePool(diagnostics=("scope_has_no_ready_document",))
         query_inputs = field_queries(source, research_field, title, abstract)
+        if self.policy.ranking == "field_fusion" and focus_query and focus_query.strip():
+            focus = " ".join(focus_query.split())[:240]
+            query_inputs = tuple(dict.fromkeys((focus, *query_inputs)))
         blocked = set(scope.exclude_passage_ids)
         if self.policy.exclude_bibliography:
             blocked.update(self.bibliography_ids())

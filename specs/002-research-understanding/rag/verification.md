@@ -149,3 +149,5 @@ All 86 offline tests passed, including the opt-in pinned BGE checks. The additiv
 - [ ] `PassageRetriever` port reviewed and signed off by Engine 2 and Engine 5 owners.
 - [ ] `chromadb` dependency addition in `pyproject.toml` reviewed before merge.
 - [ ] Limitations and local-model check results documented separately from the offline suite.
+
+Round A compared six frozen field queries on each of five papers without inference calls. Reference hits across the returned top-ten results fell from 34 to 24. Frozen evidence hits at ten stayed at 11 of 30. The pruning findings rank moved from 7 to 9. The detailed report records every field and remaining reference hit. [Before and after results](../../../evaluation/results/engine2-round-a-retrieval.json)

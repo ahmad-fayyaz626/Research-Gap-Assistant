@@ -67,3 +67,7 @@ Exercise these cases offline with a fake deterministic embedder, multi-page and 
 1. **Chunking window.** Allow up to `400` content tokens per passage with up to `50` content tokens of overlap, using exact offsets from the pinned tokenizer and preferring paragraph or section breaks. The two BGE special tokens bring a full default passage to at most `402` of `512` input tokens.
 2. **Default retrieval limit.** Return `top_k=5` passages on initial field query and allow bounded expansion (`top_k <= 10` or `exclude_passage_ids`) within the caller's budget.
 3. **Rebuild authority.** SQLite (`source_documents`, `passages`, `document_indexes`) is authoritative; ChromaDB is strictly a derived, rebuildable local vector store.
+
+### Round A field reranking
+
+Existing BM25 and BGE ranks determine a fused order within each five-result band after overlap removal. A caller may supply a focused question ahead of the standard field queries. Bibliography cues exclude recognized reference fragments from retrieval while preserving canonical text and direct review.

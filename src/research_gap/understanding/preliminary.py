@@ -371,4 +371,4 @@ def find_paper_evidence(index: PassageIndex, query: RetrievalQuery, field: Resea
                   for record in study.versions if record.version_id == source.acquired_version_id), None)
     retriever = HybridRetriever(LocalRetriever(index), HybridPolicy())
     return retriever.result(retriever.candidates(query, source, field, title=title or "",
-                                                 abstract=source.document.abstract), query)
+                                                 abstract=source.document.abstract, focus_query=query.query), query)

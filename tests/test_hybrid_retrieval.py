@@ -94,7 +94,8 @@ class HybridRetrievalTests(TestCase):
         regions = (region("body", "We measured latency using a benchmark.", 10),
                    region("heading", "References", 25),
                    region("entry", "[1] A. Doe, B. Roe. Measuring latency. arXiv preprint, 2024.", 40),
-                   region("appendix", "This prose records an additional latency result.", 55))
+                   region("tail", "latency estimation. In Proceedings of IEEE, 2024.", 55),
+                   region("appendix", "This prose records an additional latency result.", 70))
         page = DocumentPage(number=1, width=300, height=400, rotation=0, crop_box=(0, 0, 300, 400),
                             status="complete", regions=regions)
         manifest = DocumentRepresentation(id="fixture-manifest", source_id="fixture", pdf_sha256=digest,
@@ -118,11 +119,23 @@ class HybridRetrievalTests(TestCase):
         self.assertTrue(window.has_more)
         next_window = self.retriever.review(query, source, after=window.passages[-1].id,
                                             max_passages=2, deadline=monotonic() + 3)
-        self.assertEqual([item.region_id for item in next_window.passages], ["entry", "appendix"])
-        self.assertFalse(next_window.has_more)
+        self.assertEqual([item.region_id for item in next_window.passages], ["entry", "tail"])
+        self.assertEqual([item.region_id for item in self.retriever.review(
+            query, source, after=next_window.passages[-1].id, deadline=monotonic() + 3).passages], ["appendix"])
+        self.assertTrue(next_window.has_more)
         self.assertEqual(self.retriever.review(query, source, after="wrong", deadline=monotonic() + 3).reason,
                          "invalid_review_cursor")
         self.assertFalse(self.retriever.review(query, source, deadline=monotonic() - 1).passages)
+
+    def test_field_fusion_prioritizes_the_requested_query(self):
+        from unittest.mock import patch
+
+        source = stored_document(self.repo, "study", abstract="Pruning cut compute and raised error.")
+        self.index.index(source)
+        query = self.query(source).model_copy(update={"query": "accuracy at half the compute"})
+        with patch.object(self.retriever.lexical, "rank", wraps=self.retriever.lexical.rank) as rank:
+            self.retriever.candidates(query, source, "findings", focus_query=query.query)
+        self.assertEqual(rank.call_args_list[0].args[1], "accuracy at half the compute")
 
     def test_queries_are_deterministic_and_field_aware(self):
         source = stored_document(self.repo, "study", abstract="The accuracy metric is measured using Foobar.")
