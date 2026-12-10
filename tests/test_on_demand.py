@@ -12,7 +12,7 @@ from research_gap.jobs.contracts import SubmitResearch
 from research_gap.jobs.repository import JobRepository
 from research_gap.rag.contracts import ChunkConfig
 from research_gap.rag.store import PassageIndex
-from research_gap.understanding.field_profiles import field_settings, WireSizeBound
+from research_gap.understanding.field_profiles import field_settings, load_paper_handoff, WireSizeBound
 from research_gap.understanding.on_demand import EvidenceBudget, EvidenceRequest, investigate_paper
 from research_gap.understanding.strategy_contracts import InferenceReply
 from test_acquisition import candidate, ranked
@@ -76,27 +76,49 @@ class EvidenceRequestsTests(TestCase):
             if "ranked_passages" in sent:
                 hit = sent["ranked_passages"][0]
                 narrow_state.append(hit["text"])
-                return {"claim": "Every experiment used the same baseline.", "evidence_ids": [hit["id"]],
+                return {"claim": "The baseline comparison proved improved latency.", "evidence_ids": [hit["id"]],
                         "follow_up": None}
             narrow = narrow_state[0]
             supported = sent["claim"] == narrow
-            return {"verdict": "supported" if supported else "insufficient",
+            return {"verdict": "fully_supported" if supported else "partially_supported",
                     "reason": "Limited to experiment 1.", "scope_qualifiers": ["Experiment 1"],
+                    "uncovered_parts": [] if supported else ["Improved latency was not established."],
                     "narrower_claim": None if supported else narrow,
                     "narrowing_quote": None if supported else narrow}
         result = self.run_request(self.request, self.model(respond))
         narrow = narrow_state[0]
         self.assertEqual((result.status, result.claim, result.calls), ("verified", narrow, 3))
         self.assertEqual(result.citations[0].quote, narrow)
+        with patch.object(self.jobs, "view", return_value=self.job):
+            record, = load_paper_handoff(self.repo, index_config_key=self.index.config.key).papers
+        self.assertEqual(record.verified_claim_count, 1)
+        self.assertEqual(record.validate_gap(("metrics",), kind="hypothesis"), "verified_basis")
 
     def test_failed_retry_retains_a_cited_unverified_claim(self):
         def respond(sent):
             if "ranked_passages" in sent:
-                return {"claim": "All experiments improved latency.",
+                return {"claim": "The experiments improved latency.",
                         "evidence_ids": [sent["ranked_passages"][0]["id"]], "follow_up": None}
             quote = sent["evidence"][0]["text"]
-            return {"verdict": "insufficient", "reason": "Outcome is missing.",
+            return {"verdict": "partially_supported", "reason": "Outcome is missing.",
+                    "uncovered_parts": ["Latency improvement."],
                     "scope_qualifiers": [], "narrower_claim": quote, "narrowing_quote": quote}
         result = self.run_request(self.request, self.model(respond))
         self.assertEqual((result.status, result.calls), ("evidence_found_unverified", 3))
         self.assertTrue(result.citations)
+        self.assertEqual(result.uncovered_parts, ("Latency improvement.",))
+        with patch.object(self.jobs, "view", return_value=self.job):
+            record, = load_paper_handoff(self.repo, index_config_key=self.index.config.key).papers
+        self.assertEqual(record.verified_claim_count, 0)
+
+    def test_uncited_number_comparator_and_scope_skip_semantic_call(self):
+        def respond(sent):
+            self.assertIn("ranked_passages", sent)
+            return {"claim": "Latency fell 15% against ResNet only on the test set.",
+                    "evidence_ids": [sent["ranked_passages"][0]["id"]], "follow_up": None}
+        result = self.run_request(self.request, self.model(respond))
+        self.assertEqual((result.status, result.calls), ("evidence_found_unverified", 1))
+        self.assertIn("number or unit: 15%", result.uncovered_parts)
+        self.assertIn("scope: only", result.uncovered_parts)
+        self.assertIn("scope: on the test set", result.uncovered_parts)
+        self.assertIn("comparator: resnet", result.uncovered_parts)

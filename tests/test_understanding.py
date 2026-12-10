@@ -270,8 +270,8 @@ class UnderstandingTests(unittest.TestCase):
             requests.append(body)
             entries = json.loads(body["messages"][1]["content"])["evidence"]
             schema = body["response_format"]["json_schema"]["name"]
-            output = {"verdict": "supported"}
-            if schema != "SupportReply":
+            output = {"verdict": "fully_supported", "uncovered_parts": []}
+            if schema != "FullSupportReply":
                 output = {fact.field: [] for fact in FACTS}
                 for fact in FACTS:
                     if "Fill only" in body["messages"][0]["content"] and (
@@ -300,7 +300,9 @@ class UnderstandingTests(unittest.TestCase):
             return run_field_profiles(self.acquisition, acquisition_seconds=30, vector_path=self.directory/"vectors",
                                       embedder=PaperEncoder(), chunks=ChunkConfig(embedding_identity=PaperEncoder.identity),
                                       model=model)
-        with patch.object(self.jobs, "view", return_value=job):
+        from itertools import count
+        with patch.object(self.jobs, "view", return_value=job), patch(
+                "research_gap.understanding.strategy_model.monotonic", side_effect=count(step=11)):
             result = run()
             calls = len(requests)
             self.assertEqual([paper.profile.study_id for paper in result.papers],
@@ -309,7 +311,7 @@ class UnderstandingTests(unittest.TestCase):
             self.assertIn("oversized_response", result.papers[0].diagnostics)
             self.assertEqual(result.papers[0].document_read_characters, result.papers[0].canonical_characters)
             self.assertGreater(result.usage.output_tokens, 1537)
-            self.assertTrue(any(c.verdict == "supported" for c in result.papers[0].claims))
+            self.assertTrue(any(c.verdict == "fully_supported" for c in result.papers[0].claims))
             self.assertEqual(result.papers[-1].profile.status, "unavailable")
             self.assertEqual(run(), result)
             self.assertEqual(len(requests), calls)

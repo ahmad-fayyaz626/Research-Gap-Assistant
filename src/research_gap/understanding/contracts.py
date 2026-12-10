@@ -20,6 +20,7 @@ class FieldEvidence(Contract):
     status: FieldStatus
     evidence_level: EvidenceLevel
     reason: str | None = None
+    support_verdict: Literal["fully_supported", "partially_supported"] | None = None
 
 
 class PrincipalResult(FieldEvidence):
@@ -178,13 +179,16 @@ def validate_gap_evidence(fields: tuple[FieldEvidence, ...], *, kind: GapClaimKi
     """Guard the Engine 3 handoff before evidence is used to support a gap."""
     if kind not in {"hypothesis", "scoped_absence", "universal_absence"}:
         raise ValueError("unknown gap claim kind")
-    if not fields or any(item.status != "stated" or item.evidence_level == "none" for item in fields):
+    if not fields or any(item.status != "stated" or item.evidence_level == "none"
+                         or item.support_verdict == "partially_supported" for item in fields):
         raise ValueError("gap evidence must come from stated fields")
     if kind == "universal_absence":
         raise ValueError("paper fields cannot establish universal absence")
     if kind == "scoped_absence":
         if (explicit_negative is None or explicit_negative.extraction.status != "explicit_negative"
                 or explicit_negative.evidence not in fields
-                or explicit_negative.evidence.evidence_level != "verified"):
+                or explicit_negative.evidence.evidence_level != "verified"
+                or explicit_negative.evidence.support_verdict != "fully_supported"):
             raise ValueError("scoped absence requires a verified explicit negative")
-    return ("verified_basis" if all(item.evidence_level == "verified" for item in fields) else "tentative")
+    return ("verified_basis" if all(item.evidence_level == "verified"
+                                    and item.support_verdict == "fully_supported" for item in fields) else "tentative")

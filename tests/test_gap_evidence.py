@@ -18,7 +18,7 @@ class GapEvidenceTests(TestCase):
                     validate_gap_evidence((missing,), kind="scoped_absence")
 
     def test_abstract_observations_cap_hypothesis_at_tentative(self):
-        verified = FieldEvidence(status="stated", evidence_level="verified")
+        verified = FieldEvidence(status="stated", evidence_level="verified", support_verdict="fully_supported")
         abstract = FieldEvidence(status="stated", evidence_level="abstract")
         self.assertEqual(validate_gap_evidence((abstract, verified), kind="hypothesis"), "tentative")
         self.assertEqual(validate_gap_evidence((verified,), kind="hypothesis"), "verified_basis")
@@ -26,7 +26,7 @@ class GapEvidenceTests(TestCase):
             validate_gap_evidence((verified,), kind="universal_absence")
 
     def test_scoped_absence_requires_verified_explicit_negative(self):
-        evidence = FieldEvidence(status="stated", evidence_level="verified")
+        evidence = FieldEvidence(status="stated", evidence_level="verified", support_verdict="fully_supported")
         negative = CheckedField(evidence=evidence, extraction=Extraction(
             study_id="study", field="metrics", status="explicit_negative",
             value="The authors did not measure power.", evidence_ids=("quote",), examined_passage_ids=("quote",)))
@@ -51,3 +51,10 @@ class GapEvidenceTests(TestCase):
                              verified_claim_count=0, evidence_level="abstract", fields={"metrics": evidence})
         with self.assertRaisesRegex(ValueError, "stated fields"):
             paper.validate_gap(("metrics",), kind="universal_absence")
+
+    def test_partial_and_legacy_verdicts_cannot_support_verified_gaps(self):
+        legacy = FieldEvidence(status="stated", evidence_level="verified")
+        partial = legacy.model_copy(update={"support_verdict": "partially_supported"})
+        self.assertEqual(validate_gap_evidence((legacy,), kind="hypothesis"), "tentative")
+        with self.assertRaisesRegex(ValueError, "stated fields"):
+            validate_gap_evidence((partial,), kind="hypothesis")

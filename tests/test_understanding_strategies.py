@@ -69,6 +69,12 @@ class OfflineSupport:
         ) else "insufficient"
 
 
+class OfflineFullSupport(OfflineSupport):
+    def check(self, field, claim, passages):
+        verdict = super().check(field, claim, passages)
+        return "fully_supported" if verdict == "supported" else verdict
+
+
 class UnderstandingStrategiesTests(TestCase):
     def setUp(self):
         self.folder = Path(self.enterContext(TemporaryDirectory(ignore_cleanup_errors=True)))
@@ -88,12 +94,12 @@ class UnderstandingStrategiesTests(TestCase):
         settings = self.settings.model_copy(update={"verification_mode": "field_individual"})
         def run():
             return run_strategies(self.index, (StrategyPaper(self.source),), self.corpus.id,
-                                  model=self.model, settings=settings, support=OfflineSupport(), strategies=("C",))[0]
+                                  model=self.model, settings=settings, support=OfflineFullSupport(), strategies=("C",))[0]
         result = run()
         profile = result.papers[0]
         self.assertEqual(profile.document_read_characters, profile.canonical_characters)
         self.assertEqual(json.loads(self.model.calls[0]["messages"][1]["content"])["evidence"][0]["id"], "1")
-        self.assertTrue(all(c.verdict == "supported" and c.citations for c in profile.claims))
+        self.assertTrue(all(c.verdict == "fully_supported" and c.citations for c in profile.claims))
         self.assertEqual(len(profile.claims), 6)
         self.assertTrue(all(p.id != "1" for c in profile.claims for p in c.citations))
         with patch.object(self.model, "complete", side_effect=AssertionError("unexpected dispatch")):
@@ -102,10 +108,10 @@ class UnderstandingStrategiesTests(TestCase):
     def test_one_verification_call_goes_to_explicit_principal_result(self):
         settings = StrategySettings(verification_mode="field_individual", verification_calls=1, followups=0)
         def respond(payload, timeout):
-            if payload["response_format"]["json_schema"]["name"] == "SupportReply":
+            if payload["response_format"]["json_schema"]["name"] == "FullSupportReply":
                 checked = json.loads(payload["messages"][1]["content"])["claim"]
                 self.assertEqual(checked["value"], "Accuracy improved")
-                return InferenceReply(content='{"verdict":"supported"}', served_model=self.model.route,
+                return InferenceReply(content='{"verdict":"fully_supported","uncovered_parts":[]}', served_model=self.model.route,
                                       input_tokens=100, output_tokens=10)
             reply = OfflineModel.complete(self.model, payload, timeout)
             data = json.loads(reply.content)

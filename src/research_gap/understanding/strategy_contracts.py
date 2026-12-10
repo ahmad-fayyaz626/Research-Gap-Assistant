@@ -8,7 +8,8 @@ from ..contracts import Contract, Passage, Text
 from .contracts import PaperProfile, ResearchField
 
 Strategy = Literal["A", "B", "C"]
-Verdict = Literal["supported", "contradicted", "insufficient", "unavailable"]
+Verdict = Literal["supported", "fully_supported", "partially_supported", "contradicted", "insufficient", "unavailable"]
+ACCEPTED_SUPPORT = frozenset(("supported", "fully_supported"))
 
 
 class StrategySettings(Contract):
@@ -106,6 +107,20 @@ class FieldBatchClaims(BatchClaims):
 
 class SupportReply(StrictReply):
     verdict: Verdict
+    uncovered_parts: tuple[Text, ...] = Field(default=(), max_length=12)
+
+    @model_validator(mode="after")
+    def check_coverage(self):
+        if self.verdict == "partially_supported" and not self.uncovered_parts:
+            raise ValueError("partial support requires uncovered parts")
+        if self.verdict in ACCEPTED_SUPPORT and self.uncovered_parts:
+            raise ValueError("accepted support cannot include uncovered parts")
+        return self
+
+
+class FullSupportReply(SupportReply):
+    verdict: Literal["fully_supported", "partially_supported", "contradicted", "insufficient", "unavailable"]
+    uncovered_parts: tuple[Text, ...] = Field(max_length=12)
 
 
 class ClaimAssessment(StrictReply):

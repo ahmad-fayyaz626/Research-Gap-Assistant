@@ -9,12 +9,14 @@ from typing import Literal
 from ..acquisition.contracts import AcquisitionOutcome
 from ..acquisition.repository import AcquisitionRepository
 from ..acquisition.service import AcquisitionService, _pdf_locations
-from ..contracts import Contract
-from ..rag.contracts import ChunkConfig, Embedder, IndexStatus
+from ..contracts import Contract, Passage
+from ..rag.contracts import ChunkConfig, Embedder, IndexStatus, RetrievedPassage
+from ..rag.provenance import resolve_hit
 from ..rag.store import PassageIndex
 from .contracts import (FIELDS, CheckedField, EvidenceLevel, FieldEvidence, GapClaimKind,
                         GapEvidenceStrength, ResearchField, validate_gap_evidence)
 from .preliminary import _shortlist, load_preliminary_profiles
+from .on_demand import EvidenceResult
 from .strategy_contracts import StrategySettings
 from .strategy_store import StrategyStore
 from .strategy_model import OmniRouteExtraction
@@ -107,7 +109,7 @@ def load_paper_handoff(repo: AcquisitionRepository, *, index_config_key: str) ->
             source = AcquisitionOutcome.model_validate_json(raw[0]) if raw else None
             version = source.acquired_version_id if source else None
             index_status = "not_run"
-            count = 0
+            verified = set()
             negatives = {}
             fields = screened.field_evidence if screened else dict.fromkeys(
                 FIELDS, FieldEvidence(status="source_limited", evidence_level="none", reason="screening_not_run"))
@@ -133,28 +135,69 @@ def load_paper_handoff(repo: AcquisitionRepository, *, index_config_key: str) ->
                         profile = checked.profile
                         if (profile.session_id, profile.job_id, profile.document_id,
                             profile.study_id, profile.version_id) == (*scope, *key):
-                            count = len({c.id for c in checked.claims if c.verdict == "supported"
-                                         and not c.possible_conflicts and c.citations
-                                         and all((p.study_id, p.document_id) == (study.id, profile.document_id)
-                                                 for p in c.citations)})
-                            fields = {name: f.evidence for name, f in profile.fields.items()}
+                            verified.update((c.field, c.assertion.value) for c in checked.claims
+                                            if c.verdict == "fully_supported" and not c.possible_conflicts
+                                            and c.citations and all((p.study_id, p.document_id) == (
+                                                study.id, profile.document_id) for p in c.citations))
+                            # Older saved verdicts cannot promote a field to verified.
+                            fields = dict(fields)
+                            for name, f in profile.fields.items():
+                                if (f.evidence.evidence_level != "verified"
+                                        or (name, f.extraction.value) in verified
+                                        and f.evidence.support_verdict == "fully_supported"):
+                                    fields[name] = f.evidence
                             negatives = {name: f for name, f in profile.fields.items()
                                          if f.extraction.status == "explicit_negative"
-                                         and f.extraction.study_id == study.id}
-                            level = profile.evidence_level
+                                         and f.extraction.study_id == study.id
+                                         and (name, f.extraction.value) in verified
+                                         and f.evidence.support_verdict == "fully_supported"}
+                if "engine2_strategy_plans" in tables and "passages" in tables and index_status == "indexed":
+                    fields = dict(fields)
+                    for result in _verified_requests(db, scope, source, index_config_key):
+                        verified.add((result.field, result.claim))
+                        fields[result.field] = FieldEvidence(status="stated", evidence_level="verified",
+                                                             support_verdict="fully_supported")
+                        if (result.field in negatives
+                                and negatives[result.field].extraction.value != result.claim):
+                            negatives.pop(result.field)
+                if verified:
+                    level = "verified"
             pdf_available = availability == "available" or (
                 source is None and any(_pdf_locations(record) for record in study.versions
                                        if record.version_id == key[1]))
-            needs_full_text = screened is not None and screened.status == "no_abstract" and pdf_available and not count
+            needs_full_text = screened is not None and screened.status == "no_abstract" and pdf_available and not verified
             papers.append(PaperHandoff(
                 study_id=key[0], version_id=key[1], acquired_version_id=version,
                 version_mismatch=version is not None and version != key[1],
                 next_stage="full_text" if needs_full_text else "none",
                 screening_status=screened.status if screened else "not_run",
                 full_text_availability=availability, index_status=index_status,
-                verified_claim_count=count, evidence_level=level, fields=fields, explicit_negatives=negatives))
+                verified_claim_count=len(verified), evidence_level=level, fields=fields, explicit_negatives=negatives))
     return UnderstandingHandoff(session_id=repo.scope[0], job_id=repo.scope[1],
                                 index_config_key=index_config_key, papers=tuple(papers))
+
+
+def _verified_requests(db, scope, source, index_config_key):
+    rows = db.execute("""SELECT payload FROM engine2_strategy_plans WHERE
+                          session_id=? AND job_id=? AND document_id=? AND strategy='on_demand'
+                          AND operation LIKE 'evidence-%:result'""", scope)
+    for row in rows:
+        raw = json.loads(row[0])
+        if (raw.get("status"), raw.get("verdict"), raw.get("index_config_key"), raw.get("study_id"),
+                raw.get("version_id")) != ("verified", "fully_supported", index_config_key,
+                                          source.study_id, source.acquired_version_id):
+            continue
+        result = EvidenceResult.model_validate(raw)
+        for p in result.citations:
+            stored = db.execute("""SELECT payload FROM passages WHERE session_id=? AND job_id=?
+                                    AND document_id=? AND config_key=? AND passage_id=?""",
+                                (*scope, index_config_key, p.id)).fetchone()
+            if not stored or not resolve_hit(source,
+                    RetrievedPassage(passage=p, version_id=result.version_id, rank=1, score=0),
+                    Passage.model_validate_json(stored[0])):
+                break
+        else:
+            yield result
 
 
 class WireSizeBound:
@@ -273,7 +316,7 @@ def main():
     print(json.dumps({"usage": result.usage.model_dump(mode="json"), "papers": [
         {**paper.model_dump(mode="json", exclude={"claims"}),
          "claims": [c.model_dump(mode="json") for c in paper.claims
-                    if c.verdict == "supported" and c.citations and not c.possible_conflicts]}
+                    if c.verdict == "fully_supported" and c.citations and not c.possible_conflicts]}
         for paper in result.papers]}, ensure_ascii=True))
 
 

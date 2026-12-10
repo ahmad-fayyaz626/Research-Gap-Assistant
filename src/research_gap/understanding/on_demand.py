@@ -4,7 +4,7 @@ import json
 from time import monotonic, time
 from typing import Literal
 
-from pydantic import Field
+from pydantic import Field, model_validator
 
 from ..acquisition.repository import stable_key
 from ..contracts import Contract, Passage, Text
@@ -14,6 +14,7 @@ from ..rag.hybrid import POLICY_REVISION, HybridPolicy, HybridRetriever, rank_po
 from ..rag.provenance import resolve_hit
 from ..rag.retrieval import LocalRetriever
 from ..rag.store import PassageIndex
+from .claim_support import normalize_quote, uncovered_terms
 from .contracts import ResearchField
 from .preliminary import _shortlist
 from .strategy_contracts import StrategyModel, StrategySettings, StrictReply
@@ -41,12 +42,25 @@ class EvidenceReading(StrictReply):
     follow_up: Text | None
 
 
+SupportVerdict = Literal["fully_supported", "partially_supported", "insufficient", "contradicted"]
+VERIFICATION_REVISION = "full-support-v2"
+
+
 class EvidenceVerdict(StrictReply):
-    verdict: Literal["supported", "insufficient", "contradicted"]
+    verdict: SupportVerdict
     reason: Text
     scope_qualifiers: tuple[Text, ...] = Field(max_length=8)
+    uncovered_parts: tuple[Text, ...] = Field(max_length=12)
     narrower_claim: Text | None
     narrowing_quote: Text | None
+
+    @model_validator(mode="after")
+    def check_coverage(self):
+        if self.verdict == "partially_supported" and not self.uncovered_parts:
+            raise ValueError("partial support requires uncovered parts")
+        if self.verdict == "fully_supported" and (self.uncovered_parts or self.narrower_claim or self.narrowing_quote):
+            raise ValueError("full support cannot include uncovered parts or a narrower claim")
+        return self
 
 
 class EvidenceResult(Contract):
@@ -63,7 +77,17 @@ class EvidenceResult(Contract):
     ranked_passages: tuple[int, ...] = ()
     reason: str | None = None
     scope_qualifiers: tuple[str, ...] = ()
-    verdict: Literal["supported", "insufficient", "contradicted"] | None = None
+    verdict: SupportVerdict | None = None
+    uncovered_parts: tuple[str, ...] = ()
+    field: ResearchField = "findings"
+    index_config_key: str | None = None
+
+    @model_validator(mode="after")
+    def check_status(self):
+        if self.status == "verified" and (self.verdict != "fully_supported" or not self.claim
+                                          or not self.citations or self.uncovered_parts):
+            raise ValueError("verified evidence requires full support and citations")
+        return self
 
 
 def _read_payload(settings, question, ranked, context):
@@ -188,16 +212,26 @@ class _EvidenceSession:
 
     def verify(self, claim, citations):
         allowed = {p.id for p in citations}
+        quotes = tuple(p.quote for p in citations)
 
         def check(value, suffix):
+            missing = uncovered_terms(value, quotes)
+            if missing:
+                return EvidenceVerdict(verdict="insufficient", reason="uncited_claim_terms",
+                                       scope_qualifiers=(), uncovered_parts=missing[:12],
+                                       narrower_claim=None, narrowing_quote=None), None
             payload = build_payload(
                 self.settings,
                 "Check whether the cited passages entail the exact claim, including numbers, units, "
-                "study or experiment scope, and baseline. Reject generalizations beyond a named experiment. "
-                "Give a verdict, short reason and scope qualifiers found. When the evidence supports a narrower "
-                "version of the same claim, give that narrower claim and copy the exact limiting phrase into "
-                "narrowing_quote; include that phrase verbatim in narrower_claim. Otherwise set both to null. "
-                "For a supported claim, leave both narrowing fields null.",
+                "study or experiment scope, and baseline. Use fully_supported only if every material clause "
+                "is supported by these citations. Never infer what the paper or other passages omit. "
+                "Use partially_supported if some clauses are supported and others are not; list each missing "
+                "clause in uncovered_parts. Use insufficient if the central assertion is not established and "
+                "contradicted if the evidence directly disagrees. For partial support, propose one narrower "
+                "claim retaining only the supported part. Copy a short exact phrase (3–8 words, without quotation "
+                "marks) from the evidence into both narrowing_quote and narrower_claim. Otherwise use null for both "
+                "narrowing fields. "
+                "For full support give an empty uncovered_parts list.",
                 {"claim": value, "evidence": [{"id": p.id, "page": p.page, "text": p.quote} for p in citations]},
                 EvidenceVerdict)
             return self.call(suffix, payload, EvidenceVerdict, allowed)
@@ -205,25 +239,25 @@ class _EvidenceSession:
         first, error = check(claim, "verify")
         if first is None:
             return dict(status="evidence_found_unverified", claim=claim, reason=error, pending=("verify_claim",))
-        if first.verdict == "supported":
+        if first.verdict == "fully_supported":
             return dict(status="verified", claim=claim, reason=first.reason, verdict=first.verdict,
                         scope_qualifiers=first.scope_qualifiers)
         narrower, quote = first.narrower_claim, first.narrowing_quote
-        anchored = (narrower and quote and len(quote.strip()) >= 12 and narrower.strip() != claim.strip()
-                    and quote in narrower and any(quote in p.quote for p in citations))
-        if anchored:
+        anchor = normalize_quote(quote).strip('"“”') if quote else ""
+        anchored = (narrower and len(anchor) >= 12 and normalize_quote(narrower) != normalize_quote(claim)
+                    and anchor in normalize_quote(narrower) and any(anchor in normalize_quote(text) for text in quotes))
+        if first.verdict == "partially_supported" and anchored:
             second, retry_error = check(narrower, "verify_narrower")
-            if second and second.verdict == "supported":
+            if second and second.verdict == "fully_supported":
                 return dict(status="verified", claim=narrower, reason=second.reason, verdict=second.verdict,
                             scope_qualifiers=second.scope_qualifiers)
-            if retry_error:
-                return dict(status="evidence_found_unverified", claim=claim, reason=retry_error,
-                            verdict=first.verdict, scope_qualifiers=first.scope_qualifiers,
-                            pending=("verify_narrower_claim",))
-            return dict(status="evidence_found_unverified", claim=claim, reason=second.reason,
-                        verdict=first.verdict, scope_qualifiers=first.scope_qualifiers)
+            return dict(status="evidence_found_unverified", claim=claim, reason=retry_error or second.reason,
+                        verdict=first.verdict, scope_qualifiers=first.scope_qualifiers,
+                        uncovered_parts=first.uncovered_parts,
+                        pending=("verify_narrower_claim",) if retry_error else ())
         return dict(status="evidence_found_unverified", claim=claim, reason=first.reason,
-                    verdict=first.verdict, scope_qualifiers=first.scope_qualifiers)
+                    verdict=first.verdict, scope_qualifiers=first.scope_qualifiers,
+                    uncovered_parts=first.uncovered_parts)
 
 
 def investigate_paper(index: PassageIndex, request: EvidenceRequest, model: StrategyModel,
@@ -239,8 +273,9 @@ def investigate_paper(index: PassageIndex, request: EvidenceRequest, model: Stra
         raise ValueError("evidence request version is outside the named study")
     if model.route != settings.model:
         raise ValueError("model route does not match the configured route")
-    request_id = stable_key("on-demand-evidence-v1", request.model_dump_json(), version)
-    base = dict(study_id=study.id, version_id=version, request_id=request_id)
+    request_id = stable_key(VERIFICATION_REVISION, request.model_dump_json(), version)
+    base = dict(study_id=study.id, version_id=version, request_id=request_id, field=request.field,
+                index_config_key=index.config.key)
     source = repo.get(study.id)
     corpus, *_ = repo.summary()
     if (source is None or source.acquired_version_id != version or not corpus

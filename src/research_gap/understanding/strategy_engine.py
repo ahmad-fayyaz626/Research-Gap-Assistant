@@ -14,10 +14,12 @@ from ..rag.retrieval import LocalRetriever
 from ..rag.store import PassageIndex
 from .contracts import FIELDS, CheckedField, FieldEvidence, PaperProfile, PrincipalResult, checked_evidence_level, evidence_source
 from .batch_verification import validate_assessments, verification_batches, verification_payload
+from .claim_support import uncovered_terms
 from .engine import FIELD_QUERIES
 from .evidence import reviewed_all_text
 from .strategy_batches import _regions, pack_slices, source_slices
-from .strategy_contracts import (BatchClaims, CheckedClaim, ClaimObservation, FieldBatchClaims, InferenceReply, Strategy,
+from .strategy_contracts import (ACCEPTED_SUPPORT, BatchClaims, CheckedClaim, ClaimObservation,
+                                 FieldBatchClaims, FullSupportReply, InferenceReply, Strategy,
                                  StrategyModel, StrategyProfile, StrategySettings, StrategySupport, SupportBatchReply,
                                  SupportReply)
 from .strategy_model import build_payload
@@ -212,6 +214,14 @@ class StrategyAnalyst:
         claimed = self._resolve_proposal(source, proposal, passages)
         if not claimed:
             return (), "insufficient", "invalid_citation"
+        strict = self.settings.verification_mode == "field_individual"
+        if strict:
+            quotes = tuple(p.quote for p in claimed)
+            qualified = tuple(f"versus {q.value}" if q.name == "comparator" else q.value
+                              for q in proposal.qualifiers)
+            missing = uncovered_terms("; ".join((proposal.value, *qualified)), quotes)
+            if missing:
+                return claimed, "insufficient", "uncited_claim_terms: " + "; ".join(missing)
         if self.support:
             key = stable_key("semantic-check", field, proposal.model_dump_json(), *[part.id for part in claimed])
             saved = self.store.plan(source.document.id, key)
@@ -227,18 +237,27 @@ class StrategyAnalyst:
             payload = build_payload(
                 self.settings, ("Independently check whether the cited evidence entails this exact claim and all "
                 "qualifiers. A statement about one experiment cannot establish a study-wide result. "
-                "Check that the cited text identifies the experiment, dataset and comparator. Return insufficient "
-                "for ambiguous scope, contradicted for contrary evidence, or unavailable when evidence is missing." if self.settings.verification_mode == "field_individual" else
+                "Check that the cited text identifies the experiment, dataset and comparator. Return fully_supported "
+                "only if every material clause is established by the citations, partially_supported if some clauses "
+                "are established and others are missing, insufficient for ambiguous scope, contradicted for contrary "
+                "evidence, or unavailable when evidence is missing. List all unsupported clauses in uncovered_parts "
+                "for partial support and give an empty list for full support." if strict else
                 "Independently check whether the cited evidence entails this exact claim and all "
                 "qualifiers. Return contradicted, insufficient, or unavailable when support is absent."),
                 {"field": field, "claim": proposal.model_dump(mode="json"), "evidence": _evidence(claimed)},
-                SupportReply,
+                FullSupportReply if strict else SupportReply,
             )
             phase = "verification" if self.settings.verification_mode == "field_individual" else None
-            response, _ = self._call(source, f"{origin}:support", claimed, payload, SupportReply, call_cap,
+            # New verification gets its own operation key. Retain all prior budget charges and saved artifacts.
+            operation = f"{origin}:full-support-v2" if strict else f"{origin}:support"
+            response, _ = self._call(source, operation, claimed, payload, FullSupportReply if strict else SupportReply, call_cap,
                                      phase=phase, phase_cap=self.settings.verification_calls if phase else None)
             verdict = response.verdict if response is not None else "unavailable"
-        return claimed, verdict, None if verdict == "supported" else f"claim_{verdict}"
+            if response and response.uncovered_parts:
+                return claimed, verdict, "uncovered_parts: " + "; ".join(response.uncovered_parts)
+        if strict and verdict == "supported":
+            verdict = "unavailable"
+        return claimed, verdict, None if verdict in ACCEPTED_SUPPORT else f"claim_{verdict}"
 
     @staticmethod
     def _validate_principal(field):
@@ -489,7 +508,7 @@ class StrategyAnalyst:
                 claims.extend(proposals)
                 if reviewed:
                     examined[field] = window
-                if any(claim.verdict == "supported" for claim in proposals):
+                if any(claim.verdict in ACCEPTED_SUPPORT for claim in proposals):
                     break
         return self._publish(source, corpus, claims, examined, (), (), diagnostics)
 
@@ -534,8 +553,8 @@ class StrategyAnalyst:
         merged = merge_claims(claims)
         for field in FIELDS:
             related = [claim for claim in merged if claim.field == field]
-            uncertain = [claim for claim in related if claim.verdict != "supported" or claim.possible_conflicts]
-            if uncertain or not any(claim.verdict == "supported" for claim in related):
+            uncertain = [claim for claim in related if claim.verdict not in ACCEPTED_SUPPORT or claim.possible_conflicts]
+            if uncertain or not any(claim.verdict in ACCEPTED_SUPPORT for claim in related):
                 pending.append((field, tuple(claim.assertion.model_dump(mode="json", exclude={"evidence_ids"})
                                              for claim in uncertain[:2])))
         # Investigate existing conflicting or underspecified claims before empty fields.
@@ -562,7 +581,7 @@ class StrategyAnalyst:
             field_text = examined.get(field, ())
             ids = tuple(dict.fromkeys(part.id for part in field_text))
             related = [claim for claim in merged if claim.field == field]
-            supported = [claim for claim in related if claim.verdict == "supported" and not claim.possible_conflicts]
+            supported = [claim for claim in related if claim.verdict in ACCEPTED_SUPPORT and not claim.possible_conflicts]
             chosen = supported[0] if supported else None
             field_complete = complete or (self.strategy == "A" and not diagnostics
                                           and reviewed_all_text(source, field_text))
@@ -572,10 +591,11 @@ class StrategyAnalyst:
                 status = "unreported" if field_complete and not related else "insufficient_evidence"
             rejected = any(claim.citations and any(
                 (item.origin == "final" or self.settings.verification_mode != "field_individual")
-                and item.verdict in {"insufficient", "contradicted"} for item in claim.observations
+                and item.verdict in {"partially_supported", "insufficient", "contradicted"} for item in claim.observations
             ) for claim in related)
             if chosen:
-                label = FieldEvidence(status="stated", evidence_level="verified")
+                label = FieldEvidence(status="stated", evidence_level="verified",
+                                      support_verdict="fully_supported" if chosen.verdict == "fully_supported" else None)
             elif rejected:
                 label = FieldEvidence(status="rejected_by_verifier", evidence_level="none", reason="no_candidate_passed_support")
             elif status == "unreported":
@@ -596,8 +616,8 @@ class StrategyAnalyst:
         principal = PrincipalResult(status="source_limited", evidence_level="none", reason="no_cited_principal_result")
         if principal_claim:
             claim = principal_claim
-            supported = claim.verdict == "supported" and not claim.possible_conflicts
-            rejected = claim.verdict in {"contradicted", "insufficient"}
+            supported = claim.verdict in ACCEPTED_SUPPORT and not claim.possible_conflicts
+            rejected = claim.verdict in {"partially_supported", "contradicted", "insufficient"}
             assertion_text = " ".join((claim.assertion.value, *(q.value for q in claim.assertion.qualifiers)))
             # A verified verdict applies to the assertion, not additional model metadata.
             def verified_component(value):
@@ -660,19 +680,19 @@ def merge_claims(claims: list[CheckedClaim]) -> tuple[CheckedClaim, ...]:
         # Keep citations supporting the retained verdict, including independent supporting spans.
         observations = (*old.observations, *claim.observations)
         verdicts = {item.verdict for item in observations}
-        if {"supported", "contradicted"} <= verdicts:
+        if verdicts & ACCEPTED_SUPPORT and "contradicted" in verdicts:
             winner = old.model_copy(update={"verdict": "insufficient",
                                             "citations": tuple({p.id: p for p in (*old.citations, *claim.citations)}.values())})
         elif claim.verdict == old.verdict:
             winner = old.model_copy(update={"citations": tuple({p.id: p for p in (*old.citations, *claim.citations)}.values())})
         else:
-            winner = claim if claim.verdict == "supported" or (not old.citations and claim.citations) else old
+            winner = claim if claim.verdict in ACCEPTED_SUPPORT or (not old.citations and claim.citations) else old
         unique[claim.id] = winner.model_copy(update={"origins": tuple(dict.fromkeys((*old.origins, *claim.origins))),
                                                        "observations": observations, "principal": winner.principal or old.principal or claim.principal})
     result = []
     for claim in unique.values():
         conflicts = tuple(other.id for other in unique.values() if other.id != claim.id
-                          and other.verdict == claim.verdict == "supported"
+                          and other.verdict in ACCEPTED_SUPPORT and claim.verdict in ACCEPTED_SUPPORT
                           and _claim_scope(other.field, other.assertion) == _claim_scope(claim.field, claim.assertion))
         result.append(claim.model_copy(update={"possible_conflicts": conflicts}))
     return tuple(result)
