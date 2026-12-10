@@ -14,7 +14,7 @@ from ..rag.retrieval import LocalRetriever
 from ..rag.store import PassageIndex
 from .contracts import FIELDS, CheckedField, FieldEvidence, PaperProfile, PrincipalResult, checked_evidence_level, evidence_source
 from .batch_verification import validate_assessments, verification_batches, verification_payload
-from .claim_support import uncovered_terms
+from .claim_support import missing_metrics, uncovered_terms
 from .engine import FIELD_QUERIES
 from .evidence import reviewed_all_text
 from .strategy_batches import _regions, pack_slices, source_slices
@@ -219,7 +219,11 @@ class StrategyAnalyst:
             quotes = tuple(p.quote for p in claimed)
             qualified = tuple(f"versus {q.value}" if q.name == "comparator" else q.value
                               for q in proposal.qualifiers)
-            missing = uncovered_terms("; ".join((proposal.value, *qualified)), quotes)
+            statement = "; ".join((proposal.value, *qualified))
+            metrics = missing_metrics(statement, quotes)
+            if metrics:
+                return claimed, "partially_supported", "uncited_metric_terms: " + ", ".join(metrics)
+            missing = uncovered_terms(statement, quotes)
             if missing:
                 return claimed, "insufficient", "uncited_claim_terms: " + "; ".join(missing)
         if self.support:

@@ -13,6 +13,13 @@ _COMPARATOR = re.compile(
     r"\b(?:compared (?:with|to)|relative to|versus|vs\.?|against|than|over)\s+"
     r"((?:the\s+)?[\w-]+(?:[ \t]+[\w-]+){0,6})", re.IGNORECASE)
 _BOUNDARY = re.compile(r"\b(?:at|by|for|on|under|while|with|and|but|using|achieves?|which|only|across)\b")
+_METRIC = re.compile(
+    r"\b(?:inference cost|training cost|computational cost|inference time|training time|"
+    r"inference speed|training speed|time to decision|percentage points?|"
+    r"speed ?ups?|accuracy|flops?|macs?|latenc(?:y|ies)|throughput|"
+    r"costs?|compute|runtime|memory|energy|power|overhead|parameters?|"
+    r"hits(?:@| )\d+|mrr|f1(?: score)?|precision|recall|error rates?|"
+    r"coverage|efficiency|predictive uncertainty|auc|perplexity)\b")
 
 
 def normalize_quote(text: str) -> str:
@@ -44,3 +51,15 @@ def uncovered_terms(claim: str, quotes: tuple[str, ...]) -> tuple[str, ...]:
         if words and not name[0].isdecimal() and not any(words <= span for span in span_words):
             missing.append(f"comparator: {name}")
     return tuple(dict.fromkeys(missing))
+
+
+def missing_metrics(claim: str, quotes: tuple[str, ...]) -> tuple[str, ...]:
+    """Check measurement names without equating speed, work, and cost."""
+    def terms(text):
+        normalized = re.sub(r"[-–—]", " ", normalize_quote(text))
+        normalized = " ".join(normalized.split())
+        return {match[0].replace("speed up", "speedup").removesuffix("s")
+                for match in _METRIC.finditer(normalized)}
+
+    cited = set().union(*(terms(quote) for quote in quotes))
+    return tuple(sorted(terms(claim) - cited))

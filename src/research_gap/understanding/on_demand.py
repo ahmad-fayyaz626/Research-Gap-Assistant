@@ -15,7 +15,7 @@ from ..rag.hybrid import POLICY_REVISION, HybridPolicy, HybridRetriever, rank_po
 from ..rag.provenance import resolve_hit
 from ..rag.retrieval import LocalRetriever
 from ..rag.store import PassageIndex
-from .claim_support import normalize_quote, uncovered_terms
+from .claim_support import missing_metrics, normalize_quote, uncovered_terms
 from .contracts import ResearchField
 from .preliminary import _shortlist
 from .strategy_contracts import StrategyModel, StrategySettings, StrictReply
@@ -238,6 +238,16 @@ class _EvidenceSession:
         quotes = tuple(p.quote for p in citations)
 
         def check(value, suffix):
+            missing_measurements = missing_metrics(value, quotes)
+            if missing_measurements:
+                # Retain an unchanged, source-backed sentence when the unsupported metric is removable.
+                narrower = next((sentence for sentence in re.split(r"(?<=[.!?])\s+", value)
+                                 if len(sentence) >= 12 and sentence != value
+                                 and any(normalize_quote(sentence) in normalize_quote(quote) for quote in quotes)), None)
+                return EvidenceVerdict(verdict="partially_supported", reason="uncited_metric_terms",
+                                       scope_qualifiers=(), uncovered_parts=tuple(
+                                           f"metric: {term}" for term in missing_measurements[:12]),
+                                       narrower_claim=narrower, narrowing_quote=narrower), None
             missing = uncovered_terms(value, quotes)
             if missing:
                 return EvidenceVerdict(verdict="insufficient", reason="uncited_claim_terms",
