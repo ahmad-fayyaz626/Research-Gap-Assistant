@@ -88,3 +88,15 @@ The batch must echo the exact paper IDs and titles. A mismatched batch is reject
 ### Step 5 bounded on-demand evidence
 
 Engine 2 accepts one named study and a claim or question. The default budget permits three calls and two retrieval iterations on that study. Search uses a named paper version and supplies up to twelve ranked passages plus adjacent context that fits within the request. Saved evidence IDs and completed calls replay from SQLite. The result identifies pending work when a bound or source limitation prevents completion.
+
+### Step 6 verifiable claim wording
+
+The on-demand verifier records a verdict, reason and scope qualifiers. A failed verdict may propose one narrower statement with an exact limiting phrase from the cited passages. The narrower wording receives its own verification call within the request budget. A failed or blocked retry retains cited evidence with evidence_found_unverified. Only wording accepted by a support verdict is returned as verified. A PaperHandoff exposes validate_gap for selected fields and supplies verified explicit negatives from the same saved paper version.
+
+Run a targeted evidence request using the existing indexed job and the same runtime settings on replay.
+
+~~~powershell
+python -m research_gap.understanding.field_profiles --stage evidence --database jobs.sqlite --session-id SESSION --job-id JOB --vector-path vectors --study-id STUDY --field findings --question "What was the reported comparison?"
+~~~
+
+Use --version-id for an acquired alternate version of the named study. Use --evidence-calls and --evidence-iterations to set the request bounds. The shared job budget remains in RG_ENGINE2_SETTINGS. The stage returns pending work and does not index other papers.

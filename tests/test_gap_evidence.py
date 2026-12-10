@@ -40,3 +40,14 @@ class GapEvidenceTests(TestCase):
         self.assertEqual(PrincipalResult(value="Compute decreased", magnitude="50%", **stated).kind, "quantitative")
         self.assertEqual(PrincipalResult(value="Compute decreased", **stated).kind, "qualitative")
         self.assertEqual(PrincipalResult(status="source_limited", evidence_level="none").kind, "none")
+
+    def test_engine3_can_call_guard_on_handoff_record(self):
+        from research_gap.understanding.field_profiles import PaperHandoff
+
+        evidence = FieldEvidence(status="not_stated_in_abstract", evidence_level="abstract", reason="fixture")
+        paper = PaperHandoff(study_id="study", version_id="v1", acquired_version_id=None,
+                             version_mismatch=False, next_stage="none", screening_status="screened",
+                             full_text_availability="not_checked", index_status="not_run",
+                             verified_claim_count=0, evidence_level="abstract", fields={"metrics": evidence})
+        with self.assertRaisesRegex(ValueError, "stated fields"):
+            paper.validate_gap(("metrics",), kind="universal_absence")

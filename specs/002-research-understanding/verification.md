@@ -200,3 +200,11 @@ Step 3 added offline cases for missing, duplicate and foreign IDs, title mismatc
 ## Round A final regression
 
 The pinned offline command above reported Ran 114 tests in 88.524s and OK. Step 7's three focused validator tests passed in 0.003s. They reject unknown and rejected fields as support for absence assertions, cap abstract observations at tentative, and require a verified explicit negative for a study-scoped absence claim. The handoff check returned all 25 rows and exactly two version mismatches, both with zero verified claims attached from the other version. Round A made zero Luna calls.
+
+## Round B evidence checks
+
+The citation-density rule reduced reference hits from 24 to 19 over the same 30 top-ten field queries. The five findings ranks and overall 11 of 30 evidence hits stayed the same. See the [reference locations and ranks](../../evaluation/results/engine2-round-b-reference-fix.json). Both preexisting qualitative findings resolved to their original abstract spans. Their principal slots were empty and classified as none. See the [saved findings](../../evaluation/results/engine2-saved-qualitative-findings.json).
+
+Offline Step 5 checks passed two tests in 3.345 seconds. Step 6 and handoff checks passed nine tests in 4.180 seconds. The full pinned regression command above reported Ran 121 tests in 92.591s and OK. Covered cases include all twelve ranked passages in one reading call, logged pending work when the shared bound was reached, exact wording after one cited narrowing retry, failed retry retention, and invoking the gap gate from the handoff.
+
+The bounded live check used six of the 30 permitted Luna calls at six per minute and took 57.0 seconds after model startup. Three reading calls consumed 39.4 seconds and three verifier calls consumed 15.6 seconds, including any adapter rate-limit wait. Each reading call contained twelve ranked passages. The pruning trade-off verified with page 4, accuracy versus FLOPs verified with pages 2 and 3, and the Layer Normalization validation-only claim was scoped to the attentive-reader experiment with page 7 evidence. No live retry was needed. Layer Normalization used its saved indexed validation paper with a one-paper fixture shortlist. [Scoped live results and ledger telemetry](../../evaluation/results/engine2-round-b-live-evidence.json)

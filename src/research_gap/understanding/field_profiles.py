@@ -2,6 +2,8 @@
 
 import json
 from pathlib import Path
+
+from pydantic import Field
 from typing import Literal
 
 from ..acquisition.contracts import AcquisitionOutcome
@@ -10,7 +12,8 @@ from ..acquisition.service import AcquisitionService, _pdf_locations
 from ..contracts import Contract
 from ..rag.contracts import ChunkConfig, Embedder, IndexStatus
 from ..rag.store import PassageIndex
-from .contracts import FIELDS, EvidenceLevel, FieldEvidence, ResearchField
+from .contracts import (FIELDS, CheckedField, EvidenceLevel, FieldEvidence, GapClaimKind,
+                        GapEvidenceStrength, ResearchField, validate_gap_evidence)
 from .preliminary import _shortlist, load_preliminary_profiles
 from .strategy_contracts import StrategySettings
 from .strategy_store import StrategyStore
@@ -69,6 +72,14 @@ class PaperHandoff(Contract):
     verified_claim_count: int
     evidence_level: EvidenceLevel
     fields: dict[ResearchField, FieldEvidence]
+    explicit_negatives: dict[ResearchField, CheckedField] = Field(default_factory=dict)
+
+
+    def validate_gap(self, fields: tuple[ResearchField, ...], *, kind: GapClaimKind) -> GapEvidenceStrength:
+        negative = next((self.explicit_negatives[field] for field in fields
+                         if field in self.explicit_negatives), None)
+        return validate_gap_evidence(tuple(self.fields[field] for field in fields), kind=kind,
+                                     explicit_negative=negative)
 
 
 class UnderstandingHandoff(Contract):
@@ -97,6 +108,7 @@ def load_paper_handoff(repo: AcquisitionRepository, *, index_config_key: str) ->
             version = source.acquired_version_id if source else None
             index_status = "not_run"
             count = 0
+            negatives = {}
             fields = screened.field_evidence if screened else dict.fromkeys(
                 FIELDS, FieldEvidence(status="source_limited", evidence_level="none", reason="screening_not_run"))
             level = screened.evidence_level if screened else "none"
@@ -126,6 +138,9 @@ def load_paper_handoff(repo: AcquisitionRepository, *, index_config_key: str) ->
                                          and all((p.study_id, p.document_id) == (study.id, profile.document_id)
                                                  for p in c.citations)})
                             fields = {name: f.evidence for name, f in profile.fields.items()}
+                            negatives = {name: f for name, f in profile.fields.items()
+                                         if f.extraction.status == "explicit_negative"
+                                         and f.extraction.study_id == study.id}
                             level = profile.evidence_level
             pdf_available = availability == "available" or (
                 source is None and any(_pdf_locations(record) for record in study.versions
@@ -137,7 +152,7 @@ def load_paper_handoff(repo: AcquisitionRepository, *, index_config_key: str) ->
                 next_stage="full_text" if needs_full_text else "none",
                 screening_status=screened.status if screened else "not_run",
                 full_text_availability=availability, index_status=index_status,
-                verified_claim_count=count, evidence_level=level, fields=fields))
+                verified_claim_count=count, evidence_level=level, fields=fields, explicit_negatives=negatives))
     return UnderstandingHandoff(session_id=repo.scope[0], job_id=repo.scope[1],
                                 index_config_key=index_config_key, papers=tuple(papers))
 

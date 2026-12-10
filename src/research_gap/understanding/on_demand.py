@@ -41,6 +41,14 @@ class EvidenceReading(StrictReply):
     follow_up: Text | None
 
 
+class EvidenceVerdict(StrictReply):
+    verdict: Literal["supported", "insufficient", "contradicted"]
+    reason: Text
+    scope_qualifiers: tuple[Text, ...] = Field(max_length=8)
+    narrower_claim: Text | None
+    narrowing_quote: Text | None
+
+
 class EvidenceResult(Contract):
     study_id: str
     version_id: str
@@ -178,6 +186,46 @@ class _EvidenceSession:
         return None, (), counts, "iteration_limit"
 
 
+    def verify(self, claim, citations):
+        allowed = {p.id for p in citations}
+
+        def check(value, suffix):
+            payload = build_payload(
+                self.settings,
+                "Check whether the cited passages entail the exact claim, including numbers, units, "
+                "study or experiment scope, and baseline. Reject generalizations beyond a named experiment. "
+                "Give a verdict, short reason and scope qualifiers found. When the evidence supports a narrower "
+                "version of the same claim, give that narrower claim and copy the exact limiting phrase into "
+                "narrowing_quote; include that phrase verbatim in narrower_claim. Otherwise set both to null. "
+                "For a supported claim, leave both narrowing fields null.",
+                {"claim": value, "evidence": [{"id": p.id, "page": p.page, "text": p.quote} for p in citations]},
+                EvidenceVerdict)
+            return self.call(suffix, payload, EvidenceVerdict, allowed)
+
+        first, error = check(claim, "verify")
+        if first is None:
+            return dict(status="evidence_found_unverified", claim=claim, reason=error, pending=("verify_claim",))
+        if first.verdict == "supported":
+            return dict(status="verified", claim=claim, reason=first.reason, verdict=first.verdict,
+                        scope_qualifiers=first.scope_qualifiers)
+        narrower, quote = first.narrower_claim, first.narrowing_quote
+        anchored = (narrower and quote and len(quote.strip()) >= 12 and narrower.strip() != claim.strip()
+                    and quote in narrower and any(quote in p.quote for p in citations))
+        if anchored:
+            second, retry_error = check(narrower, "verify_narrower")
+            if second and second.verdict == "supported":
+                return dict(status="verified", claim=narrower, reason=second.reason, verdict=second.verdict,
+                            scope_qualifiers=second.scope_qualifiers)
+            if retry_error:
+                return dict(status="evidence_found_unverified", claim=claim, reason=retry_error,
+                            verdict=first.verdict, scope_qualifiers=first.scope_qualifiers,
+                            pending=("verify_narrower_claim",))
+            return dict(status="evidence_found_unverified", claim=claim, reason=second.reason,
+                        verdict=first.verdict, scope_qualifiers=first.scope_qualifiers)
+        return dict(status="evidence_found_unverified", claim=claim, reason=first.reason,
+                    verdict=first.verdict, scope_qualifiers=first.scope_qualifiers)
+
+
 def investigate_paper(index: PassageIndex, request: EvidenceRequest, model: StrategyModel,
                       settings: StrategySettings) -> EvidenceResult:
     """Read exact-version evidence under per-request and shared ledger budgets."""
@@ -212,10 +260,10 @@ def investigate_paper(index: PassageIndex, request: EvidenceRequest, model: Stra
             return EvidenceResult.model_validate(store.plan(session.document, session.prefix + ":result",
                                                             result.model_dump(mode="json")))
         claim, citations, counts, reason = session.read(version, corpus.id)
+        decision = session.verify(claim, citations) if claim else {
+            "status": "unresolved", "reason": reason, "pending": ("read_evidence",)}
         calls = store.usage(source.document.id).calls_by_phase.get(session.prefix, 0)
-        result = EvidenceResult(**base, status="evidence_found_unverified" if claim else "unresolved",
-                                claim=claim, citations=citations, pending=("verify_claim",) if claim else ("read_evidence",),
-                                calls=calls, iterations=len(counts), papers_searched=1, ranked_passages=tuple(counts),
-                                reason=reason)
+        result = EvidenceResult(**base, **decision, citations=citations, calls=calls,
+                                iterations=len(counts), papers_searched=1, ranked_passages=tuple(counts))
         return EvidenceResult.model_validate(store.plan(source.document.id, session.prefix + ":result",
                                                          result.model_dump(mode="json")))

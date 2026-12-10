@@ -1,0 +1,202 @@
+{
+  "cases": {
+    "pruning_tradeoff": {
+      "question": "Pruning cuts compute by approximately 50% at approximately 4% lower accuracy. What was the scope of this result in the comparison of joint and ordered pruning?",
+      "result": {
+        "study_id": "60518edb940d59178184aa4495f0c218",
+        "version_id": "arxiv:2207.03644v1",
+        "request_id": "e0eb7b9be73a46e912faa3a8467a8a892707277766b019e8e7f225033c26d8b3",
+        "status": "verified",
+        "claim": "In the comparison of pruning all layers at once (joint pruning) with ordered pruning, both approaches reduce computational cost by half at the cost of a 4% decrease in accuracy; at high accuracy rates, their performances are close, while pruning all layers at once reduces computational cost by up to 15% compared with ordered pruning.",
+        "citations": [
+          {
+            "id": "73fe743b9a77e704910ddc1112c8028a71de382149d349e5944394d2470434d4",
+            "study_id": "60518edb940d59178184aa4495f0c218",
+            "document_id": "ca749e2f8193f83f0a7d0c627c0de6f274304710cc1ab8598d633f48070acd1c",
+            "page": 4,
+            "start": 0,
+            "end": 317,
+            "quote": "In terms of computational cost, pruning all layers at once reduces the computational cost by up to\n15% compared to ordered pruning, but the performances are close at high accuracy rates as seen from\nFig. 3b. Both approaches are able to reduce the computational cost by half at the cost of 4% decrease\nin the accuracy.",
+            "representation_id": "363c413005b27b5f30b629a63d8104b194cfdb9ac88f35d17d5fb132a146dfec",
+            "region_id": "77d62fd8a558c8e1cdd8b0bdfb6a02fd46bc2431cf5468b9dc4e9a1a9d3cb4f1"
+          }
+        ],
+        "pending": [],
+        "calls": 2,
+        "iterations": 1,
+        "papers_searched": 1,
+        "ranked_passages": [
+          12
+        ],
+        "reason": "The passage explicitly states that both approaches halve computational cost at a 4% accuracy decrease, and that pruning all layers at once reduces computational cost by up to 15% compared with ordered pruning; it also says their performances are close at high accuracy rates.",
+        "scope_qualifiers": [],
+        "verdict": "supported"
+      },
+      "seconds": 13.655888299999788
+    },
+    "pruning_metric": {
+      "question": "Did the paper use accuracy versus FLOPs plots to compare the pruning approaches?",
+      "result": {
+        "study_id": "60518edb940d59178184aa4495f0c218",
+        "version_id": "arxiv:2207.03644v1",
+        "request_id": "219ea2f78a6a5581695ac83e236b5236a46236db0f3fdba57e77326d2f2d9611",
+        "status": "verified",
+        "claim": "Yes. The paper includes Accuracy-FLOPs plots showing performance for the pruning approaches, with the black curve representing performance before pruning.",
+        "citations": [
+          {
+            "id": "168bf557c19a571565b74dd0b385d1d9d23563505acc4fe305e5008b868d3f79",
+            "study_id": "60518edb940d59178184aa4495f0c218",
+            "document_id": "ca749e2f8193f83f0a7d0c627c0de6f274304710cc1ab8598d633f48070acd1c",
+            "page": 3,
+            "start": 0,
+            "end": 156,
+            "quote": "(d) Accuracy-FLOPs plot. Samples exit from differ-\nent exit points due to con\ufb01dence thresholds. Black\ncurve represents the performance before any prun-\ning.",
+            "representation_id": "363c413005b27b5f30b629a63d8104b194cfdb9ac88f35d17d5fb132a146dfec",
+            "region_id": "a27f2decee38c9142a5dcb722dc13f702d40076a03376ad7cd74b86be373a9c5"
+          },
+          {
+            "id": "f83fd99d64416902bf372e33b1cc5d351061a2846aa43eaf6c9a6a3f4d1bc0e5",
+            "study_id": "60518edb940d59178184aa4495f0c218",
+            "document_id": "ca749e2f8193f83f0a7d0c627c0de6f274304710cc1ab8598d633f48070acd1c",
+            "page": 2,
+            "start": 0,
+            "end": 156,
+            "quote": "(c) Accuracy-FLOPs plot. Samples exit from differ-\nent exit points due to con\ufb01dence thresholds. Black\ncurve represents the performance before any prun-\ning.",
+            "representation_id": "363c413005b27b5f30b629a63d8104b194cfdb9ac88f35d17d5fb132a146dfec",
+            "region_id": "d9684b3c410cec54eba2b560e01a472f29187eafb7c3aab3dcf615c0f0acd686"
+          }
+        ],
+        "pending": [],
+        "calls": 2,
+        "iterations": 1,
+        "papers_searched": 1,
+        "ranked_passages": [
+          12
+        ],
+        "reason": "The supplied passages identify Accuracy-FLOPs plots and explicitly state that the black curve represents performance before pruning.",
+        "scope_qualifiers": [
+          "The passages describe plots in the paper; they do not identify which pruning approaches are shown."
+        ],
+        "verdict": "supported"
+      },
+      "seconds": 19.957536300000356
+    },
+    "layer_scope": {
+      "question": "Did the Layer Normalization paper report validation-set-only results for the entire study? Identify the experiment to which the validation-only restriction applies, and check for test-set evidence.",
+      "result": {
+        "study_id": "33aac689dc7a5c761011e6d9527cead80bdf83d3d08199e19cd578559a57e34a",
+        "version_id": "arxiv:1607.06450v1",
+        "request_id": "96b75f762f1efdb8b4246b3ad1b6d62f3921c7ba06dbd1d8021d8ababdd8969a",
+        "status": "verified",
+        "claim": "No. The validation-only restriction applies specifically to the attentive-reader question-answering experiment: \u201cWe only produce results on the validation set, as in the case of Cooijmans et al. [2016].\u201d It does not apply to the entire study; the image-sentence ranking experiment selected models on a held-out validation set and then evaluated them on five separate test sets, reporting mean results. The paper also explicitly reports test-set results for that experiment and says layer normalization improved generalization over the original model.",
+        "citations": [
+          {
+            "id": "8a13c6e8f4769016d9a83043c42ed64d0a27ee8de84aa43396d6aa1ad9b74451",
+            "study_id": "33aac689dc7a5c761011e6d9527cead80bdf83d3d08199e19cd578559a57e34a",
+            "document_id": "7358de815430117733a9c279718eac9157dc6cdc5fabd7486153f595fdbc91bd",
+            "page": 7,
+            "start": 0,
+            "end": 147,
+            "quote": "2https://github.com/cooijmanstim/Attentive_reader/tree/bn\n3We only produce results on the validation set, as in the case of Cooijmans et al. [2016]",
+            "representation_id": "69ecfdb34ec22f455a5c284d822783bb7a509d01771a6b38fa557618de149570",
+            "region_id": "ae096d1df235567a2b80d4178d7cb80f019764ae341c0bd000acec61635b88b6"
+          },
+          {
+            "id": "2a37d2222c93f7bad16000a3989625cbb1b6113672d1f6b46c1b0e35b04a7d8f",
+            "study_id": "33aac689dc7a5c761011e6d9527cead80bdf83d3d08199e19cd578559a57e34a",
+            "document_id": "7358de815430117733a9c279718eac9157dc6cdc5fabd7486153f595fdbc91bd",
+            "page": 7,
+            "start": 0,
+            "end": 699,
+            "quote": "We trained two models: the baseline order-embedding model as well as the same model with layer\nnormalization applied to the GRU. After every 300 iterations, we compute Recall@K (R@K) values\non a held out validation set and save the model whenever R@K improves. The best performing\nmodels are then evaluated on 5 separate test sets, each containing 1000 images and 5000 captions,\nfor which the mean results are reported. Both models use Adam [Kingma and Ba, 2014] with the\nsame initial hyperparameters and both models are trained using the same architectural choices as\nused in Vendrov et al. [2016]. We refer the reader to the appendix for a description of how layer\nnormalization is applied to GRU.",
+            "representation_id": "69ecfdb34ec22f455a5c284d822783bb7a509d01771a6b38fa557618de149570",
+            "region_id": "38468ae393af3c88d6b81c83682658a2a432c5f330c37850e40a6ae7e41ef197"
+          },
+          {
+            "id": "2a28090cd8ec72f92254fb00d8da0b8f8f8dd7df84ae0a59ecc99c3e9521ee16",
+            "study_id": "33aac689dc7a5c761011e6d9527cead80bdf83d3d08199e19cd578559a57e34a",
+            "document_id": "7358de815430117733a9c279718eac9157dc6cdc5fabd7486153f595fdbc91bd",
+            "page": 7,
+            "start": 0,
+            "end": 794,
+            "quote": "Figure 1 illustrates the validation curves of the models, with and without layer normalization. We\nplot R@1, R@5 and R@10 for the image retrieval task. We observe that layer normalization offers\na per-iteration speedup across all metrics and converges to its best validation model in 60% of the\ntime it takes the baseline model to do so. In Table 2, the test set results are reported from which we\nobserve that layer normalization also results in improved generalization over the original model. The\nresults we report are state-of-the-art for RNN embedding models, with only the structure-preserving\nmodel of Wang et al. [2016] reporting better results on this task. However, they evaluate under\ndifferent conditions (1 test set instead of the mean over 5) and are thus not directly comparable.",
+            "representation_id": "69ecfdb34ec22f455a5c284d822783bb7a509d01771a6b38fa557618de149570",
+            "region_id": "37c8858f3831e2f619e516137a0469a1e6d3e2618ae5257210a487c9d086bcf0"
+          }
+        ],
+        "pending": [],
+        "calls": 2,
+        "iterations": 1,
+        "papers_searched": 1,
+        "ranked_passages": [
+          12
+        ],
+        "reason": "The validation-only statement is explicitly limited to the attentive-reader question-answering experiment. The separate image-sentence ranking experiment selected models using a held-out validation set, then evaluated them on five test sets and reported mean results; the paper also reports improved generalization on the test-set results.",
+        "scope_qualifiers": [
+          "attentive-reader question-answering experiment",
+          "image-sentence ranking experiment",
+          "five separate test sets",
+          "each containing 1000 images and 5000 captions",
+          "mean results",
+          "original model"
+        ],
+        "verdict": "supported"
+      },
+      "seconds": 22.67111809999915
+    }
+  },
+  "calls": 6,
+  "call_ceiling": 30,
+  "requests_per_minute": 6,
+  "total_seconds": 57.035489800000505,
+  "telemetry": [
+    {
+      "operation_id": "evidence-219ea2f78a6a5581695ac83e236b5236a46236db0f3fdba57e77326d2f2d9611:read:0",
+      "status": "settled",
+      "elapsed": 12.71900000000096,
+      "input_tokens": 2482,
+      "output_tokens": 125,
+      "error": null
+    },
+    {
+      "operation_id": "evidence-219ea2f78a6a5581695ac83e236b5236a46236db0f3fdba57e77326d2f2d9611:verify",
+      "status": "settled",
+      "elapsed": 6.90599999999904,
+      "input_tokens": 469,
+      "output_tokens": 76,
+      "error": null
+    },
+    {
+      "operation_id": "evidence-e0eb7b9be73a46e912faa3a8467a8a892707277766b019e8e7f225033c26d8b3:read:0",
+      "status": "settled",
+      "elapsed": 8.639999999999418,
+      "input_tokens": 2049,
+      "output_tokens": 122,
+      "error": null
+    },
+    {
+      "operation_id": "evidence-e0eb7b9be73a46e912faa3a8467a8a892707277766b019e8e7f225033c26d8b3:verify",
+      "status": "settled",
+      "elapsed": 4.532000000002881,
+      "input_tokens": 450,
+      "output_tokens": 88,
+      "error": null
+    },
+    {
+      "operation_id": "evidence-96b75f762f1efdb8b4246b3ad1b6d62f3921c7ba06dbd1d8021d8ababdd8969a:read:0",
+      "status": "settled",
+      "elapsed": 18.062999999998283,
+      "input_tokens": 2723,
+      "output_tokens": 251,
+      "error": null
+    },
+    {
+      "operation_id": "evidence-96b75f762f1efdb8b4246b3ad1b6d62f3921c7ba06dbd1d8021d8ababdd8969a:verify",
+      "status": "settled",
+      "elapsed": 4.157000000002881,
+      "input_tokens": 913,
+      "output_tokens": 132,
+      "error": null
+    }
+  ]
+}

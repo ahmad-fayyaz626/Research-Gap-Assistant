@@ -69,3 +69,34 @@ class EvidenceRequestsTests(TestCase):
         self.assertEqual(result.calls, 1)
         self.assertEqual(result.pending, ("read_evidence",))
         self.assertEqual(result.reason, "call_or_token_budget_or_unresolved_attempt")
+
+    def test_one_anchored_retry_verifies_only_the_narrower_wording(self):
+        narrow_state = []
+        def respond(sent):
+            if "ranked_passages" in sent:
+                hit = sent["ranked_passages"][0]
+                narrow_state.append(hit["text"])
+                return {"claim": "Every experiment used the same baseline.", "evidence_ids": [hit["id"]],
+                        "follow_up": None}
+            narrow = narrow_state[0]
+            supported = sent["claim"] == narrow
+            return {"verdict": "supported" if supported else "insufficient",
+                    "reason": "Limited to experiment 1.", "scope_qualifiers": ["Experiment 1"],
+                    "narrower_claim": None if supported else narrow,
+                    "narrowing_quote": None if supported else narrow}
+        result = self.run_request(self.request, self.model(respond))
+        narrow = narrow_state[0]
+        self.assertEqual((result.status, result.claim, result.calls), ("verified", narrow, 3))
+        self.assertEqual(result.citations[0].quote, narrow)
+
+    def test_failed_retry_retains_a_cited_unverified_claim(self):
+        def respond(sent):
+            if "ranked_passages" in sent:
+                return {"claim": "All experiments improved latency.",
+                        "evidence_ids": [sent["ranked_passages"][0]["id"]], "follow_up": None}
+            quote = sent["evidence"][0]["text"]
+            return {"verdict": "insufficient", "reason": "Outcome is missing.",
+                    "scope_qualifiers": [], "narrower_claim": quote, "narrowing_quote": quote}
+        result = self.run_request(self.request, self.model(respond))
+        self.assertEqual((result.status, result.calls), ("evidence_found_unverified", 3))
+        self.assertTrue(result.citations)
