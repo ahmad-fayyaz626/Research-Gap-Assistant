@@ -301,6 +301,38 @@ class UnderstandingStrategiesTests(TestCase):
 
 
 class OmniRouteExtractionTests(TestCase):
+    def test_dispatch_replay_never_exceeds_six_in_sixty_seconds(self):
+        # HTTP dispatch timestamps from the final acceptance run, relative to the first.
+        arrivals = (
+            0, 29.333593, 63.006695, 81.512051, 117.216896, 160.338859,
+            170.328368, 180.336509, 190.326827, 200.324105, 210.326895,
+            220.337551, 230.334522, 240.337620, 250.336637, 260.329409,
+            270.335266, 280.337924, 290.328918, 300.328086, 310.329678,
+            320.327088, 330.338519, 340.333771, 350.330125, 360.330015,
+            370.330643, 380.332341, 390.327385, 400.336514, 410.331334,
+            420.326591, 430.337896, 440.335237,
+        )
+        self.assertEqual(sum(b - a < 60 for a, b in zip(arrivals, arrivals[6:])), 8)
+        clock = [0.0]
+        dispatched = []
+        settings = StrategySettings(requests_per_minute=6, billing_mode="included_plan")
+
+        def dispatch(*args):
+            dispatched.append(clock[0])
+            return {}
+
+        gateway = type("Gateway", (), {"models": (settings.model,), "identity": "fixture",
+                                        "chat": staticmethod(dispatch)})()
+        model = OmniRouteExtraction(gateway, settings, OfflineModel(), qualified=True)
+        with patch("research_gap.understanding.strategy_model.monotonic", lambda: clock[0]), patch(
+                "research_gap.understanding.strategy_model.sleep", lambda t: clock.__setitem__(0, clock[0] + t)), patch.object(
+                model, "_reply", return_value=InferenceReply()):
+            for arrival in arrivals:
+                clock[0] = max(clock[0], arrival)
+                model.complete({}, 60)
+        self.assertEqual(len(dispatched), len(arrivals))
+        self.assertTrue(all(b - a >= 60 for a, b in zip(dispatched, dispatched[6:])))
+
     def test_engine2_reads_its_own_settings(self):
         with patch("research_gap.understanding.strategy_model.load_model_environment"), patch.dict("os.environ", {
             "RG_ENGINE2_SETTINGS": '{"model":"chatgpt/gpt-6-luna","prompt":"Engine 2 prompt","paper_tokens":2000}',

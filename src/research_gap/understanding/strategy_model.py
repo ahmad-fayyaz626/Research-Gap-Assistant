@@ -2,6 +2,7 @@
 
 import json
 import os
+from collections import deque
 from time import monotonic, sleep
 from typing import Protocol
 
@@ -35,7 +36,7 @@ class OmniRouteExtraction:
         self.route = settings.model
         self.identity = f"{gateway.identity}:{counter.identity}"
         self.qualified = qualified
-        self._last_dispatch = float("-inf")
+        self._dispatches: deque[float] = deque()
         self.stop_reason: str | None = None
 
     @classmethod
@@ -65,15 +66,27 @@ class OmniRouteExtraction:
             return InferenceReply(error="route_not_qualified")
         if self.input_size(payload) + settings.output_tokens > settings.context_tokens:
             return InferenceReply(error="context_limit")
-        budget = min(timeout, settings.timeout)
-        if settings.requests_per_minute:
-            wait = self._last_dispatch + 60 / settings.requests_per_minute - monotonic()
-            if wait >= budget:
+        deadline = monotonic() + min(timeout, settings.timeout)
+        rate = settings.requests_per_minute
+        if settings.billing_mode == "included_plan":
+            rate = min(rate or 6, 6)
+        while True:
+            now = monotonic()
+            budget = deadline - now
+            while self._dispatches and self._dispatches[0] <= now - 62:
+                self._dispatches.popleft()
+            wait = 0.0
+            if rate and self._dispatches:
+                # Keep the existing paced dispatches and enforce a rolling window as well.
+                wait = self._dispatches[-1] + 62 / rate - now
+                if len(self._dispatches) >= rate:
+                    wait = max(wait, self._dispatches[-rate] + 62 - now)
+            if budget <= 0 or wait >= budget:
                 return InferenceReply(error="time_limit")
-            if wait > 0:
-                sleep(wait)
-                budget -= wait
-        self._last_dispatch = monotonic()
+            if wait <= 0:
+                self._dispatches.append(now)
+                break
+            sleep(wait)
         try:
             data = self.gateway.chat(self.route, payload, budget)
         except ModelRouteMismatch:
