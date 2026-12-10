@@ -64,6 +64,10 @@ Exercise these cases offline with validated `PaperProfile` fixtures (including `
 1. **Normalization precedence.** Apply deterministic string canonicalization and curated alias mapping first; treat optional LLM label clustering as additive, auditable, and disabled by default in fixed-baseline experiments unless matched across systems.
 2. **Preprint folding priority.** When both a preprint and published version of one `study_id` are analyzed, prefer the peer-reviewed published version's field extraction on direct duplicates while keeping non-overlapping passage citations from both versions inspectable.
 
-### Round A gap evidence boundary
+### Engine 3 gap evidence boundary
 
-Call validate_gap_evidence before using field evidence to support a hypothesis or an absence assertion. A stated abstract observation can support a tentative lead. An absence assertion scoped to a study requires its verified explicit negative. A universal absence assertion fails validation. This gate is available to the Engine 3 consumer.
+- For every gap, call `PaperHandoff.validate_gap` on each contributing paper with the exact fields used and the proposed assertion kind. Honor a rejection or a tentative result when publishing the comparison evidence for the gap.
+- Show each contributing claim with its verbatim supporting quote and physical page number. Use the explicit abstract location for abstract citations and preserve the cited paper version. Include all spans needed for a multi-span claim.
+- A gap resting on a single claim is tentative. Abstract-only observations can support a tentative lead. A study-scoped absence requires an explicit negative that passes the handoff validator. A universal absence assertion fails validation.
+- Mark a gap established only when it has `fully_supported` claims from at least two distinct papers and passes the handoff checks. Count preprint and published versions of the same study once.
+- `Verified` means model-verified. The previous seven-output audit found two partial claims accepted as fully supported. That small sample documents residual false-accept risk and cannot estimate the general error rate.
