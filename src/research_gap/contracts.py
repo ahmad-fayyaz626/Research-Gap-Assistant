@@ -51,16 +51,19 @@ class SourceDocument(Contract):
     session_id: Text
     version_id: Text
     availability: Literal["full_text", "abstract_only", "metadata_only"]
-    parsing: Literal["parsed", "failed", "not_attempted"]
+    parsing: Literal["parsed", "partial", "failed", "not_attempted"]
     pages: tuple[SourceText, ...] = ()
     abstract: SourceText | None = None
+    representation_id: Text | None = None
 
     @model_validator(mode="after")
     def check_content(self) -> Self:
         if self.pages and (self.availability != "full_text" or self.parsing != "parsed"):
             raise ValueError("page text requires successfully parsed full text")
-        if self.parsing == "parsed" and not self.pages:
+        if self.parsing == "parsed" and not (self.pages or self.representation_id):
             raise ValueError("successful PDF parsing requires page text")
+        if self.parsing == "partial" and not self.representation_id:
+            raise ValueError("partial parsing requires a coverage representation")
         if (self.availability == "abstract_only" and not self.abstract) or (
             self.availability == "metadata_only" and self.abstract
         ):
@@ -76,6 +79,14 @@ class Passage(Contract):
     start: int = Field(ge=0)
     end: int = Field(gt=0)
     quote: SourceText
+    representation_id: Text | None = None
+    region_id: Text | None = None
+
+    @model_validator(mode="after")
+    def verify_region_reference(self) -> Self:
+        if bool(self.representation_id) != bool(self.region_id):
+            raise ValueError("representation and region references must be supplied together")
+        return self
 
 
 class CorpusSnapshot(Contract):

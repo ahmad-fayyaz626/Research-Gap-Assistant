@@ -162,6 +162,10 @@ class OpenAlex(JsonProvider):
                 identity, location.get("landing_page_url"), location.get("pdf_url"),
                 open_location.get("landing_page_url"), open_location.get("pdf_url"),
             ),
+            open_pdf_locations=links(*(
+                candidate.get("pdf_url") for candidate in (location, open_location)
+                if candidate.get("is_oa") is True and candidate.get("version") == "publishedVersion"
+            )),
         )
 
 
@@ -231,6 +235,7 @@ class Core(JsonProvider):
                 *items(row.get("sourceFulltextUrls")),
                 *(mapping(item).get("url") for item in items(row.get("links"))),
             ),
+            open_pdf_locations=links(row.get("downloadUrl"), row.get("download_url")),
         )
 
 # this is for arxiv api

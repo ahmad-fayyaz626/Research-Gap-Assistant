@@ -70,6 +70,7 @@ class Record(Contract):
     kind: str | None = None
     peer_reviewed: bool | None = None
     locations: tuple[str, ...] = ()
+    open_pdf_locations: tuple[str, ...] = ()
 
     @property
     def version_id(self) -> str:

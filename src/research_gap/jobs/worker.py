@@ -132,13 +132,13 @@ def main() -> None:
             run_worker(FixtureWorker(repository, args.fixture), args.once)
         else:
             import httpx
-            from dotenv import load_dotenv
+            from ..llm_config import engine1_model_settings, load_model_environment, omniroute_credentials
 
             from ..discovery.planner import DEFAULT_OMNIROUTE_MODELS, Groq, Ollama, OmniRoute
             from ..discovery.providers import Arxiv, Core, OpenAlex
             from ..discovery.ranking import LocalEmbeddings
 
-            load_dotenv(dotenv_path=Path.cwd() / ".env", override=False, interpolate=False)
+            load_model_environment()
             embedding_model = os.environ.get("RG_EMBEDDING_MODEL")
             embedding_revision = os.environ.get("RG_EMBEDDING_REVISION")
             if not embedding_model or not embedding_revision:
@@ -154,9 +154,8 @@ def main() -> None:
                 groq_key = os.environ.get("GROQ_API_KEY", "").strip()
                 groq_model = os.environ.get("RG_GROQ_MODEL", "").strip()
                 ollama_model = os.environ.get("RG_OLLAMA_MODEL", "").strip()
-                omni_key = os.environ.get("OMNIROUTE_API_KEY", "").strip()
+                omni_key, omni_url = omniroute_credentials()
                 omni_models = os.environ.get("RG_OMNIROUTE_MODELS", "").strip()
-                omni_url = os.environ.get("RG_OMNIROUTE_BASE_URL", "").strip()
                 model = None
                 if omni_key or omni_models or omni_url:
                     if not omni_key:
@@ -166,7 +165,8 @@ def main() -> None:
                         if omni_models else DEFAULT_OMNIROUTE_MODELS
                     )
                     try:
-                        model = OmniRoute(gateway_client, omni_key, models, omni_url or "http://127.0.0.1:20128/v1")
+                        model = OmniRoute(gateway_client, omni_key, models, omni_url or "http://127.0.0.1:20128/v1",
+                                          planning=engine1_model_settings())
                     except ValueError as error:
                         parser.error(str(error))
                 elif groq_key:

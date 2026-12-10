@@ -9,7 +9,7 @@ from unittest.mock import patch
 
 import httpx
 
-from research_gap.discovery.planner import ModelRouteMismatch, OmniRoute
+from research_gap.discovery.planner import ModelRateLimited, ModelRouteMismatch, OmniRoute
 from research_gap.jobs.worker import main
 
 
@@ -36,6 +36,12 @@ class OmniRouteTests(unittest.TestCase):
                 OmniRoute(client, "mock-token", ("chatgpt/gpt-6-luna", excluded))
         with self.assertRaises(ValueError):
             OmniRoute(client, "mock-token", ("chatgpt/gpt-6-luna",), "https://remote.example/v1")
+
+    def test_payment_required_stops_the_concrete_route(self):
+        route = "chatgpt/gpt-6-luna"
+        gateway = OmniRoute(self.client(lambda _: httpx.Response(402)), "fixture", (route,))
+        with self.assertRaises(ModelRateLimited):
+            gateway.chat(route, {}, 1)
 
     def test_retry_requests_only_configured_models_in_order(self):
         requests = []
@@ -79,10 +85,12 @@ class OmniRouteTests(unittest.TestCase):
             encoding="utf-8",
         )
         args = ["worker", "--database", "local.sqlite", "--discover", "--once"]
+        # HTTPX can import Trio here, and its Windows library lookup reads PATH.
+        platform_environment = {"PATH": os.environ.get("PATH", os.defpath)}
         for overrides, expected in (({}, "gpt-6-luna"), ({"RG_OMNIROUTE_MODELS": "chatgpt/gpt-6.1-sol"}, "gpt-6.1-sol")):
             with (
                 self.subTest(overrides=overrides),
-                patch.dict(os.environ, overrides, clear=True),
+                patch.dict(os.environ, platform_environment | overrides, clear=True),
                 patch("sys.argv", args),
                 patch("research_gap.jobs.worker.run_worker") as run,
             ):

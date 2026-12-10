@@ -1,6 +1,6 @@
 # SPEC-002 — Engine 2: Research Understanding
 
-- **Status:** Proposed for team review
+- **Status:** Approved for incremental implementation with deterministic mock extraction and claim-support adapters. Live model selection is deferred.
 - **Roadmap:** Milestone 5, after Milestone 4 provides document processing and evidence retrieval
 
 ## Start here
@@ -15,16 +15,68 @@ Engine 1 **finds studies**. Document processing **turns a permitted source into 
 
 ## Input and output
 
+The batched verifier returns a separate cited verdict for each claim. Exact citation validation, duplicate removal, phase budgeting, and coverage accounting are deterministic.
+
+The [approved amendment](hybrid-understanding-amendment.md) adds separately configured retrieval-first, comprehensive, and hybrid comparison runs. Each run persists its own budget, exact source citations, verified claim inventory, and examination coverage.
+
 The input is one session-scoped study with the exact indexed document version or a recorded source limitation. The output is a paper profile covering the research problem, methods, datasets, metrics, findings, and limitations. Each factual value links to the passage that supports it. The output also tells the next engine which source was examined, which fields remain unknown, and why any analysis was incomplete.
 
 | Requirement | Observable behavior |
 | --- | --- |
 | RU-01 · Source identity | Keep the session, study, paper version, and document identity throughout analysis. Fail safely on a mismatched reference. |
-| RU-02 · Paper-scoped retrieval | Look for evidence for each field within the chosen paper version. If the first retrieval is insufficient, try a bounded wider retrieval or inspect relevant sections from the same source. |
+| RU-02 · Paper-scoped retrieval | Generate deterministic queries from the field and the paper's own execution metadata. Retrieve candidates within the chosen version with BM25 and BGE Small. When the first evidence window is insufficient, broaden within the stored candidate order. A separate bounded review interface returns validated paper text with exact offsets and its coverage status. |
 | RU-03 · Grounded extraction | Accept an extracted fact or explicit negative only if the citation resolves to the exact source span and that span supports the statement. Give downstream callers a reason for a rejected claim. |
-| RU-04 · Unknowns | Distinguish `unreported` in the material examined from `insufficient_evidence`. Preserve what was examined. An abstract supports only what it explicitly states. Metadata-only input cannot produce content facts. |
-| RU-05 · Durable handoff | Save one validated profile per analysis of a study/version and its coverage outcome. Resuming uses committed results and does not duplicate fields, profiles, or counter increments. |
+| RU-04 · Unknowns | Distinguish `unreported` in fully reviewed material from `insufficient_evidence` caused by incomplete extraction, indexing gaps, or retrieval misses. Record representation identity and unavailable or partial pages. An abstract supports only what it explicitly states. Metadata-only input cannot produce content facts. |
+| RU-05 · Durable handoff | Save one validated profile per analysis of a study/version and its coverage outcome. Persist ranked passage IDs for each field before dispatch and reuse them on replay alongside settled replies. Resuming does not duplicate fields, profiles, or counter increments. |
 | RU-06 · Run coverage | Count a study as successfully analyzed once per run after a validated profile with content-level evidence is committed. Record abstract-only analyses and failures separately. Acquisition owns attempted-study counts. |
 | RU-07 · Bounded execution | Record model calls, tokens, estimated cost when available, and elapsed time. Enforce shared limits and report budget, retrieval, or model failures as partial coverage or failure. Other studies can still finish. |
 
 Acquisition and parsing belong to [document processing](document-processing/README.md). Chunking, embedding, and index writes belong to [RAG](rag/README.md). Both are Milestone 4 prerequisites grouped under the Engine 2 folder for planning. Engine 2 analysis itself is Milestone 5. Cross-paper comparison, the graph, gap proposals, and gap decisions belong to later engines. See the [approved architecture](../../ARCHITECTURE.md) and [roadmap](../../ROADMAP.md).
+
+## Field-centric production interface
+
+Call `research_gap.understanding.field_profiles.run_field_profiles` with the scoped AcquisitionService, acquisition deadline, existing Chroma path, pinned embedder and chunk configuration, and the qualified OmniRouteExtraction adapter. Construct the adapter with field_settings and the existing Engine 1 credentials. The function reads the completed discovery job in that scope and returns a StrategyRun for C. Resume with identical corpus, model identity, settings and storage. An incomplete acquisition is resumable before analysis.
+
+Read each result's profile.fields for the six primary field statuses and each result's claims for its full evidence ledger. Publish only supported entries with an empty possible_conflicts list. Retain source study, version, document, representation, page, region, offsets and quote with each citation. Store unavailable claims for audit. Use document_read_characters divided by canonical_characters for accepted-text reading coverage when the denominator is positive. Inspect parsing and unevaluated_pages separately. The 25-study defaults bound consumption to 950 attempts and 22,500 seconds per job. These are configured ceilings. Production throughput is unmeasured.
+
+Run the field-centric worker from the repository root with the pinned embedding weights available locally. Supply the completed job's database, artifact directories and scoped identifiers. The JSON output contains coverage, usage, six primary fields and individually supported claims. The complete candidate ledger stays in the job database.
+
+~~~powershell
+python -m research_gap.understanding.field_profiles --database jobs.sqlite --session-id SESSION --job-id JOB --storage sources --vector-path vectors
+~~~
+
+Engine 2 reads its limits from RG_ENGINE2_SETTINGS on top of the field defaults. It uses the shared OmniRoute credentials and the single configured Luna route. The project owner authorized this connection without repeated manual billing checks. HTTP 402 and 429 halt dispatch. Unresolved attempts retain their token reservations.
+
+## Reading and verification recovery
+
+Field-centric revision 2 rejects a trusted-route reading reply that exceeds its local output allowance, records the reported tokens, and keeps previously completed work. A multi-slice oversized or incomplete batch can be split once within the existing phase budget. Successfully recovered windows contribute their exact source offsets to reading coverage. Unread windows stay visible. Payment, quota, route and telemetry failures retain their existing protections. The verifier visits each populated field and gives numerical results and qualified comparisons priority within fields. A single experiment must support the exact scope of a published claim.
+
+The worker checks every unique study selected by the scoped Engine 1 job against acquisition outcomes before publishing a batch. Missing source text can produce an unavailable profile. An incomplete handoff reports the missing studies or a resumable acquisition timeout.
+
+### Short-paper packing
+
+The field worker packs up to 24,000 UTF-8 source bytes per reading request subject to a 32,768-token conservative whole-request ceiling. It retains the existing byte-based upper bound and counts the schema, instructions, citation IDs, safety margin and output reservation. At qualification the configured Luna route advertised 872,000 context tokens. These worker defaults can be adjusted independently through RG_ENGINE2_SETTINGS. The prompt asks for the main experimental comparison, conditions and numerical trade-offs together. Individual verification is capped at eight calls per paper and targeted follow-up at one.
+
+## Question-driven screening
+
+A completed discovery shortlist can be screened directly using its scored paper versions and their title and abstract. The screening stage returns one preliminary profile per study with six explicit fields and exact version-bound abstract spans. It uses the owner's research question to select observations. Preliminary observations are leads for investigation. Verified claims remain the input to factual comparison edges. Acquisition and indexing can run independently under the existing worker lock.
+
+### Running Engine 2
+
+From the repository root use the existing completed Engine 1 database, session ID and job ID.
+
+~~~powershell
+python -m research_gap.understanding.field_profiles --stage screen --database jobs.sqlite --session-id SESSION --job-id JOB
+python -m research_gap.understanding.field_profiles --stage read-screening --database jobs.sqlite --session-id SESSION --job-id JOB
+python -m research_gap.understanding.field_profiles --stage index --database jobs.sqlite --session-id SESSION --job-id JOB --storage sources --vector-path vectors
+~~~
+
+Screening sends available titles and abstracts to the configured included OmniRoute route. It stores question relevance separately using local term overlap. The worker submits up to five abstracts per request and caps screening at 25 calls and five minutes within configured token limits. The persisted preliminary contract marks missing or unresolved fields and records exact abstract offsets and hashes. Full-text readiness comes from the index stage's document-version records. Use find_paper_evidence for paper-scoped hybrid field retrieval and the existing verify stage for full reading and individually supported claims. Screened observations carry preliminary_abstract evidence status and cannot serve as verified comparison edges.
+
+### Step 1 field evidence
+
+Expose a status, evidence level and reason for each field. Preliminary and checked profiles expose a principal-result slot with comparator, metric, magnitude and a source quote when available. An absent principal result stays explicit. Preserve old profile data and source references. Compute question relevance separately from abstract extraction. In the individual full-text path select the strongest cited principal candidate before verification and give it the first verification call.
+
+### Step 2 read-only handoff
+
+The handoff returns one record for each scored study version. It reports abstract screening, exact-version full-text availability, active index readiness, verified claim count and field evidence states. It reads saved results without opening the vector index or using Luna. A processed alternate version is identified separately and supplies no claims to the scored version.

@@ -10,7 +10,7 @@ Passage indexing and retrieval sits between [Document Processing](../document-pr
 2. Milestone 4b chunks, embeds, and indexes those texts cleanly into SQLite and ChromaDB. Start with the [task list](tasks.md) and use the [plan](plan.md) for ChromaDB and offset design.
 3. [Engine 2](../spec.md) consumes the `PassageRetriever` port for per-field extraction and bounded fallback retrieval.
 
-**Outcome.** Given `SourceDocument` records in a session, produce deterministic `Passage` slices that round-trip byte-for-byte to their original `page` or `abstract`, and serve fast, strictly isolated paper-scoped and corpus-scoped vector searches whose index can be wiped and rebuilt identically from local SQLite storage.
+**Outcome.** Given `SourceDocument` records in a session, produce deterministic `Passage` slices that round-trip byte-for-byte to an accepted region, legacy page, or abstract. Region passages preserve the representation, physical page, and exact offsets. A chunk cannot cross a region boundary or a quarantined gap. Serve strictly scoped vector searches from a ChromaDB index rebuildable from SQLite.
 
 ## Scope and boundaries
 
@@ -25,7 +25,7 @@ This package delivers Milestone 4 passage indexing and local retrieval in the [r
 
 ## Inputs and outputs
 
-**Inputs.** `SourceDocument` records (`full_text`+`parsed`, or `abstract`), `ChunkConfig` (target chunk size, overlap, min length, pinned embedding model and revision), persistent ChromaDB directory, and `RetrievalQuery` requests (`session_id`, optional `study_id`/`version_id`/`document_id`/`corpus_id`, `query`, `top_k`, `exclude_passage_ids`).
+**Inputs.** `SourceDocument` records (`full_text`+`parsed`, or `abstract`), `ChunkConfig` (maximum content tokens, overlap tokens, pinned embedding model and revision), persistent ChromaDB directory, and scoped `RetrievalQuery` requests.
 
 **Outputs.** Persist and return:
 
@@ -44,8 +44,13 @@ This package delivers Milestone 4 passage indexing and local retrieval in the [r
 | RG-05 | Support bounded fallback retrieval for Engine 2 (`RU-02`): callers can request broadened `top_k`, exclude previously examined `passage_id`s (`exclude_passage_ids`), or fetch adjacent `neighbor_passages` within the exact same `document_id`. |
 | RG-06 | Commit `Passage` rows and mark a document index-ready in SQLite only after ChromaDB upserts succeed. Maintain rebuildability: wiping the ChromaDB directory and invoking `rebuild_index()` reconstructs identical collections and query results from SQLite `source_documents` and `passages`. |
 | RG-07 | Isolate indexing and retrieval failures per document. An embedding failure or ChromaDB write error marks that document `status="failed"` with a safe diagnostic message while preserving sibling documents and leaving `attempted_studies` untouched. |
+| RG-08 | Split and recheck exact source slices with the tokenizer of the configured local encoder. Use pinned `BAAI/bge-small-en-v1.5` revision `5c38ec7c405ec4b44b94cc5a9bb96e735b38267a` for initial verification. Count special tokens against the encoder's input capacity and reject an invalid budget or oversized input before embedding. Prefer paragraph or section breaks within the token window. Keep old passage IDs and index rows resolvable under their original configuration. |
 
 ## Acceptance criteria
+
+The approved MiniLM experiment adds an opt-in ordering stage over a bounded prefix of the locked candidate order. Its local CPU inference receives only a field query and committed passage text. Any incomplete batch, token overflow, or expired reranking budget restores the original order for the field and records a reason. Citations and candidate generation keep their existing contracts.
+
+The approved [hybrid retrieval plan](hybrid-retrieval-plan.md) adds ranking inputs derived from runtime paper metadata, a per-paper SQLite FTS5 index alongside Chroma, and a bounded progressive retrieval port. Ordinary field search excludes only confidently classified bibliography passages. The source, all committed citations, and the original dense index remain addressable. Report candidate union coverage separately from ranking and extraction coverage. Evaluate a fresh cohort only after the retrieval policy is locked.
 
 Exercise these cases offline with a fake deterministic embedder, multi-page and abstract-only `SourceDocument` fixtures, and a temporary SQLite + ChromaDB directory, plus a separate opt-in test using local `SentenceTransformer` weights.
 
@@ -59,6 +64,6 @@ Exercise these cases offline with a fake deterministic embedder, multi-page and 
 
 ## Proposed defaults
 
-1. **Chunking window.** Target `1,200` characters per passage with `200`-character overlap, preferring paragraph/sentence breaks, skipping whitespace-only fragments.
+1. **Chunking window.** Allow up to `400` content tokens per passage with up to `50` content tokens of overlap, using exact offsets from the pinned tokenizer and preferring paragraph or section breaks. The two BGE special tokens bring a full default passage to at most `402` of `512` input tokens.
 2. **Default retrieval limit.** Return `top_k=5` passages on initial field query and allow bounded expansion (`top_k <= 10` or `exclude_passage_ids`) within the caller's budget.
 3. **Rebuild authority.** SQLite (`source_documents`, `passages`, `document_indexes`) is authoritative; ChromaDB is strictly a derived, rebuildable local vector store.
