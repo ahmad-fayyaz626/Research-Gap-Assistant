@@ -77,11 +77,41 @@ For resume, keep the same job scope, corpus, index configuration, model, and set
 
 ## Build Engine 3 against these contracts
 
-1. Start with `load_paper_handoff(repo, index_config_key=...)` and the active index key. Join records by session, job, study, and exact version. The scored and acquired versions can differ. A mismatched acquisition never contributes to the scored version's verified count. `index_status == "indexed"` can describe an abstract index, so check `full_text_availability` separately.
-2. Use `fields[field]` for status, evidence level, and reason. Preserve `stated`, `not_stated_in_abstract`, `source_limited`, `not_found_in_full_text`, and `rejected_by_verifier`. Use the underlying screening or evidence result for the actual observation and citations. The handoff's verified count is a readiness signal.
-3. For preliminary observations, use `load_preliminary_profiles(repo)` and resolve abstract spans against the scored discovery record. For a new claim-specific investigation, use `investigate_paper(index, request, model, settings)` and keep its `EvidenceResult`. For a comprehensive run, retain its filtered verified claims with clause support and citations along with the profile. A source quote identifies the physical page and exact offsets, or the explicit abstract location.
-4. Call `paper.validate_gap(tuple(fields), kind=...)` for every contributing paper. Respect rejection and tentative results. A single claim or abstract-only evidence can support a tentative gap. Established status needs fully supported claims from at least two distinct studies. Count a preprint and publication for the same study once. Unknown or inaccessible material cannot support an absence claim.
-5. Start comparison tests with fixtures. Cover same-study versions, an abstract-only lead, missing text, an unverified claim, and verified statements with exact quotes and pages. Preserve disagreements and the original comparator, metric, magnitude, and conditions when normalizing labels.
+### Inputs, identity, and readiness
+
+| What Engine 3 receives | What Engine 3 must check |
+|---|---|
+| `load_paper_handoff(repo, index_config_key=...)` gives one readiness record per scored study version. | Use the active index key. Bind the comparison to the intended session, job, and corpus snapshot. Join evidence by `study_id` and its exact `version_id`. A title, DOI, or shortlist rank can help display a record. Use the stored identity to join it. |
+| A handoff can report both the scored version and a different acquired version. | Keep alternate-version evidence attached to its own version. A mismatched acquisition contributes zero verified claims to the scored version. Count a recognized preprint and publication as one study. Preserve their individual citations and any material differences. |
+| `screening_status`, `full_text_availability`, `index_status`, and `verified_claim_count` describe separate stages. | An indexed record can be abstract-only. Full-text availability says the source was acquired. Parsing may still be partial, and the answer may lie outside the examined passages. A zero count means no claim qualified for this handoff. Keep pending work, failed papers, and accessible but unexamined text visible. |
+| `PreliminaryRun` from `load_preliminary_profiles(repo)` contains abstract observations and the principal-result slot. `EvidenceResult` from `investigate_paper(...)` and a comprehensive `StrategyRun` contain claim text and citations. | Use the underlying result for claims and their quotes. A handoff field label or verified count does not identify the claim, its scope, or the exact evidence. Question relevance is a retrieval hint. A qualitative principal result stays qualitative even when a later source adds numbers. |
+
+### Field states and missing evidence
+
+| Field state | How Engine 3 should read it |
+|---|---|
+| `stated` | An observation exists. Check its evidence level and the actual cited claim before using it. |
+| `not_stated_in_abstract` | Screening did not record an observation for this field. Display it as unknown or “not captured in abstract screening.” The abstract may contain a relevant sentence the model missed. |
+| `source_limited` | The available or examined source was insufficient. Keep the reason, such as missing text, incomplete extraction, or an unresolved check. |
+| `not_found_in_full_text` | The analysis did not find it in the text it examined. Preserve the examined coverage and the uncertainty. |
+| `rejected_by_verifier` | A candidate failed support checks. Keep it for audit with its reason. Leave it out of factual edges and gap support. |
+
+In the saved screening of *Pruning Early Exit Networks*, the model left `problem` empty even though the abstract says the paper aims to reduce computational cost while keeping performance high. The qualitative comparison appeared in screening. The numerical compute and accuracy trade-off appeared in the page 4 evidence check. This is why an empty field stays unknown and why a material quantitative claim needs its own evidence.
+
+### Evidence and gap decisions
+
+- **Resolve every citation.** Use `resolve_abstract_span` against the scored discovery record for abstracts and `resolve_hit` against the scoped stored passage for full text. Preserve the study, version, document, canonical representation, region, page, character offsets, and verbatim text. Show an abstract location explicitly. Keep all passages when a claim depends on more than one quote. Reject citations that are missing, stale, or out of scope. [Abstract resolver](../../src/research_gap/understanding/preliminary.py) · [Passage resolver](../../src/research_gap/rag/provenance.py)
+- **Check the claim as well as the citation.** Factual graph edges require a model-verified `fully_supported` claim with clause evidence and resolvable citations. An older `supported` verdict, a partial verdict, an unresolved result, or a retrieved quote by itself does not qualify. Preserve the exact wording that passed, especially after narrowing. Keep contradictory evidence and incomplete checks visible for review.
+- **Compare like with like.** Preserve the original comparator, dataset and split, model or setup, metric and units, magnitude, direction, and qualifiers. Normalize labels separately from the original text. Keep percentages distinct from percentage-point changes and speed distinct from cost. A different benchmark or operating point can explain a difference. Record a conflict only when the findings are comparable, and keep the citations for both sides.
+- **Call `PaperHandoff.validate_gap` for each contributing paper and the exact fields.** Honor a rejection or a tentative result. Abstract-only evidence and gaps resting on one claim stay tentative. An established gap requires fully supported evidence from at least two distinct studies and passing handoff checks. Two passages or two versions of the same study still contribute one study. `verified_basis` is a per-paper check, so Engine 3 must enforce the distinct-study requirement when aggregating.
+- **Absence needs explicit evidence.** An empty matrix cell, omitted abstract field, retrieval miss, parser failure, or exhausted budget cannot establish that a topic was never studied. A study-scoped absence requires a verified explicit negative within that study's stated scope. Universal absence fails validation.
+- **Show the scope of each conclusion.** “Verified” means model-verified. The earlier audit found two false accepts in a seven-output sample; the targeted recheck blocked both. Preserve counterevidence and limitations, and attach decisions to the corpus snapshot so later Engine 5 evidence can change the conclusion without rewriting the previous snapshot.
+
+### Execution and acceptance checks
+
+- Keep comparison a read of saved Engine 2 evidence. A new evidence request is an explicit, separately budgeted action for one named paper. It stays within the existing call budget and replay rules. Read saved status and evidence promptly while pending investigations run separately.
+- Persist the comparison idempotently for its session, job, and corpus. Replaying the same records should preserve matrix rows, exact citations, distinct-study counts, and conflicts. New evidence should produce a new snapshot with the previous snapshot still available.
+- Start with fixtures for an abstract screening omission, no abstract, indexed abstract-only text, partial PDF extraction, a scored/acquired version mismatch, a broken citation, partially supported and narrowed claims, and two versions of one study. Also test different benchmarks, comparable conflicting findings, one-study tentative versus two-study established decisions, and a replay with unchanged counts.
 
 The current FastAPI routes cover Engine 1 job submission and status. Use the Engine 2 Python interfaces or CLI for integration. The handoff is a read-only summary. A bulk API for all saved claim and quote records is still an integration task. For an initial Engine 3 fixture, pass saved `EvidenceResult` and comprehensive claim records explicitly alongside the handoff.
 
