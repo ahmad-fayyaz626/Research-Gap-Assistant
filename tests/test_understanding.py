@@ -148,6 +148,52 @@ class UnderstandingTests(unittest.TestCase):
             self.assertEqual(load_preliminary_profiles(self.repo), result)
             self.assertEqual(len(calls), 1)
 
+    def test_screening_rejects_batch_identity_errors_and_unsupported_numbers(self):
+        import json
+        from research_gap.understanding.preliminary import _interpret
+
+        record = candidate("paper", abstract="The method reduced cost by 4%.")
+        valid = {"study_id": "paper", "title": record.title, "observations": [],
+                 "principal_result": None}
+        for rows in ([], [valid, valid], [{**valid, "study_id": "foreign"}],
+                     [{**valid, "title": "Wrong title"}]):
+            with self.subTest(rows=rows), self.assertRaises(ValueError):
+                _interpret(json.dumps({"papers": rows}), [("paper", record)])
+        for quote, value, reason in (
+                ("Reduced cost by 4%.", "Cost fell by 4%.", "invalid_abstract_quote"),
+                (record.abstract, "Cost fell by 40%.", "number_not_in_quote")):
+            row = {**valid, "observations": [{"field": "findings", "value": value, "quote": quote}],
+                   "principal_result": {"value": value, "quote": quote, "metric": "cost",
+                                        "comparator": None, "magnitude": None}}
+            result = _interpret(json.dumps({"papers": [row]}), [("paper", record)])["paper"]
+            self.assertIsNone(result.fields["findings"])
+            self.assertEqual(result.field_evidence["findings"].reason, reason)
+            self.assertIsNone(result.principal_evidence)
+            self.assertEqual(result.principal_result.reason, reason)
+
+    def test_pdf_without_abstract_routes_to_full_text(self):
+        from types import SimpleNamespace
+        from research_gap.rag.store import PassageIndex
+        from research_gap.understanding.field_profiles import field_settings, load_paper_handoff
+        from research_gap.understanding.preliminary import prepare_full_text, run_preliminary_profiles
+
+        paper = ranked("pdf", candidate("2410.01234v2", source="arxiv"))
+        discovery = self.discovery.model_copy(update={"selected": (paper,)})
+        model = SimpleNamespace(route="chatgpt/gpt-6-luna", identity="no-abstract-fixture")
+        config = ChunkConfig(embedding_identity=PaperEncoder.identity)
+        index = PassageIndex.persistent(self.repo, config, PaperEncoder(), self.directory / "pdf-index")
+        with patch.object(self.jobs, "view", return_value=SimpleNamespace(status="completed", discovery=discovery)):
+            run = run_preliminary_profiles(self.repo, model, field_settings())
+            self.assertEqual(run.usage.calls, 0)
+            self.assertEqual(run.papers[0].status, "no_abstract")
+            self.assertTrue(all(v is None for v in run.papers[0].fields.values()))
+            self.assertEqual(load_paper_handoff(self.repo, index_config_key=config.key).papers[0].next_stage, "full_text")
+            _, statuses = prepare_full_text(self.acquisition, index, seconds=30)
+            self.assertEqual(statuses[0].status, "indexed")
+            handoff = load_paper_handoff(self.repo, index_config_key=config.key).papers[0]
+            self.assertEqual((handoff.screening_status, handoff.full_text_availability, handoff.index_status),
+                             ("no_abstract", "available", "indexed"))
+
     def test_legacy_screening_resume_reuses_settled_batch_without_redispatch(self):
         import json
         from types import SimpleNamespace
@@ -295,6 +341,8 @@ class UnderstandingTests(unittest.TestCase):
             self.assertEqual(other.version_id, alternate.version_id)
             self.assertEqual(other.acquired_version_id, acquired_record.version_id)
             self.assertEqual(other.verified_claim_count, 0)
+            self.assertTrue(other.version_mismatch)
+            self.assertFalse(exact.version_mismatch)
             self.assertEqual((other.index_status, other.full_text_availability), ("not_run", "different_version"))
             self.assertEqual(len(requests), calls)
 

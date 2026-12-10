@@ -80,3 +80,7 @@ Expose a status, evidence level and reason for each field. Preliminary and check
 ### Step 2 read-only handoff
 
 The handoff returns one record for each scored study version. It reports abstract screening, exact-version full-text availability, active index readiness, verified claim count and field evidence states. It reads saved results without opening the vector index or using Luna. A processed alternate version is identified separately and supplies no claims to the scored version.
+
+### Step 3 screening safeguards
+
+The batch must echo the exact paper IDs and titles. A mismatched batch is rejected. A field or principal result with an inexact quote or an unsupported number is withheld with its reason. A PDF-only study remains no_abstract in screening. The handoff flags it for full-text processing when a PDF is available and the index stage prioritizes it. Alternate acquired versions are flagged explicitly.

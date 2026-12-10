@@ -1,9 +1,11 @@
 """Question-driven preliminary profiles from committed discovery abstracts."""
 
 import json
+import re
 from hashlib import sha256
 from time import monotonic, time
 from typing import Literal
+from unicodedata import normalize
 
 from pydantic import Field, model_validator
 
@@ -117,6 +119,14 @@ def _abstract_span(record, quote):
                         start=start, end=start + len(quote), quote=quote)
 
 
+_NUMBER_TOKEN = re.compile(r"(?<!\d)[+\-−]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?(?:[eE][+\-]?\d+)?(?:\s*%)?")
+
+
+def _number_tokens(text):
+    normalized = normalize("NFKC", text).replace("−", "-")
+    return {"".join(token.replace(",", "").split()).lower() for token in _NUMBER_TOKEN.findall(normalized)}
+
+
 def _interpret(content, papers):
     reply = AbstractBatchReply.model_validate_json(content)
     expected = dict(papers)
@@ -133,29 +143,36 @@ def _interpret(content, papers):
         field_evidence = dict.fromkeys(FIELDS, absent)
         fields = profile.fields.copy()
         seen = set()
-        bad_citation = False
+        invalid_reason = None
         for item in row.observations:
             if item.field in seen:
                 raise ValueError("screening reply repeated a field")
             seen.add(item.field)
             span = _abstract_span(record, item.quote)
-            if span is None:
-                bad_citation = True
-                field_evidence[item.field] = FieldEvidence(status="source_limited", evidence_level="none", reason="invalid_abstract_quote")
+            reason = ("invalid_abstract_quote" if span is None else
+                      "number_not_in_quote" if not _number_tokens(item.value) <= _number_tokens(item.quote) else None)
+            if reason:
+                invalid_reason = reason
+                field_evidence[item.field] = FieldEvidence(status="source_limited", evidence_level="none", reason=reason)
                 continue
             fields[item.field] = PreliminaryObservation(value=item.value, evidence=span)
             field_evidence[item.field] = FieldEvidence(status="stated", evidence_level="abstract")
         result = row.principal_result
         citation = _abstract_span(record, result.quote) if result else None
-        if citation:
+        principal_numbers = _number_tokens(" ".join(filter(None, (
+            result.value, result.metric, result.comparator, result.magnitude)))) if result else set()
+        if citation and principal_numbers <= _number_tokens(result.quote):
             principal = PrincipalResult(status="stated", evidence_level="abstract", **result.model_dump())
         elif result:
-            principal = PrincipalResult(status="source_limited", evidence_level="none", reason="invalid_abstract_quote")
+            reason = "number_not_in_quote" if citation else "invalid_abstract_quote"
+            citation = None
+            invalid_reason = reason
+            principal = PrincipalResult(status="source_limited", evidence_level="none", reason=reason)
         else:
             principal = PrincipalResult(**absent.model_dump())
         output[row.study_id] = profile.model_copy(update={
             "fields": fields, "field_evidence": field_evidence, "principal_result": principal,
-            "principal_evidence": citation, "reason": "invalid_abstract_quote" if bad_citation else None})
+            "principal_evidence": citation, "reason": invalid_reason})
     return output
 
 
@@ -333,7 +350,11 @@ def prepare_full_text(acquisition, index: PassageIndex, *, seconds: float):
     repo = acquisition.repository
     if index.repository.scope != repo.scope or index.repository.jobs.path != repo.jobs.path:
         raise ValueError("acquisition and index must share a job")
-    batch = acquisition.run(_shortlist(repo), seconds=seconds)
+    discovery = _shortlist(repo)
+    saved = load_preliminary_profiles(repo)
+    needs_text = {(p.study_id, p.version_id) for p in saved.papers if p.status == "no_abstract"} if saved else set()
+    selected = tuple(sorted(discovery.selected, key=lambda s: (s.id, s.scored_version_id) not in needs_text))
+    batch = acquisition.run(discovery.model_copy(update={"selected": selected}), seconds=seconds)
     with worker_slot(repo.jobs.path):
         return batch, tuple(index.index(outcome) for outcome in batch.outcomes)
 

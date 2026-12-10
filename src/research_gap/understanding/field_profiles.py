@@ -6,7 +6,7 @@ from typing import Literal
 
 from ..acquisition.contracts import AcquisitionOutcome
 from ..acquisition.repository import AcquisitionRepository
-from ..acquisition.service import AcquisitionService
+from ..acquisition.service import AcquisitionService, _pdf_locations
 from ..contracts import Contract
 from ..rag.contracts import ChunkConfig, Embedder, IndexStatus
 from ..rag.store import PassageIndex
@@ -61,6 +61,8 @@ class PaperHandoff(Contract):
     study_id: str
     version_id: str
     acquired_version_id: str | None
+    version_mismatch: bool
+    next_stage: Literal["full_text", "none"]
     screening_status: Literal["screened", "no_abstract", "unresolved", "not_run"]
     full_text_availability: Literal["available", "unavailable", "not_checked", "different_version"]
     index_status: Literal["indexed", "failed", "skipped_no_text", "not_run"]
@@ -125,8 +127,14 @@ def load_paper_handoff(repo: AcquisitionRepository, *, index_config_key: str) ->
                                                  for p in c.citations)})
                             fields = {name: f.evidence for name, f in profile.fields.items()}
                             level = profile.evidence_level
+            pdf_available = availability == "available" or (
+                source is None and any(_pdf_locations(record) for record in study.versions
+                                       if record.version_id == key[1]))
+            needs_full_text = screened is not None and screened.status == "no_abstract" and pdf_available and not count
             papers.append(PaperHandoff(
                 study_id=key[0], version_id=key[1], acquired_version_id=version,
+                version_mismatch=version is not None and version != key[1],
+                next_stage="full_text" if needs_full_text else "none",
                 screening_status=screened.status if screened else "not_run",
                 full_text_availability=availability, index_status=index_status,
                 verified_claim_count=count, evidence_level=level, fields=fields))
