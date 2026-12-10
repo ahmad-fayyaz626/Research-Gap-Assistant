@@ -62,6 +62,26 @@ class DispatchRestartTests(TestCase):
             self.assertTrue(all(b - a >= 60 for a, b in zip(sent, sent[6:])))
             self.assertEqual((after["unresolved"], after["charged"]), (1, 9))
 
+    def test_legacy_reservation_gets_one_fence_across_strategy_boundaries(self):
+        with TemporaryDirectory(ignore_cleanup_errors=True) as directory:
+            jobs = JobRepository(Path(directory) / "jobs.sqlite")
+            jobs.initialize()
+            repo = AcquisitionRepository(jobs, jobs.submit(SubmitResearch(idea="rate test")))
+            settings = field_settings(job_calls=20)
+            old = StrategyStore(repo, "C", "old", settings)
+            attempt = old.reserve("doc", "old-request", (), 4000, 20)
+            self.assertIsNotNone(attempt)
+            active = StrategyStore(repo, "on_demand", "new", settings)
+            gateway = SimpleNamespace(models=(settings.model,), identity="offline")
+            adapter = OmniRouteExtraction(gateway, settings, WireSizeBound(), qualified=True)
+            with patch("research_gap.understanding.strategy_model.time", return_value=1000.0):
+                adapter._restore_dispatches(active, -1, 6)
+            self.assertEqual(active.plan("", f"rate-legacy:{attempt}"), 1000.0)
+            replacement = OmniRouteExtraction(gateway, settings, WireSizeBound(), qualified=True)
+            with patch("research_gap.understanding.strategy_model.time", return_value=1063.0):
+                replacement._restore_dispatches(active, -1, 6)
+            self.assertFalse(replacement._dispatches)
+
 
 if __name__ == "__main__":
     worker(*sys.argv[1:])

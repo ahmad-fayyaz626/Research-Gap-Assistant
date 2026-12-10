@@ -129,8 +129,7 @@ class OmniRouteExtraction:
             legacy = db.execute("""SELECT c.id FROM engine2_strategy_calls c
                                    WHERE c.id != ? AND c.status IN ('pending', 'unresolved')
                                    AND NOT EXISTS (SELECT 1 FROM engine2_strategy_plans p
-                                     WHERE p.session_id=c.session_id AND p.job_id=c.job_id
-                                     AND p.strategy=c.strategy AND p.document_id=''
+                                     WHERE p.document_id=''
                                      AND p.operation IN ('rate-dispatch:' || c.id, 'rate-legacy:' || c.id))
                                    """, (attempt,)).fetchall()
             fence = db.execute("""SELECT MAX(CAST(payload AS REAL)) FROM engine2_strategy_plans
