@@ -199,7 +199,7 @@ def main():
         return
 
     if args.stage == "handoff":
-        lock = _verify_lock(Path("evaluation/datasets/hybrid-retrieval-policy-v2-profile-lock.json"))
+        lock = _verify_lock(Path("evaluation/datasets/hybrid-retrieval-policy-v3-profile-lock.json"))
         chunks = ChunkConfig.model_validate(lock["chunk_config"])
         handoff = load_paper_handoff(repo, index_config_key=chunks.key)
         print(json.dumps(handoff.model_dump(mode="json"), ensure_ascii=True))
@@ -207,7 +207,7 @@ def main():
 
     if args.storage is None or args.vector_path is None:
         parser.error("index and verify require --storage and --vector-path")
-    lock = _verify_lock(Path("evaluation/datasets/hybrid-retrieval-policy-v2-profile-lock.json"))
+    lock = _verify_lock(Path("evaluation/datasets/hybrid-retrieval-policy-v3-profile-lock.json"))
     chunks = ChunkConfig.model_validate(lock["chunk_config"])
     embedder = LocalSentenceEncoder(*chunks.embedding_identity.split("@"))
     config = AcquisitionConfig(storage_root=args.storage)

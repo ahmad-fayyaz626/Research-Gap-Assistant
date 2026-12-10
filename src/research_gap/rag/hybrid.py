@@ -15,9 +15,9 @@ from .field_queries import FieldName, field_queries
 from .lexical import PaperLexicalIndex
 from .provenance import resolve_hit
 from .retrieval import LocalRetriever
-from .sections import FIELD_SECTIONS, section_cues
+from .sections import FIELD_SECTIONS, citation_dense_chunk, section_cues
 
-POLICY_REVISION = "hybrid-fields-v2"
+POLICY_REVISION = "hybrid-fields-v3"
 
 
 class HybridPolicy(Contract):
@@ -134,8 +134,11 @@ class HybridRetriever:
         return status if len(self._cached_passages) == status.passage_count else None
 
     def bibliography_ids(self) -> frozenset[str]:
+        source = self._cached_source
+        pages = len(source.representation.pages) if source and source.representation else 0
         return frozenset(p.id for p in self._cached_passages.values()
-                         if (p.page, p.region_id) in self._cached_cues.bibliography)
+                         if (p.page, p.region_id) in self._cached_cues.bibliography
+                         or (pages and p.page and p.page > pages / 2 and citation_dense_chunk(p.quote)))
 
     def _dense(self, queries: tuple[str, ...], status: IndexStatus, excluded: tuple[str, ...],
                limit: int, deadline: float) -> tuple[tuple[str, ...], ...]:

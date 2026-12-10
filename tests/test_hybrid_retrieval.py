@@ -83,6 +83,13 @@ class HybridRetrievalTests(TestCase):
         excluded = query.model_copy(update={"exclude_passage_ids": tuple(pool.ids)})
         self.assertFalse(self.retriever.candidates(excluded, one, "metrics").ids)
 
+    def test_citation_dense_chunk_distinguishes_references_from_results(self):
+        from research_gap.rag.sections import citation_dense_chunk
+
+        self.assertTrue(citation_dense_chunk("[12] A. Doe et al. Prior work, 2020. [13] B. Roe et al. Prior work, 2021."))
+        self.assertTrue(citation_dense_chunk("ACM Conference on Data Mining, pp. 535-541 (2006)"))
+        self.assertFalse(citation_dense_chunk("We show improved accuracy over [12] and [13] (Doe et al., 2020)."))
+
     def test_bibliography_is_filtered_but_remains_in_validated_review(self):
         def region(name, text, top):
             return DocumentRegion(id=name, text=text, text_sha256=sha256(text.encode()).hexdigest(),

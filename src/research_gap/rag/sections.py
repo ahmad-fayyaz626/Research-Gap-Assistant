@@ -32,6 +32,30 @@ FIELD_SECTIONS = {
 }
 
 
+_BRACKET_CITATION = re.compile(r"\[\d{1,4}(?:\s*[,\-]\s*\d{1,4})*\]")
+_ET_AL = re.compile(r"\bet al\.", re.I)
+_PAREN_YEAR_TAIL = re.compile(r"\(\s*(?:19|20)\d{2}\s*\)\.?$")
+_NUMBERED_AUTHOR = re.compile(r"^\[\d{1,4}\]\s+[A-Z][\w'-]+,\s+[A-Z]\.")
+_RESULT_PROSE = re.compile(r"\b(?:we|our)\s+(?:find|found|show|report|observe|achieve|results|experiments)\b", re.I)
+
+
+def citation_dense_chunk(text: str) -> bool:
+    """Recognize reference-list chunks and fragments, subject to a location guard."""
+    text = normalize("NFKC", text).strip()
+    if _RESULT_PROSE.search(text):
+        return False
+    brackets = len(_BRACKET_CITATION.findall(text))
+    years = len(_YEAR.findall(text))
+    authors = len(_ET_AL.findall(text)) + len(_AUTHOR.findall(text))
+    markers = brackets + years + authors
+    words = max(1, len(text.split()))
+    return bool(
+        (markers >= 4 and markers * 20 >= words and (brackets > 0 or years >= 2) and authors > 0)
+        or _NUMBERED_AUTHOR.search(text)
+        or (words <= 45 and years and _VENUE.search(text) and _PAREN_YEAR_TAIL.search(text))
+    )
+
+
 @dataclass
 class SectionCues:
     labels: dict[tuple[int, str], str]
