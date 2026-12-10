@@ -1,6 +1,6 @@
-"""Translate OpenAlex, Semantic Scholar, and arXiv responses to one page format."""
+"""Translate OpenAlex, CORE, and arXiv responses to one page format."""
 
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from email.utils import parsedate_to_datetime
 import json
 import re
@@ -97,7 +97,7 @@ class JsonProvider:
             raw = json.loads(request_bytes(
                 self.client, self.url, self.parameters(request, query, cursor), self.headers, timeout
             ))
-            rows, next_cursor = self.unpack(raw)
+            rows, next_cursor = self.unpack(raw, cursor)
             if not isinstance(rows, list):
                 raise ValueError("missing provider records")
         except (ValueError, TypeError, KeyError, AttributeError):
@@ -105,7 +105,7 @@ class JsonProvider:
         records = [record for row in rows if (record := self.record(mapping(row))) is not None]
         return Page(records=tuple(records), next_cursor=next_cursor, skipped=len(rows) - len(records))
 
-
+# OpenAlex API Documentation: https://docs.openalex.org/api-reference
 class OpenAlex(JsonProvider):
     source = "openalex"
     url = "https://api.openalex.org/works"
@@ -125,7 +125,7 @@ class OpenAlex(JsonProvider):
             params["api_key"] = self.key
         return params
 
-    def unpack(self, raw):
+    def unpack(self, raw, cursor):
         return raw["results"], clean(mapping(raw["meta"]).get("next_cursor"))
 
     def record(self, row):
@@ -162,53 +162,87 @@ class OpenAlex(JsonProvider):
                 identity, location.get("landing_page_url"), location.get("pdf_url"),
                 open_location.get("landing_page_url"), open_location.get("pdf_url"),
             ),
+            open_pdf_locations=links(*(
+                candidate.get("pdf_url") for candidate in (location, open_location)
+                if candidate.get("is_oa") is True and candidate.get("version") == "publishedVersion"
+            )),
         )
 
 
-class SemanticScholar(JsonProvider):
-    source = "semantic_scholar"
-    url = "https://api.semanticscholar.org/graph/v1/paper/search"
-    min_interval = 1.0
+class Core(JsonProvider):
+    source = "core"
+    url = "https://api.core.ac.uk/v3/search/works/"
+    min_interval = 6.0
 
     def __init__(self, client, key=None):
         super().__init__(client, key)
         if key:
-            self.headers["x-api-key"] = key
+            self.headers["Authorization"] = f"Bearer {key}"
 
     def filters(self, request):
-        start, end = date_filters(request)
-        return {"publicationDateOrYear": f"{start}:{end}"} if start or end else {}
+        # The shared ranker checks date precision and language against normalized metadata.
+        return {}
+
+    def fetch(self, request, query, cursor, timeout):
+        if not self.key:
+            raise SearchError("missing_api_key")
+        return super().fetch(request, query, cursor, timeout)
 
     def parameters(self, request, query, cursor):
-        return dict(
-            query=query.terms, offset=cursor or "0", limit=request.limits.page_size,
-            fields="title,abstract,authors,externalIds,year,publicationDate,venue,publicationTypes,url,openAccessPdf",
-            **self.filters(request),
-        )
+        # CORE can include a full-text field. Keep pages small under the response size cap.
+        return {"q": query.terms, "offset": cursor or "0", "limit": min(request.limits.page_size, 10)}
 
-    def unpack(self, raw):
-        offset = raw.get("next")
-        return raw["data"], str(offset) if type(offset) is int and offset >= 0 else None
+    def unpack(self, raw, cursor):
+        rows = raw["results"]
+        total = raw.get("totalHits", raw.get("total_hits"))
+        offset = int(cursor or "0")
+        reported_offset = raw.get("offset", offset)
+        if (not isinstance(rows, list) or type(total) is not int or total < 0
+                or type(reported_offset) is not int or reported_offset != offset):
+            raise ValueError("invalid CORE page")
+        next_offset = offset + len(rows)
+        return rows, str(next_offset) if rows and next_offset < total else None
 
     def record(self, row):
-        if not (identity := clean(row.get("paperId"))):
+        identity = str(row.get("id", ""))
+        if not re.fullmatch(r"[1-9][0-9]*", identity):
             return None
-        identifiers = mapping(row.get("externalIds"))
-        kinds = tuple(filter(None, map(clean, items(row.get("publicationTypes")))))
+        published = clean(row.get("publishedDate"))
+        if published:
+            try:
+                published = date.fromisoformat(published[:10]).isoformat()
+            except ValueError:
+                published = None
+        year = str(row.get("yearPublished", row.get("year_published", "")))
+        if not published and re.fullmatch(r"[1-9][0-9]{3}", year):
+            published = year
+        language = row.get("language")
+        language = clean(mapping(language).get("code")) or clean(language)
+        if language and language.casefold() in {"english", "eng"}:
+            language = "en"
+        journals = (clean(mapping(item).get("title")) for item in items(row.get("journals")))
         return Record(
             source=self.source, work_id=identity, title=clean(row.get("title")),
-            abstract=clean(row.get("abstract")), doi=clean(identifiers.get("DOI")),
-            arxiv_id=clean(identifiers.get("ArXiv")), venue=clean(row.get("venue")),
-            authors=tuple(filter(None, (clean(mapping(author).get("name")) for author in items(row.get("authors"))))),
-            published=clean(row.get("publicationDate")) or clean(str(row.get("year") or "")),
-            kind=", ".join(kinds) or None,
-            locations=links(row.get("url"), mapping(row.get("openAccessPdf")).get("url")),
+            abstract=clean(row.get("abstract")), doi=clean(row.get("doi")),
+            arxiv_id=clean(row.get("arxivId")) or clean(row.get("arxiv_id")),
+            venue=next(filter(None, journals), None) or clean(row.get("publisher")),
+            authors=tuple(filter(None, (clean(mapping(author).get("name")) or clean(author)
+                                        for author in items(row.get("authors"))))),
+            published=published, language=language, kind=clean(row.get("documentType")),
+            locations=links(
+                f"https://core.ac.uk/works/{identity}",
+                row.get("downloadUrl"), row.get("download_url"),
+                *items(row.get("sourceFulltextUrls")),
+                *(mapping(item).get("url") for item in items(row.get("links"))),
+            ),
+            open_pdf_locations=links(row.get("downloadUrl"), row.get("download_url")),
         )
 
-
+# this is for arxiv api
 ATOM = {"a": "http://www.w3.org/2005/Atom", "arxiv": "http://arxiv.org/schemas/atom",
         "os": "http://a9.com/-/spec/opensearch/1.1/"}
 
+# Arxiv API Documentation: https://arxiv.org/help/api/user-manual
 
 class Arxiv:
     source = "arxiv"
@@ -227,23 +261,26 @@ class Arxiv:
         if not terms:
             raise SearchError("unsearchable_query")
         offset = int(cursor or "0")
-        params = dict(search_query=" AND ".join(f'all:"{term}"' for term in terms[:14]),
-                      start=offset, max_results=request.limits.page_size, sortBy="relevance")
+        params = {
+            "search_query": " AND ".join(f"all:{term}" for term in terms),
+            "start": offset,
+            "max_results": request.limits.page_size,
+        }
         body = request_bytes(self.client, self.url, params, {}, timeout)
         try:
             xml = body.decode("utf-8-sig")
             if re.search(r"<!\s*(?:doctype|entity)\b", xml, re.IGNORECASE):
                 raise ValueError("unsupported XML declarations")
             feed = ElementTree.fromstring(xml)
-            entries = feed.findall("a:entry", ATOM)
-            total = int(feed.findtext("os:totalResults", namespaces=ATOM))
             if feed.tag != f"{{{ATOM['a']}}}feed":
                 raise ValueError("missing feed")
+            entries = feed.findall("a:entry", ATOM)
+            if any("/api/errors" in (entry.findtext("a:id", namespaces=ATOM) or "") for entry in entries):
+                raise SearchError("arxiv_feed_error")
+            total = int(feed.findtext("os:totalResults", namespaces=ATOM))
         except (ElementTree.ParseError, ValueError, TypeError):
             raise SearchError("malformed_response") from None
         records = [record for entry in entries if (record := self.record(entry)) is not None]
-        if any("/api/errors" in (entry.findtext("a:id", namespaces=ATOM) or "") for entry in entries):
-            raise SearchError("arxiv_feed_error")
         next_offset = offset + len(entries)
         return Page(records=tuple(records), skipped=len(entries) - len(records),
                     next_cursor=str(next_offset) if entries and next_offset < total else None)

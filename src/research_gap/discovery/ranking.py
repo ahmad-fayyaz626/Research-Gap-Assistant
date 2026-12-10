@@ -1,5 +1,10 @@
 """Group study versions, enforce eligibility, and rank the resulting studies."""
 
+# Ranking Documentation: 
+# the purpose of this file?
+
+# [ranking.py] turns raw search results into one ranked shortlist for your teammate to process.
+
 from datetime import date
 from itertools import combinations
 import re
@@ -7,6 +12,7 @@ from typing import Protocol
 from urllib.parse import unquote
 from uuid import NAMESPACE_URL, uuid5
 
+from ..embeddings import LocalSentenceEncoder
 from .contracts import DiscoveryRequest, RankedStudy, Record
 
 
@@ -16,22 +22,9 @@ class Ranker(Protocol):
     def score(self, idea: str, texts: list[str]) -> list[float]: ...
 
 
-class LocalEmbeddings:
-    def __init__(self, model: str, revision: str):
-        self.identity = f"{model}@{revision}"
-        self.model = model
-        self.revision = revision
-        self._encoder = None
-
+class LocalEmbeddings(LocalSentenceEncoder):
     def score(self, idea: str, texts: list[str]) -> list[float]:
-        if self._encoder is None:
-            from sentence_transformers import SentenceTransformer
-
-            self._encoder = SentenceTransformer(
-                self.model, revision=self.revision, local_files_only=True, device="cpu",
-                trust_remote_code=False,
-            )
-        vectors = self._encoder.encode([idea, *texts], normalize_embeddings=True)
+        vectors = self.encode([idea, *texts])
         return (vectors[1:] @ vectors[0]).tolist()
 
 

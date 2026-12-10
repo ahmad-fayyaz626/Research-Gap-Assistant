@@ -42,7 +42,7 @@ class RankingTests(unittest.TestCase):
                    doi="10.48550/arXiv.2401.12345", arxiv_id="2401.12345v1"),
             Record(source="openalex", work_id="W1", title="Edge inference", doi="https://doi.org/10.1234/Test",
                    arxiv_id="2401.12345"),
-            Record(source="semantic_scholar", work_id="s2", title="Edge inference", doi="doi: 10.1234/test"),
+            Record(source="core", work_id="42", title="Edge inference", doi="doi: 10.1234/test"),
             Record(source="openalex", work_id="W2", title="Edge inference", doi="10.5678/unrelated"),
         ]
         groups, ambiguous = study_groups(records + records)

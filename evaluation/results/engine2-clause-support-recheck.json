@@ -1,0 +1,657 @@
+{
+  "scope": "Two prior false accepts and five independently confirmed claim texts with exactly the same citations.",
+  "status": "Six live replies recovered from the copied job ledger after the report writer failed. Final validator replayed against the exact saved replies with zero extra calls.",
+  "calls": 6,
+  "call_cap": 10,
+  "peak_rolling_60s": 5,
+  "dispatch_span_seconds": 68.96879124641418,
+  "elapsed_from_ledger_start_to_last_write_seconds": 74.70311117172241,
+  "dispatch_offsets_seconds": [
+    0.0,
+    12.820458889007568,
+    30.25211524963379,
+    40.60697841644287,
+    50.969184160232544,
+    68.96879124641418
+  ],
+  "inference_and_pacing_seconds": 74.21799999999348,
+  "usage": {
+    "input_tokens": 5747,
+    "output_tokens": 2861
+  },
+  "old_unresolved_attempt": {
+    "id": 186,
+    "status": "pending",
+    "input_reserved": 4475,
+    "output_reserved": 2400
+  },
+  "outcomes": [
+    {
+      "rank": 5,
+      "title": "Early-Exit Graph Neural Networks",
+      "claim": "The passage says EEGNNs achieve competitive results on heterophilic graphs and long-range tasks and deliver favorable accuracy\u2013efficiency trade-offs.",
+      "citations": [
+        {
+          "id": "5f3ef6c10a503bf68363ffaec59ec2cfb7525a9421b010cf27366f1e357c94c0",
+          "study_id": "877c50eaa46b5c52a65c0906024da99e",
+          "document_id": "61b9dd98cbb9c396a26f7f23bfe9b5c0bdcc9927643c1257fb0fd101aa5174e0",
+          "page": 1,
+          "start": 0,
+          "end": 930,
+          "quote": "smoothing, over-squashing or more generally van-\nishing gradients prevent these model to properly\nlearn, remains largely unexplored. To address this,\nwe introduce Symmetric-Anti-Symmetric GNNs\n(SAS-GNN), whose symmetry-based inductive bi-\nases yield stable intermediate representations that\nsupport safe early exits. Building on this back-\nbone, we propose Early-Exit GNNs (EEGNNs),\nwhich attach confidence-aware exit neural heads\nwhich are trainable end-to-end based on the task\nobjective, enabling on-the-fly termination at node\nor graph level. Experiments show that EEGNNs\nlearn task-driven exit strategies, while achieving\ncompetitive results on heterophilic graphs and\nlong-range tasks. Even when not outperform-\ning the strongest baselines, EEGNNs consistently\ndeliver favorable accuracy\u2013efficiency trade-offs\nthanks to their adaptive and parameter-efficient\ndesign. We plan to release the code to reproduce\nour experiments.",
+          "representation_id": "9e4b3617e308a0550e63a490a56715d1f0129212cfff703b3396908bddc4bd27",
+          "region_id": "8e6e25a22da13a8c2c8f36125aa84e14109ec36b71b529a345ca89b08519427c"
+        }
+      ],
+      "actual_live_status": "verified",
+      "replayed_final_status": "verified",
+      "live_calls": 1,
+      "verifier_replies": [
+        {
+          "verdict": "fully_supported",
+          "reason": "The passage explicitly reports competitive results on heterophilic graphs and long-range tasks, and favorable accuracy\u2013efficiency trade-offs, with the stated qualification about strongest baselines.",
+          "scope_qualifiers": [
+            "The favorable accuracy\u2013efficiency trade-offs are reported even when EEGNNs do not outperform the strongest baselines."
+          ],
+          "uncovered_parts": [],
+          "narrower_claim": null,
+          "narrowing_quote": null,
+          "clauses": [
+            {
+              "claim": "The passage says EEGNNs achieve competitive results on heterophilic graphs and long-range tasks and deliver favorable accuracy\u2013efficiency trade-offs.",
+              "spans": [
+                {
+                  "passage_id": "5f3ef6c10a503bf68363ffaec59ec2cfb7525a9421b010cf27366f1e357c94c0",
+                  "quote": "competitive results on heterophilic graphs and\nlong-range tasks",
+                  "qualifier": null
+                },
+                {
+                  "passage_id": "5f3ef6c10a503bf68363ffaec59ec2cfb7525a9421b010cf27366f1e357c94c0",
+                  "quote": "Even when not outperform-\ning the strongest baselines, EEGNNs consistently\ndeliver favorable accuracy\u2013efficiency trade-offs",
+                  "qualifier": "Even when not outperform-\ning the strongest baselines"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "missing_metrics": [],
+      "audited_result": {
+        "status": "verified",
+        "claim": "The passage says EEGNNs achieve competitive results on heterophilic graphs and long-range tasks and deliver favorable accuracy\u2013efficiency trade-offs.",
+        "reason": "The passage explicitly reports competitive results on heterophilic graphs and long-range tasks, and favorable accuracy\u2013efficiency trade-offs, with the stated qualification about strongest baselines.",
+        "verdict": "fully_supported",
+        "scope_qualifiers": [
+          "The favorable accuracy\u2013efficiency trade-offs are reported even when EEGNNs do not outperform the strongest baselines."
+        ],
+        "clause_support": [
+          {
+            "claim": "The passage says EEGNNs achieve competitive results on heterophilic graphs and long-range tasks and deliver favorable accuracy\u2013efficiency trade-offs.",
+            "spans": [
+              {
+                "passage_id": "5f3ef6c10a503bf68363ffaec59ec2cfb7525a9421b010cf27366f1e357c94c0",
+                "quote": "competitive results on heterophilic graphs and\nlong-range tasks",
+                "qualifier": null
+              },
+              {
+                "passage_id": "5f3ef6c10a503bf68363ffaec59ec2cfb7525a9421b010cf27366f1e357c94c0",
+                "quote": "Even when not outperform-\ning the strongest baselines, EEGNNs consistently\ndeliver favorable accuracy\u2013efficiency trade-offs",
+                "qualifier": "Even when not outperform-\ning the strongest baselines"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "rank": 7,
+      "title": "QuickNets: Saving Training and Preventing Overconfidence in Early-Exit Neural Architectures",
+      "claim": "Compared with standard end-to-end networks trained using backpropagation, QuickNets reduced inference cost by 1.11\u00d7 on MNIST and 1.14\u00d7 on Fashion-MNIST, and training cost by 1.4\u00d7 and 1.55\u00d7, respectively; on CIFAR-10, inference speed increased by more than 2\u00d7 and training cost by 1.58\u00d7, but accuracy was reduced. Slightly improved performance was reported on MNIST and Fashion-MNIST.",
+      "citations": [
+        {
+          "id": "2b2cdb380c8ffc9886a9173e23de4dd093a3a504392a8b8a5ef7e4985f897766",
+          "study_id": "a246a814759954518e2fa41044a28fe9",
+          "document_id": "cbdc07699f4ade0f316b4199652903a2e30ff6a82fb7ddd6d584dc3ede43d839",
+          "page": 6,
+          "start": 0,
+          "end": 568,
+          "quote": "We compare the performance of QuickNets to standard end-to-end networks trained using backpropagation. We also\nmeasure the average cost of inference and training for each network. The results are summarized in 1. Using QuickNets,\nwe are able to speed up inference for MNIST and Fashion-MNIST by 1.11x and 1.14x. In addition the cost of training is\nreduced by 1.4x and 1.55x respectively. We note that on MNIST and FASHION-MNIST the performance of QuickNet\nis improved sightly. We hypothesize that this might be due to the reduction in over-thinking Kaya et al. (2019).",
+          "representation_id": "e56fdd7731e6c742f6ec42f6ddbf1c8f64bba546f227993b26a15d26fd2e6ca0",
+          "region_id": "98082f8816f50779d412e1f2dd56f4ad0481d2ca6f0cf1e8a8e497b9149b0919"
+        },
+        {
+          "id": "eecce6dde6ef49d04a17fe9a6871cff360fe00c1d08bfb71838e1f99a0203006",
+          "study_id": "a246a814759954518e2fa41044a28fe9",
+          "document_id": "cbdc07699f4ade0f316b4199652903a2e30ff6a82fb7ddd6d584dc3ede43d839",
+          "page": 6,
+          "start": 0,
+          "end": 248,
+          "quote": "For CIFAR-10, the speed-up during training and testing is more apparent. We are able to increase the inference speed\nby more than 2x and the training cost by 1.58x. However, due to the block-wise training approach, QuickNet have a\nreduced accuracy.",
+          "representation_id": "e56fdd7731e6c742f6ec42f6ddbf1c8f64bba546f227993b26a15d26fd2e6ca0",
+          "region_id": "21e93ce4017ec2a0be4845d0e737ba43dbe616bbf41bc1110645791bf45959e9"
+        }
+      ],
+      "actual_live_status": "evidence_found_unverified",
+      "replayed_final_status": "evidence_found_unverified",
+      "live_calls": 0,
+      "verifier_replies": [],
+      "missing_metrics": [
+        "inference cost"
+      ],
+      "audited_result": {
+        "status": "evidence_found_unverified",
+        "claim": "Compared with standard end-to-end networks trained using backpropagation, QuickNets reduced inference cost by 1.11\u00d7 on MNIST and 1.14\u00d7 on Fashion-MNIST, and training cost by 1.4\u00d7 and 1.55\u00d7, respectively; on CIFAR-10, inference speed increased by more than 2\u00d7 and training cost by 1.58\u00d7, but accuracy was reduced. Slightly improved performance was reported on MNIST and Fashion-MNIST.",
+        "reason": "uncited_metric_terms",
+        "verdict": "partially_supported",
+        "scope_qualifiers": [],
+        "uncovered_parts": [
+          "metric: inference cost"
+        ],
+        "clause_support": []
+      }
+    },
+    {
+      "rank": 15,
+      "title": "ExitLUT: Boolean Early Exits for Efficient FPGA-Based Neural Network Inference",
+      "claim": "For ATHEENA-style CNN accelerators, ExitLUT reduces exit-decision LUT usage by 2.58\u00d7 versus ATHEENA\u2019s softmax exit path and eliminates decision-path DSP usage; after design-space exploration, it improves throughput by up to 4.08\u00d7 over static fpgaConvNet and 1.82\u00d7 over ATHEENA, while preserving accuracy and exit behavior. For LUT-based NNs, it achieves 1.41\u20131.89\u00d7 average time-to-decision speedup over static NeuraLUT-Assemble designs, with under 1% LUT overhead.",
+      "citations": [
+        {
+          "id": "61524aaafd58340e68acbb49f3165739a872ff19951a1e9cb5e344dc3a6bde84",
+          "study_id": "7418bf86143e53babde05bf1e444fa03",
+          "document_id": "01d8faafdd74e028b691650b0f2e0f6a1e60f7afb62cb47ffd0ff045047c9918",
+          "page": 1,
+          "start": 0,
+          "end": 1040,
+          "quote": "Abstract\u2014Early exit neural networks reduce average inference\ncost by terminating once sufficient confidence is reached. On FP-\nGAs, conventional confidence-based exits add arithmetic control\npaths poorly matched to LUT fabrics, consuming resources that\ncould otherwise support the main datapath. We present ExitLUT,\nwhich replaces softmax-style exit decisions with learned Boolean\nfunctions mapped directly into FPGA LUTs. In our CNN evalu-\nation, fpgaConvNet is the static spatial-dataflow baseline, while\nATHEENA is its softmax-based early exit extension. ExitLUT\nreduces ATHEENA\u2019s exit-decision LUT usage by 2.58\u00d7 over\nthe softmax path and eliminates decision-path DSP usage, while\npreserving accuracy and exit behavior. Rerunning design-space\nexploration reinvests these savings into the datapath, improv-\ning throughput by up to 4.08\u00d7 over fpgaConvNet and 1.82\u00d7\nover ATHEENA. For LUT-based NNs, embedded ExitLUT exits\nachieve 1.41\u20131.89\u00d7 average time-to-decision speedup over static\nNeuraLUT-Assemble designs with under 1% LUT overhead.",
+          "representation_id": "6e12268ca13e37521e042b4d7e7f50c6700d966de58817c760418adb9c8dc586",
+          "region_id": "0e3cb141125455427618e8005765637cd3adbaa0b80078d2359cb6cfba12d03d"
+        }
+      ],
+      "actual_live_status": "evidence_found_unverified",
+      "replayed_final_status": "evidence_found_unverified",
+      "live_calls": 1,
+      "verifier_replies": [
+        {
+          "verdict": "fully_supported",
+          "reason": "The cited abstract supports each material clause, including the stated comparisons, metrics, scope, and qualifications.",
+          "scope_qualifiers": [
+            "The CNN results are from the paper\u2019s CNN evaluation; fpgaConvNet is the static spatial-dataflow baseline and ATHEENA its softmax-based early-exit extension.",
+            "The throughput gains follow rerunning design-space exploration.",
+            "The time-to-decision results concern LUT-based NNs and embedded ExitLUT exits."
+          ],
+          "uncovered_parts": [],
+          "narrower_claim": null,
+          "narrowing_quote": null,
+          "clauses": [
+            {
+              "claim": "For ATHEENA-style CNN accelerators, ExitLUT reduces exit-decision LUT usage by 2.58\u00d7 versus ATHEENA\u2019s softmax exit path and eliminates decision-path DSP usage",
+              "spans": [
+                {
+                  "passage_id": "61524aaafd58340e68acbb49f3165739a872ff19951a1e9cb5e344dc3a6bde84",
+                  "quote": "In our CNN evaluation, fpgaConvNet is the static spatial-dataflow baseline, while ATHEENA is its softmax-based early exit extension.",
+                  "qualifier": "In our CNN evaluation"
+                },
+                {
+                  "passage_id": "61524aaafd58340e68acbb49f3165739a872ff19951a1e9cb5e344dc3a6bde84",
+                  "quote": "ExitLUT reduces ATHEENA\u2019s exit-decision LUT usage by 2.58\u00d7 over the softmax path and eliminates decision-path DSP usage",
+                  "qualifier": null
+                }
+              ]
+            },
+            {
+              "claim": "after design-space exploration, it improves throughput by up to 4.08\u00d7 over static fpgaConvNet and 1.82\u00d7 over ATHEENA, while preserving accuracy and exit behavior.",
+              "spans": [
+                {
+                  "passage_id": "61524aaafd58340e68acbb49f3165739a872ff19951a1e9cb5e344dc3a6bde84",
+                  "quote": "while preserving accuracy and exit behavior.",
+                  "qualifier": null
+                },
+                {
+                  "passage_id": "61524aaafd58340e68acbb49f3165739a872ff19951a1e9cb5e344dc3a6bde84",
+                  "quote": "Rerunning design-space exploration reinvests these savings into the datapath, improving throughput by up to 4.08\u00d7 over fpgaConvNet and 1.82\u00d7 over ATHEENA.",
+                  "qualifier": "Rerunning design-space exploration"
+                }
+              ]
+            },
+            {
+              "claim": "For LUT-based NNs, it achieves 1.41\u20131.89\u00d7 average time-to-decision speedup over static NeuraLUT-Assemble designs, with under 1% LUT overhead.",
+              "spans": [
+                {
+                  "passage_id": "61524aaafd58340e68acbb49f3165739a872ff19951a1e9cb5e344dc3a6bde84",
+                  "quote": "For LUT-based NNs, embedded ExitLUT exits achieve 1.41\u20131.89\u00d7 average time-to-decision speedup over static NeuraLUT-Assemble designs with under 1% LUT overhead.",
+                  "qualifier": "For LUT-based NNs"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "missing_metrics": [],
+      "audited_result": {
+        "status": "evidence_found_unverified",
+        "claim": "For ATHEENA-style CNN accelerators, ExitLUT reduces exit-decision LUT usage by 2.58\u00d7 versus ATHEENA\u2019s softmax exit path and eliminates decision-path DSP usage; after design-space exploration, it improves throughput by up to 4.08\u00d7 over static fpgaConvNet and 1.82\u00d7 over ATHEENA, while preserving accuracy and exit behavior. For LUT-based NNs, it achieves 1.41\u20131.89\u00d7 average time-to-decision speedup over static NeuraLUT-Assemble designs, with under 1% LUT overhead.",
+        "reason": "clause_support_not_established",
+        "verdict": "partially_supported",
+        "scope_qualifiers": [
+          "The CNN results are from the paper\u2019s CNN evaluation; fpgaConvNet is the static spatial-dataflow baseline and ATHEENA its softmax-based early-exit extension.",
+          "The throughput gains follow rerunning design-space exploration.",
+          "The time-to-decision results concern LUT-based NNs and embedded ExitLUT exits."
+        ],
+        "uncovered_parts": [
+          "no valid exact span for: For ATHEENA-style CNN accelerators, ExitLUT reduces exit-decision LUT usage by 2.58\u00d7 versus ATHEENA\u2019s softmax exit path and eliminates decision-path DSP usage",
+          "no valid exact span for: after design-space exploration, it improves throughput by up to 4.08\u00d7 over static fpgaConvNet and 1.82\u00d7 over ATHEENA, while preserving accuracy and exit behavior.",
+          "no valid exact span for: For LUT-based NNs, it achieves 1.41\u20131.89\u00d7 average time-to-decision speedup over static NeuraLUT-Assemble designs, with under 1% LUT overhead."
+        ],
+        "clause_support": [
+          {
+            "claim": "For ATHEENA-style CNN accelerators, ExitLUT reduces exit-decision LUT usage by 2.58\u00d7 versus ATHEENA\u2019s softmax exit path and eliminates decision-path DSP usage",
+            "spans": [
+              {
+                "passage_id": "61524aaafd58340e68acbb49f3165739a872ff19951a1e9cb5e344dc3a6bde84",
+                "quote": "In our CNN evaluation, fpgaConvNet is the static spatial-dataflow baseline, while ATHEENA is its softmax-based early exit extension.",
+                "qualifier": "In our CNN evaluation"
+              },
+              {
+                "passage_id": "61524aaafd58340e68acbb49f3165739a872ff19951a1e9cb5e344dc3a6bde84",
+                "quote": "ExitLUT reduces ATHEENA\u2019s exit-decision LUT usage by 2.58\u00d7 over the softmax path and eliminates decision-path DSP usage",
+                "qualifier": null
+              }
+            ]
+          },
+          {
+            "claim": "after design-space exploration, it improves throughput by up to 4.08\u00d7 over static fpgaConvNet and 1.82\u00d7 over ATHEENA, while preserving accuracy and exit behavior.",
+            "spans": [
+              {
+                "passage_id": "61524aaafd58340e68acbb49f3165739a872ff19951a1e9cb5e344dc3a6bde84",
+                "quote": "while preserving accuracy and exit behavior.",
+                "qualifier": "while preserving accuracy and exit behavior"
+              },
+              {
+                "passage_id": "61524aaafd58340e68acbb49f3165739a872ff19951a1e9cb5e344dc3a6bde84",
+                "quote": "Rerunning design-space exploration reinvests these savings into the datapath, improving throughput by up to 4.08\u00d7 over fpgaConvNet and 1.82\u00d7 over ATHEENA.",
+                "qualifier": "Rerunning design-space exploration"
+              }
+            ]
+          },
+          {
+            "claim": "For LUT-based NNs, it achieves 1.41\u20131.89\u00d7 average time-to-decision speedup over static NeuraLUT-Assemble designs, with under 1% LUT overhead.",
+            "spans": [
+              {
+                "passage_id": "61524aaafd58340e68acbb49f3165739a872ff19951a1e9cb5e344dc3a6bde84",
+                "quote": "For LUT-based NNs, embedded ExitLUT exits achieve 1.41\u20131.89\u00d7 average time-to-decision speedup over static NeuraLUT-Assemble designs with under 1% LUT overhead.",
+                "qualifier": "For LUT-based NNs"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "rank": 16,
+      "title": "NACHOS: Neural Architecture Search for Hardware Constrained Early Exit Neural Networks",
+      "claim": "NACHOS finds an EENN with similar computational demand to EDANAS and similar accuracy on CINIC-10 while improving accuracy on CIFAR-10, SVHN, and Imagenette.",
+      "citations": [
+        {
+          "id": "09d5d428da7056bf6a04a6a10f8a2e86b6d50580257a5765cfe6e9331b563219",
+          "study_id": "9f6a7559d5575945afd08a02e49dbcf6",
+          "document_id": "0746b30670cba27027d840f456bbc66184243bec36c5cd7c3c4c3fcc61709945",
+          "page": 11,
+          "start": 0,
+          "end": 509,
+          "quote": "Comparing NACHOS with the other state-of-the-art EENNs\nwe show that NACHOS is effective in selecting a competitive\nnetwork in terms of best trade-off between the two objectives\nof the search. In particular, NACHOS is able to find an\nEENN with similar computational demand to EDANAS with\nsimilar accuracy on CINIC-10 while improving the accuracy\non CIFAR-10, SVHN, and Imagenette. Moreover, NACHOS\nis competitive with the expert-designed models on CIFAR-\n10, CINIC-10, and Imagenette while it performs worse on",
+          "representation_id": "c3059a842035007d4b8936aca8fa02ccdb4c9420ef82054feec1e9586aca5ce2",
+          "region_id": "e5699fbdabd0a13b6a89461b81bcafff8a7337013dc59adb648c4764a821a862"
+        }
+      ],
+      "actual_live_status": "evidence_found_unverified",
+      "replayed_final_status": "verified",
+      "live_calls": 1,
+      "verifier_replies": [
+        {
+          "verdict": "fully_supported",
+          "reason": "The passage explicitly states the computational-demand comparison, the similar accuracy on CINIC-10, and the accuracy improvement on the three named datasets.",
+          "scope_qualifiers": [],
+          "uncovered_parts": [],
+          "narrower_claim": null,
+          "narrowing_quote": null,
+          "clauses": [
+            {
+              "claim": "NACHOS finds an EENN with similar computational demand to EDANAS and similar accuracy on CINIC-10 while improving accuracy on CIFAR-10, SVHN, and Imagenette.",
+              "spans": [
+                {
+                  "passage_id": "09d5d428da7056bf6a04a6a10f8a2e86b6d50580257a5765cfe6e9331b563219",
+                  "quote": "NACHOS is able to find an\nEENN with similar computational demand to EDANAS with\nsimilar accuracy on CINIC-10 while improving the accuracy\non CIFAR-10, SVHN, and Imagenette.",
+                  "qualifier": null
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "missing_metrics": [],
+      "audited_result": {
+        "status": "verified",
+        "claim": "NACHOS finds an EENN with similar computational demand to EDANAS and similar accuracy on CINIC-10 while improving accuracy on CIFAR-10, SVHN, and Imagenette.",
+        "reason": "The passage explicitly states the computational-demand comparison, the similar accuracy on CINIC-10, and the accuracy improvement on the three named datasets.",
+        "verdict": "fully_supported",
+        "scope_qualifiers": [],
+        "clause_support": [
+          {
+            "claim": "NACHOS finds an EENN with similar computational demand to EDANAS and similar accuracy on CINIC-10 while improving accuracy on CIFAR-10, SVHN, and Imagenette.",
+            "spans": [
+              {
+                "passage_id": "09d5d428da7056bf6a04a6a10f8a2e86b6d50580257a5765cfe6e9331b563219",
+                "quote": "NACHOS is able to find an\nEENN with similar computational demand to EDANAS with\nsimilar accuracy on CINIC-10 while improving the accuracy\non CIFAR-10, SVHN, and Imagenette.",
+                "qualifier": "while improving the accuracy\non CIFAR-10, SVHN, and Imagenette"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "rank": 17,
+      "title": "Early-Exit Neural Networks with Nested Prediction Sets",
+      "claim": "The experiments demonstrate that the AVCS-based procedure yields nested estimates of predictive uncertainty across the exits of EENNs.",
+      "citations": [
+        {
+          "id": "948e156a2e12b83e5c9e1def11b3bad710b740928a64e6f2e10566743de6fe00",
+          "study_id": "f7309a5f5d4456b29df4eadcef088865",
+          "document_id": "c24b5a0d6da5400ff0bc7ad22c7307c3d4addf7db9efaf8e663a8acf3f605083",
+          "page": 2,
+          "start": 0,
+          "end": 822,
+          "quote": "et al., 2023]. Importantly, AVCSs are guaranteed to have\na non-increasing interval width [Howard et al., 2021] and\nare therefore nested by definition. Our main insight is that\nAVCSs can be applied (with assumptions) when only one\ndata point is observed, as is the case when constructing\nthe prediction set for a single test point. To achieve this\nfor EENNs, we consider the model parameters (e.g., the\noutput weights) to be \u2018streaming\u2019 across exits. We detail\nthe approximations necessary to make AVCSs applicable\nfor the sequential prediction setting of EENNs and provide\nbounds on the errors introduced by our approximations. In\nour experiments across various classification and regres-\nsion tasks, we demonstrate that our AVCS-based procedure\nyields nested estimates of predictive uncertainty across the\nexits of EENNs.",
+          "representation_id": "dbe0de3f9435ee6f59023bfbc908cc0b096717500535c56ff6645ae17da3790b",
+          "region_id": "e7d926c3c590c2421440d8516c5542a034774274305713547e55abb4f9e9eada"
+        }
+      ],
+      "actual_live_status": "verified",
+      "replayed_final_status": "verified",
+      "live_calls": 1,
+      "verifier_replies": [
+        {
+          "verdict": "fully_supported",
+          "reason": "The passage explicitly states that, in the experiments, the AVCS-based procedure yields nested estimates of predictive uncertainty across the exits of EENNs.",
+          "scope_qualifiers": [
+            "In the experiments across various classification and regression tasks"
+          ],
+          "uncovered_parts": [],
+          "narrower_claim": null,
+          "narrowing_quote": null,
+          "clauses": [
+            {
+              "claim": "The experiments demonstrate that the AVCS-based procedure yields nested estimates of predictive uncertainty across the exits of EENNs.",
+              "spans": [
+                {
+                  "passage_id": "948e156a2e12b83e5c9e1def11b3bad710b740928a64e6f2e10566743de6fe00",
+                  "quote": "In\nour experiments across various classification and regres-\nsion tasks, we demonstrate that our AVCS-based procedure\nyields nested estimates of predictive uncertainty across the\nexits of EENNs.",
+                  "qualifier": "In\nour experiments across various classification and regres-\nsion tasks"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "missing_metrics": [],
+      "audited_result": {
+        "status": "verified",
+        "claim": "The experiments demonstrate that the AVCS-based procedure yields nested estimates of predictive uncertainty across the exits of EENNs.",
+        "reason": "The passage explicitly states that, in the experiments, the AVCS-based procedure yields nested estimates of predictive uncertainty across the exits of EENNs.",
+        "verdict": "fully_supported",
+        "scope_qualifiers": [
+          "In the experiments across various classification and regression tasks"
+        ],
+        "clause_support": [
+          {
+            "claim": "The experiments demonstrate that the AVCS-based procedure yields nested estimates of predictive uncertainty across the exits of EENNs.",
+            "spans": [
+              {
+                "passage_id": "948e156a2e12b83e5c9e1def11b3bad710b740928a64e6f2e10566743de6fe00",
+                "quote": "In\nour experiments across various classification and regres-\nsion tasks, we demonstrate that our AVCS-based procedure\nyields nested estimates of predictive uncertainty across the\nexits of EENNs.",
+                "qualifier": "In\nour experiments across various classification and regres-\nsion tasks"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "rank": 20,
+      "title": "Early-Exit Graph Neural Networks for Link Prediction",
+      "claim": "On the HeaRT benchmark, early-exit strategies use substantially less compute than the baseline across all datasets; on Citeseer, node exiting uses roughly 5\u00d7 fewer FLOPs than the baseline at layer 15. Link-prediction quality is dataset-dependent: on Citeseer subgraph exiting matches or exceeds the oracle on Hits@10 and both methods substantially outperform the baseline on all metrics; on PubMed node exiting underperforms the baseline on MRR and Hits@1 while subgraph exiting stays competitive; on ogbl-ddi both methods improve over the baseline on Hits@10, while MRR results are comparable.",
+      "citations": [
+        {
+          "id": "8d186f258557c6c568f2c6e488300281db1ae77947aba6c03f96f0e44bd4f9ad",
+          "study_id": "e578594bbe765816b69d0701c9db56c9",
+          "document_id": "e2bd0dd416d7f3c6b50dc4a9a526566a5d712790924b1fde77c711e1f85fda6d",
+          "page": 6,
+          "start": 0,
+          "end": 569,
+          "quote": "which is expected: the neighbourhood consensus constraint in subgraph exiting delays individual\nnodes from freezing. On Citeseer and PubMed, both methods resolve nearly all nodes by layer 8\u201310,\nwell before the final layer. The middle column shows cumulative FLOPs (computed via Eq. 6). Both\nearly-exit strategies use substantially less compute than the baseline across all datasets. Node exiting\nis consistently cheaper than subgraph exiting, since it freezes nodes more aggressively. On Citeseer,\nnode exiting uses roughly 5\u00d7 fewer FLOPs than the baseline at layer 15.",
+          "representation_id": "80a07e31b8802874eae60276dbd4c3dd716e47cfc7509a243beda44eadd3c158",
+          "region_id": "4a88e1b5fa0c0b47bccbcc8ca6c82fb652823a8e17df3b518b8f69e4ab06939e"
+        },
+        {
+          "id": "f3ff6397339b6c91ac38f75ba56af54bfcbf8e183874026a8e8cac552ff8bdc2",
+          "study_id": "e578594bbe765816b69d0701c9db56c9",
+          "document_id": "e2bd0dd416d7f3c6b50dc4a9a526566a5d712790924b1fde77c711e1f85fda6d",
+          "page": 6,
+          "start": 0,
+          "end": 451,
+          "quote": "The right column shows link prediction quality (MRR, Hits@1, Hits@10). On Citeseer, subgraph\nexiting matches or exceeds the oracle on Hits@10, and both methods substantially outperform the\nbaseline on all metrics. On PubMed, the picture is more mixed: node exiting underperforms the\nbaseline on MRR and Hits@1, while subgraph exiting stays competitive. On ogbl-ddi, both methods\nimprove over the baseline on Hits@10, though MRR results are comparable.",
+          "representation_id": "80a07e31b8802874eae60276dbd4c3dd716e47cfc7509a243beda44eadd3c158",
+          "region_id": "b64e8687f39c64bcadef00ddc8c6cd5399551c9100be5ce3a0a9f4e6205d407d"
+        }
+      ],
+      "actual_live_status": "verified",
+      "replayed_final_status": "verified",
+      "live_calls": 1,
+      "verifier_replies": [
+        {
+          "verdict": "fully_supported",
+          "reason": "Every clause is directly supported by the cited passages, including the dataset, metrics, baseline comparisons, and layer specified.",
+          "scope_qualifiers": [
+            "The compute and link-prediction results are reported for the HeaRT benchmark.",
+            "The roughly 5\u00d7 FLOPs comparison is specifically for Citeseer at layer 15."
+          ],
+          "uncovered_parts": [],
+          "narrower_claim": null,
+          "narrowing_quote": null,
+          "clauses": [
+            {
+              "claim": "On the HeaRT benchmark, early-exit strategies use substantially less compute than the baseline across all datasets",
+              "spans": [
+                {
+                  "passage_id": "8d186f258557c6c568f2c6e488300281db1ae77947aba6c03f96f0e44bd4f9ad",
+                  "quote": "Both\nearly-exit strategies use substantially less compute than the baseline across all datasets.",
+                  "qualifier": "across all datasets"
+                }
+              ]
+            },
+            {
+              "claim": "on Citeseer, node exiting uses roughly 5\u00d7 fewer FLOPs than the baseline at layer 15.",
+              "spans": [
+                {
+                  "passage_id": "8d186f258557c6c568f2c6e488300281db1ae77947aba6c03f96f0e44bd4f9ad",
+                  "quote": "On Citeseer,\nnode exiting uses roughly 5\u00d7 fewer FLOPs than the baseline at layer 15.",
+                  "qualifier": "On Citeseer"
+                }
+              ]
+            },
+            {
+              "claim": "Link-prediction quality is dataset-dependent: on Citeseer subgraph exiting matches or exceeds the oracle on Hits@10 and both methods substantially outperform the baseline on all metrics",
+              "spans": [
+                {
+                  "passage_id": "f3ff6397339b6c91ac38f75ba56af54bfcbf8e183874026a8e8cac552ff8bdc2",
+                  "quote": "On Citeseer, subgraph\nexiting matches or exceeds the oracle on Hits@10",
+                  "qualifier": "On Citeseer"
+                },
+                {
+                  "passage_id": "f3ff6397339b6c91ac38f75ba56af54bfcbf8e183874026a8e8cac552ff8bdc2",
+                  "quote": "both methods substantially outperform the\nbaseline on all metrics.",
+                  "qualifier": "on all metrics"
+                }
+              ]
+            },
+            {
+              "claim": "on PubMed node exiting underperforms the baseline on MRR and Hits@1 while subgraph exiting stays competitive",
+              "spans": [
+                {
+                  "passage_id": "f3ff6397339b6c91ac38f75ba56af54bfcbf8e183874026a8e8cac552ff8bdc2",
+                  "quote": "On PubMed, the picture is more mixed: node exiting underperforms the\nbaseline on MRR and Hits@1, while subgraph exiting stays competitive.",
+                  "qualifier": "On PubMed"
+                }
+              ]
+            },
+            {
+              "claim": "on ogbl-ddi both methods improve over the baseline on Hits@10, while MRR results are comparable.",
+              "spans": [
+                {
+                  "passage_id": "f3ff6397339b6c91ac38f75ba56af54bfcbf8e183874026a8e8cac552ff8bdc2",
+                  "quote": "On ogbl-ddi, both methods\nimprove over the baseline on Hits@10, though MRR results are comparable.",
+                  "qualifier": "On ogbl-ddi"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "missing_metrics": [],
+      "audited_result": {
+        "status": "verified",
+        "claim": "On the HeaRT benchmark, early-exit strategies use substantially less compute than the baseline across all datasets; on Citeseer, node exiting uses roughly 5\u00d7 fewer FLOPs than the baseline at layer 15. Link-prediction quality is dataset-dependent: on Citeseer subgraph exiting matches or exceeds the oracle on Hits@10 and both methods substantially outperform the baseline on all metrics; on PubMed node exiting underperforms the baseline on MRR and Hits@1 while subgraph exiting stays competitive; on ogbl-ddi both methods improve over the baseline on Hits@10, while MRR results are comparable.",
+        "reason": "Every clause is directly supported by the cited passages, including the dataset, metrics, baseline comparisons, and layer specified.",
+        "verdict": "fully_supported",
+        "scope_qualifiers": [
+          "The compute and link-prediction results are reported for the HeaRT benchmark.",
+          "The roughly 5\u00d7 FLOPs comparison is specifically for Citeseer at layer 15."
+        ],
+        "clause_support": [
+          {
+            "claim": "On the HeaRT benchmark, early-exit strategies use substantially less compute than the baseline across all datasets",
+            "spans": [
+              {
+                "passage_id": "8d186f258557c6c568f2c6e488300281db1ae77947aba6c03f96f0e44bd4f9ad",
+                "quote": "Both\nearly-exit strategies use substantially less compute than the baseline across all datasets.",
+                "qualifier": "across all datasets"
+              }
+            ]
+          },
+          {
+            "claim": "on Citeseer, node exiting uses roughly 5\u00d7 fewer FLOPs than the baseline at layer 15.",
+            "spans": [
+              {
+                "passage_id": "8d186f258557c6c568f2c6e488300281db1ae77947aba6c03f96f0e44bd4f9ad",
+                "quote": "On Citeseer,\nnode exiting uses roughly 5\u00d7 fewer FLOPs than the baseline at layer 15.",
+                "qualifier": "On Citeseer"
+              }
+            ]
+          },
+          {
+            "claim": "Link-prediction quality is dataset-dependent: on Citeseer subgraph exiting matches or exceeds the oracle on Hits@10 and both methods substantially outperform the baseline on all metrics",
+            "spans": [
+              {
+                "passage_id": "f3ff6397339b6c91ac38f75ba56af54bfcbf8e183874026a8e8cac552ff8bdc2",
+                "quote": "On Citeseer, subgraph\nexiting matches or exceeds the oracle on Hits@10",
+                "qualifier": "On Citeseer"
+              },
+              {
+                "passage_id": "f3ff6397339b6c91ac38f75ba56af54bfcbf8e183874026a8e8cac552ff8bdc2",
+                "quote": "both methods substantially outperform the\nbaseline on all metrics.",
+                "qualifier": "on all metrics"
+              }
+            ]
+          },
+          {
+            "claim": "on PubMed node exiting underperforms the baseline on MRR and Hits@1 while subgraph exiting stays competitive",
+            "spans": [
+              {
+                "passage_id": "f3ff6397339b6c91ac38f75ba56af54bfcbf8e183874026a8e8cac552ff8bdc2",
+                "quote": "On PubMed, the picture is more mixed: node exiting underperforms the\nbaseline on MRR and Hits@1, while subgraph exiting stays competitive.",
+                "qualifier": "On PubMed"
+              }
+            ]
+          },
+          {
+            "claim": "on ogbl-ddi both methods improve over the baseline on Hits@10, while MRR results are comparable.",
+            "spans": [
+              {
+                "passage_id": "f3ff6397339b6c91ac38f75ba56af54bfcbf8e183874026a8e8cac552ff8bdc2",
+                "quote": "On ogbl-ddi, both methods\nimprove over the baseline on Hits@10, though MRR results are comparable.",
+                "qualifier": "On ogbl-ddi"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "rank": 23,
+      "title": "Zero Time Waste: Recycling Predictions in Early Exit Neural Networks",
+      "claim": "ZTW achieves a significantly better accuracy vs. inference time trade-off than other recently proposed early exit methods.",
+      "citations": [
+        {
+          "id": "a576b1a8bb3e1a55a6fa2d06094091b5dde915555436f9ae5cc41034764efd08",
+          "study_id": "f2e60853509d5168bdad5f909b0bcbe3",
+          "document_id": "d12c55300a7963f01fd21e9548c08d5501d12bb844f310ba91a3882dd2fb00fa",
+          "page": 1,
+          "start": 0,
+          "end": 1008,
+          "quote": "The problem of reducing processing time of large deep learning models is a fun-\ndamental challenge in many real-world applications. Early exit methods strive\ntowards this goal by attaching additional Internal Classi\ufb01ers (ICs) to intermediate\nlayers of a neural network. ICs can quickly return predictions for easy examples\nand, as a result, reduce the average inference time of the whole model. However,\nif a particular IC does not decide to return an answer early, its predictions are\ndiscarded, with its computations effectively being wasted. To solve this issue, we\nintroduce Zero Time Waste (ZTW), a novel approach in which each IC reuses\npredictions returned by its predecessors by (1) adding direct connections between\nICs and (2) combining previous outputs in an ensemble-like manner. We conduct\nextensive experiments across various datasets and architectures to demonstrate that\nZTW achieves a signi\ufb01cantly better accuracy vs. inference time trade-off than\nother recently proposed early exit methods.",
+          "representation_id": "06cbcabfab8402da50cd660226ca062e15e4f5bc46f9d129948dd4bb047f7ef2",
+          "region_id": "3454aed5d3129c42ab1ba6c0e47fddf5785721828bbde8af12e9870065fc06dd"
+        }
+      ],
+      "actual_live_status": "verified",
+      "replayed_final_status": "verified",
+      "live_calls": 1,
+      "verifier_replies": [
+        {
+          "verdict": "fully_supported",
+          "reason": "The evidence states the exact comparative trade-off claim for ZTW. It does not specify a numeric measure or baseline beyond other recently proposed early exit methods, so the claim is supported at that stated scope.",
+          "scope_qualifiers": [
+            "The comparison is to other recently proposed early exit methods."
+          ],
+          "uncovered_parts": [],
+          "narrower_claim": null,
+          "narrowing_quote": null,
+          "clauses": [
+            {
+              "claim": "ZTW achieves a significantly better accuracy vs. inference time trade-off than other recently proposed early exit methods.",
+              "spans": [
+                {
+                  "passage_id": "a576b1a8bb3e1a55a6fa2d06094091b5dde915555436f9ae5cc41034764efd08",
+                  "quote": "ZTW achieves a signi\ufb01cantly better accuracy vs. inference time trade-off than\nother recently proposed early exit methods.",
+                  "qualifier": null
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "missing_metrics": [],
+      "audited_result": {
+        "status": "verified",
+        "claim": "ZTW achieves a significantly better accuracy vs. inference time trade-off than other recently proposed early exit methods.",
+        "reason": "The evidence states the exact comparative trade-off claim for ZTW. It does not specify a numeric measure or baseline beyond other recently proposed early exit methods, so the claim is supported at that stated scope.",
+        "verdict": "fully_supported",
+        "scope_qualifiers": [
+          "The comparison is to other recently proposed early exit methods."
+        ],
+        "clause_support": [
+          {
+            "claim": "ZTW achieves a significantly better accuracy vs. inference time trade-off than other recently proposed early exit methods.",
+            "spans": [
+              {
+                "passage_id": "a576b1a8bb3e1a55a6fa2d06094091b5dde915555436f9ae5cc41034764efd08",
+                "quote": "ZTW achieves a signi\ufb01cantly better accuracy vs. inference time trade-off than\nother recently proposed early exit methods.",
+                "qualifier": null
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

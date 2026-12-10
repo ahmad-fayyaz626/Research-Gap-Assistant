@@ -1,0 +1,60 @@
+{
+  "policy_revision": "hybrid-fields-v1",
+  "lock_date": "2026-12-09",
+  "status": "locked_before_fresh_validation",
+  "hybrid_policy": {
+    "depth": 100,
+    "seconds": 4,
+    "instructed": true,
+    "dense_weight": 1,
+    "lexical_weight": 1,
+    "section_weight": 0,
+    "exclude_bibliography": true,
+    "ranking": "lexical_first"
+  },
+  "chunk_config": {
+    "max_tokens": 400,
+    "overlap_tokens": 50,
+    "embedding_identity": "BAAI/bge-small-en-v1.5@5c38ec7c405ec4b44b94cc5a9bb96e735b38267a"
+  },
+  "runtime": {
+    "sqlite": "3.45.1",
+    "chromadb": "1.5.9",
+    "sentence_transformers": "5.7.0"
+  },
+  "chroma": {
+    "space": "cosine",
+    "ef_search": 100,
+    "ef_construction": 100,
+    "max_neighbors": 16
+  },
+  "default_rank_windows": {
+    "initial": 5,
+    "expanded": 5
+  },
+  "code_sha256_lf": {
+    "src/research_gap/embeddings.py": "70554474207ea8be42f72f9baf9d5c212780a84c06c86ddd88dcbd99edfc8a2a",
+    "src/research_gap/rag/chunker.py": "fa7cadf041599d4f627dc85ac54fa08932550bbfb2806473a47f8f72cb6ffab8",
+    "src/research_gap/rag/contracts.py": "008a8a103a9137258d1bf7f942be88f6e32cfd1d14e1e08ffca71ca03b3c7c8c",
+    "src/research_gap/rag/field_queries.py": "0d30628277070386829ddbfee1dd3979cc9072cd1541105246078d3f5ae069c6",
+    "src/research_gap/rag/hybrid.py": "90cb9ff73bca52fdaa54b25dae6bb2b2595c75477b4c20ef239fefc669bf3c26",
+    "src/research_gap/rag/lexical.py": "d9fe4a5589cf8ebf114401f95b475e3061800c21465c179875e1ba040e4783c1",
+    "src/research_gap/rag/provenance.py": "381db6a5aab632d17f5bf0415db3d337645503e8a8373cc5c414a842366dfa9c",
+    "src/research_gap/rag/retrieval.py": "e0d6494e6e8ca6412c0519bd0b3d2c10f15cfdf1046af195273716a17c21638b",
+    "src/research_gap/rag/sections.py": "d4646e0f37c94bc190043c4e05ba332762e76c05cc57b8176e87788ac426daf0",
+    "src/research_gap/rag/store.py": "9085866a913696f779daeafcae5fd9de8049017c05b7eb7673ce9bdb0179c793",
+    "src/research_gap/understanding/engine.py": "22cc7b964f04974cfdd771847912e354c98186156bd8ce1ac9c0334df8a948c2",
+    "src/research_gap/understanding/evidence.py": "8e98ed369922d965f9174803ac8e974602d19b98866369693e029f65c97159a7",
+    "src/research_gap/understanding/repository.py": "b8a8b88c7957511087912465f19bb6cafaf5cb8a890135c3515debefe42d256d",
+    "src/research_gap/understanding/workflow.py": "e128eadaae41cc653a2ce2b6e7bbe6e424c25e31b3c34be62cf36842a069c9b1"
+  },
+  "diagnostic_reports_sha256": {
+    "evaluation/results/hybrid-retrieval-holdout.json": "de785905c714dc002d5d6500c8ab4ba005a121c4e4314fd664335aa66c140881",
+    "evaluation/results/hybrid-retrieval-pilot.json": "d2d50ee9f13daca3b5205906aef036a2a8c73546c8b9a9caa92b3364b150ab04"
+  },
+  "fresh_validation": {
+    "studies": 18,
+    "status": "reserved_for_independent_labeling",
+    "scored": false
+  }
+}

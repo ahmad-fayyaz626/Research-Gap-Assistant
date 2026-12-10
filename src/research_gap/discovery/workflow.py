@@ -11,7 +11,10 @@ from typing import TypedDict
 from langgraph.graph import END, START, StateGraph
 
 from .contracts import Coverage, DiscoveryResult, Plan, Provider, Query, SearchAttempt, SOURCES
-from .planner import Model, ModelReply, ModelUnavailable, RESERVED_TOKENS, fallback, terms_key, validate_proposal
+from .planner import (
+    Model, ModelReply, ModelRouteMismatch, ModelUnavailable, RESERVED_TOKENS,
+    fallback, terms_key, validate_proposal,
+)
 from .providers import SearchError
 from .ranking import Ranker, rank, study_groups
 from .repository import Journal
@@ -30,6 +33,7 @@ class State(TypedDict, total=False):
     pooled: int
     resolved: int
     ranking_failed: bool
+    model_routing_failed: bool
     result: DiscoveryResult
 
 
@@ -77,6 +81,7 @@ class Discovery:
         used = {terms_key(query.terms) for plan in plans for query in plan.queries}
         parent = len(plans) - 1 if plans else None
         reason = "sparse_or_low_relevance" if plans else "initial_plan"
+        routing_failed = False
         session = self.request.session
         context = {
             "idea": session.idea[:2400],
@@ -88,6 +93,13 @@ class Discovery:
             "selected_studies": len(state.get("selected", ())),
             "reason": reason,
         }
+        if plans:
+            searches = state["searches"]
+            context["search_summary"] = {
+                "unique_studies": state.get("resolved", 0),
+                "successful_pages": sum(event.page is not None for event in searches),
+                "providers_with_errors": sorted({event.source for event in searches if event.status == "error"}),
+            }
         if self.model is not None:
             answer_key = sha256((self.journal.answer or "").encode()).hexdigest()
             key = operation("plan", len(plans), answer_key)
@@ -96,13 +108,22 @@ class Discovery:
                 old = next((row for row in rows if row["number"] == attempt), None)
                 reply = None
                 if old is not None:
+                    if old["payload"] == '"route_mismatch"':
+                        routing_failed = True
+                        break
                     if old["payload"] and old["payload"] != "null":
                         reply = ModelReply.model_validate_json(old["payload"])
                 elif self.journal.remaining() > 3 and self.journal.reserve(
                     key, attempt, "model", tokens=RESERVED_TOKENS
                 ):
                     try:
-                        reply = self.model.propose(context, min(12, self.journal.remaining() - 2))
+                        reply = self.model.propose(
+                            context, min(12, self.journal.remaining() - 2), attempt=attempt
+                        )
+                    except ModelRouteMismatch:
+                        self.journal.settle(key, attempt, '"route_mismatch"')
+                        routing_failed = True
+                        break
                     except ModelUnavailable:
                         self.journal.settle(key, attempt, "null")
                     else:
@@ -116,9 +137,18 @@ class Discovery:
                 if proposal.clarification and (plans or self.journal.answer):
                     continue
                 if proposal.queries or proposal.clarification:
-                    return {"plans": (*plans, Plan(**proposal.model_dump(), parent=parent, reason=reason))}
+                    accepted = Plan(
+                        **proposal.model_dump(), parent=parent, reason=reason,
+                        served_model=reply.served_model,
+                    )
+                    return {"plans": (*plans, accepted)}
         idea = f"{session.idea} {self.journal.answer}" if self.journal.answer else session.idea
-        return {"plans": (*plans, fallback(idea, used, f"{reason}:keyword_fallback", parent))}
+        if routing_failed:
+            reason += ":unexpected_model"
+        return {
+            "plans": (*plans, fallback(idea, used, f"{reason}:keyword_fallback", parent)),
+            "model_routing_failed": routing_failed,
+        }
 
     def _event(self, work: SearchWork, status, *, page=None, reason=None,
                retryable=False, retry_after=0) -> SearchAttempt:
@@ -154,7 +184,7 @@ class Discovery:
         searches = list(state["searches"])
         blocked = {
             event.source for event in searches
-            if event.reason == "authentication_rejected"
+            if event.reason in {"authentication_rejected", "missing_api_key"}
         }
         limits = self.request.limits
         for query in state["plans"][-1].queries:
@@ -195,7 +225,7 @@ class Discovery:
                     continue
                 event = self._execute(work, key, old)
                 searches.append(event)
-                if event.reason == "authentication_rejected":
+                if event.reason in {"authentication_rejected", "missing_api_key"}:
                     blocked.add(source)
                 if event.retryable and work.attempt <= limits.retries:
                     delay = max(event.retry_after, 0.25 * 2 ** (work.attempt - 1))
@@ -218,20 +248,28 @@ class Discovery:
         self.journal.stage("ranking")
         records = [record for search in state["searches"] if search.page for record in search.page.records]
         groups, ambiguous = study_groups(records)
-        summary = {"ambiguous": ambiguous, "pooled": len({record.version_id for record in records}),
-                   "resolved": len(groups)}
+        summary: State = {
+            "ambiguous": ambiguous,
+            "pooled": len({record.version_id for record in records}),
+            "resolved": len(groups),
+        }
         try:
             selected, excluded = rank(self.request, groups, self.ranker)
         except (OSError, RuntimeError, ImportError, ValueError):
-            return {**summary, "ranking_failed": True, "selected": ()}
-        return {**summary, "selected": selected, "excluded": excluded}
+            summary["ranking_failed"] = True
+            summary["selected"] = ()
+        else:
+            summary["selected"] = selected
+            summary["excluded"] = excluded
+        return summary
 
     def after_rank(self, state: State) -> str:
         successful_page = any(event.status == "success" for event in state["searches"])
         can_search = self.journal.usage()["provider_calls"] < self.request.limits.calls
         if (successful_page and can_search and self.journal.remaining() > 0
                 and len(state.get("selected", ())) < self.request.target
-                and len(state["plans"]) == 1 and not state.get("ranking_failed")):
+                and len(state["plans"]) == 1 and not state.get("ranking_failed")
+                and not state.get("model_routing_failed")):
             return "plan"
         return "publish"
 
@@ -256,6 +294,8 @@ class Discovery:
             status, stop = "clarification", "waiting_for_answer"
         elif state.get("ranking_failed"):
             status, stop = "failed", "ranker_unavailable"
+        elif state["plans"][0].reason.endswith(":query_too_long"):
+            status, stop = "failed", "keyword_query_too_long"
         elif not any(source.pages for source in coverage.values()):
             status, stop = "failed", "no_provider_page"
         else:

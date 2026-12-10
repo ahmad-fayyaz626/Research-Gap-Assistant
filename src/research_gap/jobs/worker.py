@@ -132,20 +132,49 @@ def main() -> None:
             run_worker(FixtureWorker(repository, args.fixture), args.once)
         else:
             import httpx
-            from ..discovery.planner import Ollama
-            from ..discovery.providers import Arxiv, OpenAlex, SemanticScholar
+            from ..llm_config import engine1_model_settings, load_model_environment, omniroute_credentials
+
+            from ..discovery.planner import DEFAULT_OMNIROUTE_MODELS, Groq, Ollama, OmniRoute
+            from ..discovery.providers import Arxiv, Core, OpenAlex
             from ..discovery.ranking import LocalEmbeddings
 
+            load_model_environment()
             embedding_model = os.environ.get("RG_EMBEDDING_MODEL")
             embedding_revision = os.environ.get("RG_EMBEDDING_REVISION")
             if not embedding_model or not embedding_revision:
                 parser.error("set RG_EMBEDDING_MODEL and RG_EMBEDDING_REVISION to a locally available model")
-            with httpx.Client(headers={"User-Agent": "ResearchGapAssistant/0.1"}) as client:
+            # Keep the local gateway key off any proxy inherited by the literature client.
+            with (
+                httpx.Client(headers={"User-Agent": "ResearchGapAssistant/0.1"}) as client,
+                httpx.Client(trust_env=False) as gateway_client,
+            ):
                 providers = (OpenAlex(client, os.environ.get("OPENALEX_API_KEY")),
-                             SemanticScholar(client, os.environ.get("SEMANTIC_SCHOLAR_API_KEY")),
+                             Core(client, os.environ.get("CORE_API_KEY", "").strip()),
                              Arxiv(client))
-                model_name = os.environ.get("RG_OLLAMA_MODEL")
-                model = Ollama(client, model_name) if model_name else None
+                groq_key = os.environ.get("GROQ_API_KEY", "").strip()
+                groq_model = os.environ.get("RG_GROQ_MODEL", "").strip()
+                ollama_model = os.environ.get("RG_OLLAMA_MODEL", "").strip()
+                omni_key, omni_url = omniroute_credentials()
+                omni_models = os.environ.get("RG_OMNIROUTE_MODELS", "").strip()
+                model = None
+                if omni_key or omni_models or omni_url:
+                    if not omni_key:
+                        parser.error("set OMNIROUTE_API_KEY in .env or the environment to use OmniRoute")
+                    models = (
+                        tuple(part.strip() for part in omni_models.split(","))
+                        if omni_models else DEFAULT_OMNIROUTE_MODELS
+                    )
+                    try:
+                        model = OmniRoute(gateway_client, omni_key, models, omni_url or "http://127.0.0.1:20128/v1",
+                                          planning=engine1_model_settings())
+                    except ValueError as error:
+                        parser.error(str(error))
+                elif groq_key:
+                    model = Groq(client, groq_key, groq_model) if groq_model else Groq(client, groq_key)
+                elif groq_model:
+                    parser.error("set GROQ_API_KEY in this terminal to use RG_GROQ_MODEL")
+                elif ollama_model:
+                    model = Ollama(client, ollama_model)
                 ranker = LocalEmbeddings(embedding_model, embedding_revision)
                 run_worker(DiscoveryWorker(repository, providers, ranker, model,
                                            target=args.target, evaluation=args.evaluation), args.once)

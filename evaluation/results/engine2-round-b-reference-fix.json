@@ -1,0 +1,530 @@
+{
+  "method": "Same five papers and 30 frozen field queries. Reference regions independently reviewed across returned hits.",
+  "luna_calls": 0,
+  "before_seconds": 6.89005570000154,
+  "after_seconds": 7.397652999999991,
+  "rows": [
+    {
+      "paper": "Early-exit Convolutional Neural Networks",
+      "version": "arxiv:2409.05336v1",
+      "field": "problem",
+      "before_rank": 3,
+      "after_rank": 3,
+      "before_references": [],
+      "after_references": []
+    },
+    {
+      "paper": "Early-exit Convolutional Neural Networks",
+      "version": "arxiv:2409.05336v1",
+      "field": "methods",
+      "before_rank": 2,
+      "after_rank": 2,
+      "before_references": [],
+      "after_references": []
+    },
+    {
+      "paper": "Early-exit Convolutional Neural Networks",
+      "version": "arxiv:2409.05336v1",
+      "field": "datasets",
+      "before_rank": null,
+      "after_rank": null,
+      "before_references": [],
+      "after_references": []
+    },
+    {
+      "paper": "Early-exit Convolutional Neural Networks",
+      "version": "arxiv:2409.05336v1",
+      "field": "metrics",
+      "before_rank": null,
+      "after_rank": null,
+      "before_references": [
+        {
+          "rank": 10,
+          "region": "00e9039735036b10d82ce20cfa41edbbbd8a8fb2f5bc02b3590f4e40607dde8a",
+          "page": 16
+        }
+      ],
+      "after_references": [
+        {
+          "rank": 10,
+          "page": 16,
+          "region": "00e9039735036b10d82ce20cfa41edbbbd8a8fb2f5bc02b3590f4e40607dde8a"
+        }
+      ]
+    },
+    {
+      "paper": "Early-exit Convolutional Neural Networks",
+      "version": "arxiv:2409.05336v1",
+      "field": "findings",
+      "before_rank": null,
+      "after_rank": null,
+      "before_references": [
+        {
+          "rank": 8,
+          "region": "c2f84604c7a9d2c9a5664df2ad3466ad05f9ce546b798e2b879c0e09f3d5340a",
+          "page": 16
+        }
+      ],
+      "after_references": [
+        {
+          "rank": 8,
+          "page": 16,
+          "region": "c2f84604c7a9d2c9a5664df2ad3466ad05f9ce546b798e2b879c0e09f3d5340a"
+        }
+      ]
+    },
+    {
+      "paper": "Early-exit Convolutional Neural Networks",
+      "version": "arxiv:2409.05336v1",
+      "field": "limitations",
+      "before_rank": null,
+      "after_rank": null,
+      "before_references": [
+        {
+          "rank": 9,
+          "region": "c2f84604c7a9d2c9a5664df2ad3466ad05f9ce546b798e2b879c0e09f3d5340a",
+          "page": 16
+        }
+      ],
+      "after_references": [
+        {
+          "rank": 9,
+          "page": 16,
+          "region": "c2f84604c7a9d2c9a5664df2ad3466ad05f9ce546b798e2b879c0e09f3d5340a"
+        }
+      ]
+    },
+    {
+      "paper": "A Survey of Early Exit Deep Neural Networks in NLP",
+      "version": "arxiv:2501.07670v1",
+      "field": "problem",
+      "before_rank": 3,
+      "after_rank": 3,
+      "before_references": [
+        {
+          "rank": 7,
+          "region": "db0f76ca24a4d3decb559674bd257e111fd4304ac8010093a8cfac1efe5e3910",
+          "page": 12
+        }
+      ],
+      "after_references": [
+        {
+          "rank": 7,
+          "page": 12,
+          "region": "db0f76ca24a4d3decb559674bd257e111fd4304ac8010093a8cfac1efe5e3910"
+        }
+      ]
+    },
+    {
+      "paper": "A Survey of Early Exit Deep Neural Networks in NLP",
+      "version": "arxiv:2501.07670v1",
+      "field": "methods",
+      "before_rank": null,
+      "after_rank": null,
+      "before_references": [],
+      "after_references": []
+    },
+    {
+      "paper": "A Survey of Early Exit Deep Neural Networks in NLP",
+      "version": "arxiv:2501.07670v1",
+      "field": "datasets",
+      "before_rank": 2,
+      "after_rank": 2,
+      "before_references": [
+        {
+          "rank": 8,
+          "region": "db0f76ca24a4d3decb559674bd257e111fd4304ac8010093a8cfac1efe5e3910",
+          "page": 12
+        }
+      ],
+      "after_references": [
+        {
+          "rank": 8,
+          "page": 12,
+          "region": "db0f76ca24a4d3decb559674bd257e111fd4304ac8010093a8cfac1efe5e3910"
+        }
+      ]
+    },
+    {
+      "paper": "A Survey of Early Exit Deep Neural Networks in NLP",
+      "version": "arxiv:2501.07670v1",
+      "field": "metrics",
+      "before_rank": null,
+      "after_rank": null,
+      "before_references": [
+        {
+          "rank": 9,
+          "region": "db0f76ca24a4d3decb559674bd257e111fd4304ac8010093a8cfac1efe5e3910",
+          "page": 12
+        }
+      ],
+      "after_references": [
+        {
+          "rank": 9,
+          "page": 12,
+          "region": "db0f76ca24a4d3decb559674bd257e111fd4304ac8010093a8cfac1efe5e3910"
+        }
+      ]
+    },
+    {
+      "paper": "A Survey of Early Exit Deep Neural Networks in NLP",
+      "version": "arxiv:2501.07670v1",
+      "field": "findings",
+      "before_rank": null,
+      "after_rank": null,
+      "before_references": [
+        {
+          "rank": 9,
+          "region": "db0f76ca24a4d3decb559674bd257e111fd4304ac8010093a8cfac1efe5e3910",
+          "page": 12
+        }
+      ],
+      "after_references": [
+        {
+          "rank": 9,
+          "page": 12,
+          "region": "db0f76ca24a4d3decb559674bd257e111fd4304ac8010093a8cfac1efe5e3910"
+        }
+      ]
+    },
+    {
+      "paper": "A Survey of Early Exit Deep Neural Networks in NLP",
+      "version": "arxiv:2501.07670v1",
+      "field": "limitations",
+      "before_rank": null,
+      "after_rank": null,
+      "before_references": [
+        {
+          "rank": 5,
+          "region": "db0f76ca24a4d3decb559674bd257e111fd4304ac8010093a8cfac1efe5e3910",
+          "page": 12
+        },
+        {
+          "rank": 6,
+          "region": "41310f7cee998c02721c6e4478e08a0dbe2b9b03973da21c368921cd0aeb4f1f",
+          "page": 12
+        }
+      ],
+      "after_references": [
+        {
+          "rank": 5,
+          "page": 12,
+          "region": "db0f76ca24a4d3decb559674bd257e111fd4304ac8010093a8cfac1efe5e3910"
+        },
+        {
+          "rank": 6,
+          "page": 12,
+          "region": "41310f7cee998c02721c6e4478e08a0dbe2b9b03973da21c368921cd0aeb4f1f"
+        }
+      ]
+    },
+    {
+      "paper": "Why should we add early exits to neural networks?",
+      "version": "arxiv:2004.12814v2",
+      "field": "problem",
+      "before_rank": 4,
+      "after_rank": 4,
+      "before_references": [],
+      "after_references": []
+    },
+    {
+      "paper": "Why should we add early exits to neural networks?",
+      "version": "arxiv:2004.12814v2",
+      "field": "methods",
+      "before_rank": 2,
+      "after_rank": 2,
+      "before_references": [],
+      "after_references": []
+    },
+    {
+      "paper": "Why should we add early exits to neural networks?",
+      "version": "arxiv:2004.12814v2",
+      "field": "datasets",
+      "before_rank": null,
+      "after_rank": null,
+      "before_references": [
+        {
+          "rank": 3,
+          "region": "32af6d81246583831aff6555c762add37de3ce24840481153d51027d82563b8e",
+          "page": 19
+        },
+        {
+          "rank": 5,
+          "region": "e14ff75e7488d881a76e01a69877d17081b5b7ee97299478b5e86e878bf632af",
+          "page": 22
+        },
+        {
+          "rank": 10,
+          "region": "bcb0fa1b485f05d292b0f0a0f32032777b9c13857f8b592bf320ee8253eca67b",
+          "page": 18
+        }
+      ],
+      "after_references": [
+        {
+          "rank": 10,
+          "page": 18,
+          "region": "bcb0fa1b485f05d292b0f0a0f32032777b9c13857f8b592bf320ee8253eca67b"
+        }
+      ]
+    },
+    {
+      "paper": "Why should we add early exits to neural networks?",
+      "version": "arxiv:2004.12814v2",
+      "field": "metrics",
+      "before_rank": 9,
+      "after_rank": 9,
+      "before_references": [],
+      "after_references": []
+    },
+    {
+      "paper": "Why should we add early exits to neural networks?",
+      "version": "arxiv:2004.12814v2",
+      "field": "findings",
+      "before_rank": 5,
+      "after_rank": 5,
+      "before_references": [
+        {
+          "rank": 7,
+          "region": "39ecea1ba4766dedb7785e73526ed6e2e8ac303a7c59fe937a0d22a33d6b8bfb",
+          "page": 20
+        },
+        {
+          "rank": 10,
+          "region": "b3190e3eb20adfc0b55b3937f50cf139fb91d5a0c1945ab732038793bb0cbbce",
+          "page": 22
+        }
+      ],
+      "after_references": []
+    },
+    {
+      "paper": "Why should we add early exits to neural networks?",
+      "version": "arxiv:2004.12814v2",
+      "field": "limitations",
+      "before_rank": null,
+      "after_rank": null,
+      "before_references": [
+        {
+          "rank": 6,
+          "region": "088e0ac91aa639f4126895a8aa2a5693823af3ee212f472bcc10bd44d71b88aa",
+          "page": 19
+        },
+        {
+          "rank": 10,
+          "region": "bcb0fa1b485f05d292b0f0a0f32032777b9c13857f8b592bf320ee8253eca67b",
+          "page": 18
+        }
+      ],
+      "after_references": [
+        {
+          "rank": 10,
+          "page": 18,
+          "region": "bcb0fa1b485f05d292b0f0a0f32032777b9c13857f8b592bf320ee8253eca67b"
+        }
+      ]
+    },
+    {
+      "paper": "Early-Exit Graph Neural Networks",
+      "version": "arxiv:2505.18088v2",
+      "field": "problem",
+      "before_rank": null,
+      "after_rank": null,
+      "before_references": [
+        {
+          "rank": 1,
+          "region": "bc4683ac70eecee0a18373270b57f54c6d8a4788e0ab4bb2531df821a47cec46",
+          "page": 12
+        }
+      ],
+      "after_references": [
+        {
+          "rank": 1,
+          "page": 12,
+          "region": "bc4683ac70eecee0a18373270b57f54c6d8a4788e0ab4bb2531df821a47cec46"
+        }
+      ]
+    },
+    {
+      "paper": "Early-Exit Graph Neural Networks",
+      "version": "arxiv:2505.18088v2",
+      "field": "methods",
+      "before_rank": null,
+      "after_rank": null,
+      "before_references": [],
+      "after_references": []
+    },
+    {
+      "paper": "Early-Exit Graph Neural Networks",
+      "version": "arxiv:2505.18088v2",
+      "field": "datasets",
+      "before_rank": null,
+      "after_rank": null,
+      "before_references": [
+        {
+          "rank": 9,
+          "region": "4ef00449f27743e2cb63b88e6574ee4b5122c6363c50b99214e2dbfc88f2f4b6",
+          "page": 12
+        }
+      ],
+      "after_references": [
+        {
+          "rank": 9,
+          "page": 12,
+          "region": "4ef00449f27743e2cb63b88e6574ee4b5122c6363c50b99214e2dbfc88f2f4b6"
+        }
+      ]
+    },
+    {
+      "paper": "Early-Exit Graph Neural Networks",
+      "version": "arxiv:2505.18088v2",
+      "field": "metrics",
+      "before_rank": null,
+      "after_rank": null,
+      "before_references": [
+        {
+          "rank": 4,
+          "region": "c3fee4a2d332ca7a4b9dd25f1426593fa1a4161e5ebb14f205d1fa5d7ca252cc",
+          "page": 9
+        }
+      ],
+      "after_references": [
+        {
+          "rank": 4,
+          "page": 9,
+          "region": "c3fee4a2d332ca7a4b9dd25f1426593fa1a4161e5ebb14f205d1fa5d7ca252cc"
+        }
+      ]
+    },
+    {
+      "paper": "Early-Exit Graph Neural Networks",
+      "version": "arxiv:2505.18088v2",
+      "field": "findings",
+      "before_rank": null,
+      "after_rank": null,
+      "before_references": [],
+      "after_references": []
+    },
+    {
+      "paper": "Early-Exit Graph Neural Networks",
+      "version": "arxiv:2505.18088v2",
+      "field": "limitations",
+      "before_rank": null,
+      "after_rank": null,
+      "before_references": [],
+      "after_references": []
+    },
+    {
+      "paper": "Pruning Early Exit Networks",
+      "version": "arxiv:2207.03644v1",
+      "field": "problem",
+      "before_rank": null,
+      "after_rank": null,
+      "before_references": [
+        {
+          "rank": 8,
+          "region": "f6d4114490c2c3b236a064fa13e6897e86878b56e4813eecd9337c8915c7b585",
+          "page": 4
+        }
+      ],
+      "after_references": [
+        {
+          "rank": 8,
+          "page": 4,
+          "region": "f6d4114490c2c3b236a064fa13e6897e86878b56e4813eecd9337c8915c7b585"
+        }
+      ]
+    },
+    {
+      "paper": "Pruning Early Exit Networks",
+      "version": "arxiv:2207.03644v1",
+      "field": "methods",
+      "before_rank": null,
+      "after_rank": null,
+      "before_references": [
+        {
+          "rank": 5,
+          "region": "4836c3a03da7dfd139e8022dfa3851356f114167e5541ae3b54e41f2e7610905",
+          "page": 5
+        }
+      ],
+      "after_references": [
+        {
+          "rank": 5,
+          "page": 5,
+          "region": "4836c3a03da7dfd139e8022dfa3851356f114167e5541ae3b54e41f2e7610905"
+        }
+      ]
+    },
+    {
+      "paper": "Pruning Early Exit Networks",
+      "version": "arxiv:2207.03644v1",
+      "field": "datasets",
+      "before_rank": 7,
+      "after_rank": 7,
+      "before_references": [],
+      "after_references": []
+    },
+    {
+      "paper": "Pruning Early Exit Networks",
+      "version": "arxiv:2207.03644v1",
+      "field": "metrics",
+      "before_rank": null,
+      "after_rank": null,
+      "before_references": [
+        {
+          "rank": 3,
+          "region": "f6d4114490c2c3b236a064fa13e6897e86878b56e4813eecd9337c8915c7b585",
+          "page": 4
+        }
+      ],
+      "after_references": [
+        {
+          "rank": 3,
+          "page": 4,
+          "region": "f6d4114490c2c3b236a064fa13e6897e86878b56e4813eecd9337c8915c7b585"
+        }
+      ]
+    },
+    {
+      "paper": "Pruning Early Exit Networks",
+      "version": "arxiv:2207.03644v1",
+      "field": "findings",
+      "before_rank": 9,
+      "after_rank": 9,
+      "before_references": [
+        {
+          "rank": 8,
+          "region": "f6d4114490c2c3b236a064fa13e6897e86878b56e4813eecd9337c8915c7b585",
+          "page": 4
+        }
+      ],
+      "after_references": [
+        {
+          "rank": 8,
+          "page": 4,
+          "region": "f6d4114490c2c3b236a064fa13e6897e86878b56e4813eecd9337c8915c7b585"
+        }
+      ]
+    },
+    {
+      "paper": "Pruning Early Exit Networks",
+      "version": "arxiv:2207.03644v1",
+      "field": "limitations",
+      "before_rank": 5,
+      "after_rank": 5,
+      "before_references": [
+        {
+          "rank": 8,
+          "region": "f6d4114490c2c3b236a064fa13e6897e86878b56e4813eecd9337c8915c7b585",
+          "page": 4
+        }
+      ],
+      "after_references": [
+        {
+          "rank": 8,
+          "page": 4,
+          "region": "f6d4114490c2c3b236a064fa13e6897e86878b56e4813eecd9337c8915c7b585"
+        }
+      ]
+    }
+  ]
+}
