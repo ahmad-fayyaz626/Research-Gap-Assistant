@@ -192,6 +192,17 @@ def _sentence_span(record, references):
 _NUMBER_TOKEN = re.compile(r"(?<!\d)[+\-−]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?(?:[eE][+\-]?\d+)?(?:\s*%)?")
 
 
+# A screening observation states what an abstract says. A value that reports an absence ("The abstract
+# states no explicit limitations", "Not mentioned") is not an observation: it would enter Engine 3 as
+# an abstract-stated fact and Engine 4 as a limitation signal (live run 6, 2026-12-11). Absence stays
+# `not_stated_in_abstract`; the withheld item keeps its reason.
+_ABSENCE = re.compile(
+    r"\b(?:no|none|not any)\s+(?:explicit\s+|specific\s+|stated\s+|clear\s+|reported\s+)?"
+    r"(?:limitations?|future work|datasets?|metrics?)\b"
+    r"|\bnot\s+(?:explicitly\s+)?(?:stated|mentioned|specified|discussed|described|given|provided)\b"
+    r"|^\s*(?:none|n/?a|not applicable)\b", re.IGNORECASE)
+
+
 def _number_tokens(text):
     normalized = normalize("NFKC", text).replace("−", "-")
     return {"".join(token.replace(",", "").split()).lower() for token in _NUMBER_TOKEN.findall(normalized)}
@@ -212,7 +223,8 @@ def _screened_profile(study_id, record, observations, result, locate, unlocated)
             raise ValueError("screening reply repeated a field")
         seen.add(item.field)
         span = locate(item)
-        reason = (unlocated if span is None else
+        reason = ("absence_statement" if _ABSENCE.search(item.value) else
+                  unlocated if span is None else
                   "number_not_in_quote" if not _number_tokens(item.value) <= _number_tokens(span.quote) else None)
         if reason:
             invalid_reason = reason

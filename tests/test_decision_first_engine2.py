@@ -78,6 +78,25 @@ class SentenceTests(unittest.TestCase):
         self.assertEqual(result.principal_result.quote, "Latency fell by 31% versus the full model.")
         self.assertEqual(result.principal_evidence.quote, result.principal_result.quote)
 
+    def test_an_absence_statement_is_withheld_not_stated(self):
+        """Live run 6: "The abstract states no explicit limitations" became a stated limitation."""
+        record = candidate("paper", abstract=ABSTRACT)
+        observations = [
+            {"field": "limitations", "value": "The abstract states no explicit limitations.", "sentences": ["S5"]},
+            {"field": "datasets", "value": "Not mentioned", "sentences": ["S3"]},
+            {"field": "methods", "value": "None", "sentences": ["S2"]},
+            # A real negative finding stated by the abstract is kept.
+            {"field": "findings", "value": "Energy was not measured", "sentences": ["S5"]},
+        ]
+        result = _interpret_sentences(json.dumps({"papers": [{"study_id": "paper", "observations": observations,
+                                                              "principal_result": None}]}),
+                                      [("paper", record)])["paper"]
+        for name in ("limitations", "datasets", "methods"):
+            with self.subTest(field=name):
+                self.assertIsNone(result.fields[name])
+                self.assertEqual(result.field_evidence[name].reason, "absence_statement")
+        self.assertEqual(result.fields["findings"].evidence.quote, "Energy was not measured.")
+
     def test_batch_identity_and_repeated_fields_are_rejected(self):
         record = candidate("paper", abstract=ABSTRACT)
         valid = {"study_id": "paper", "observations": [], "principal_result": None}
