@@ -394,6 +394,15 @@ The initial entries cover the RC-02 acceptance pair (`Raspberry Pi 4B` → `Rasp
 
 **Never:** a pair within one study (that is `cross_version_tension`), a pair from unknown cells, or a quantitative comparison of magnitudes.
 
+**Amended in RC-T05** (gap-filling; no dataset expectation changed):
+- **Sides:** only verified strategy C claims with a polarity, not challenged (R2) and without `duplicate_of`, can be a side. On-demand results carry no polarity, so they are never a side. The detector checks eligibility itself and ignores labels of ineligible claims.
+- **Positive side:** the supported claim P may come from any field; it only has to share the context.
+- **`normalized_context`:** the sorted intersection of the two claims' full anchored label sets, in all four dimensions.
+- **`limitations`:** `dimension` is the first shared entity dimension, in the order method, dataset, metric. Shared conditions alone are not enough.
+- **`finding_polarity_opposition`:** `context_complete` uses the same rule as `coverage_contrast`.
+- **Ambiguous matches:** a pair between two studies Engine 1 marked as an ambiguous match is still emitted, with `requires_review=True` and a reason saying they may be the same work. Engine 3 never merges them, but it must not present them as independent studies without review.
+- **`reason` templates:** `coverage_contrast`: "Study A states it did not cover [context]; study B reports it." `finding_polarity_opposition`: "Studies A and B report findings of opposite polarity on [context]; comparability needs review." Both end with "The statements are not asserted to contradict each other."
+
 ### 7.6 Gap routing (`gaps.py`, Decision F)
 
 `gap_check(snapshot, study_id, version_id, fields, kind) -> GapCheck`:

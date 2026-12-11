@@ -1,6 +1,6 @@
 # Engine 3 — verification and handoff
 
-**Status:** RC-T00 (documentation), RC-T01a (contracts and schema), RC-T01b (frozen datasets, Engine 2 adapter, claim gate and seed) RC-T02 (normalizer; merge precision 1.000) RC-T03 (matrix; golden matrix exact) and RC-T04 (graph and counts; golden edges and counts exact) are complete; see the run log.
+**Status:** RC-T00 (documentation), RC-T01a (contracts and schema), RC-T01b (frozen datasets, Engine 2 adapter, claim gate and seed) RC-T02 (normalizer; merge precision 1.000) RC-T03 (matrix; golden matrix exact) RC-T04 (graph and counts; golden edges and counts exact) and RC-T05 (conflicts; golden conflicts exact) are complete; see the run log.
 
 The [final plan](final_plan.md) defines the accuracy evaluation (§9) and the definition of done (§12). This page records the checks, the gates, and every run.
 
@@ -394,6 +394,49 @@ Record each sign-off with name and date before merge. They do not block implemen
   - No frozen record exercises a `combination` count.
   - `EvidenceGraph` is built on demand from the tables and is not stored.
   - The team sign-off for `networkx` is still open.
+
+### 2026-12-11 · RC-T05 · Conflicts
+
+- **Revision:** `ae15659` (RC-T04, committed) plus uncommitted Engine 3 changes: `src/research_gap/comparison/conflicts.py` and `tests/comparison/test_conflicts.py` (both new). No Engine 2 or shared file changed.
+- **Engine 3 tests:** same command as RC-T01b. Result: `Ran 203 tests`, `OK` (22 of them in `test_conflicts.py`).
+- **Full offline suite:** same command as RC-T01b. Result: `Ran 335 tests`, `FAILED (errors=2, skipped=4)`. The 2 errors are the baseline `ssl.SSLError` in `discovery.test_omniroute` (both subtests); every other test passed.
+- **Merge gate (RC-T05), golden conflicts exact:**
+  - `starting-v1` gives 0 pairs.
+  - `expanded-v2` gives exactly one `coverage_contrast`: `benchmark-v2-metrics-latency` (evidence `reported-limitation`) against `followup-v1-metrics-latency` (evidence `known-counterexample`), with context `[condition:raspberry pi 4, metric:latency]`, `context_complete=true`, `requires_review=false` and `contradiction_asserted=false`. The `benchmark-v1` duplicate forms no second pair.
+  - All 23 scenarios through every listed loader (29 runs) give exactly the frozen pairs: `sc15` (incomplete context), `sc16` (`finding_polarity_opposition`, requires review) and `sc21` (pairing through the alias), and none elsewhere.
+  - The `sc18` known recall miss ("median inference latency" against "latency") stays unpaired.
+- **Unit tests:**
+  - **Pairing rules:** the condition rule; the dataset rule (different benchmarks give no pair); `context_complete`; the negative field's own dimension; `limitations` sharing any entity but never a condition alone; findings needing a shared metric plus a shared stated condition and dataset.
+  - **Sides and output:** no pair within one study even across versions; duplicates represented by their primary; unverified, challenged and on-demand claims are never sides, even when labels are supplied for them; ambiguous pairs flagged for review; context is the intersection of label sets; pairs deduplicated, sorted and stable under input order.
+- **Fault injection** (in-memory source swaps). The number is how many tests failed:
+
+  | Planted fault | Failing tests |
+  |---|---|
+  | Pairs within one study | 3 |
+  | Duplicates form pairs | 2 |
+  | Challenged negatives are sides | 1 |
+  | Unverified claims are sides | 1 |
+  | Condition rule off | 4 |
+  | Dataset rule off (coverage) | 3 |
+  | Any shared dimension for every field | 1 |
+  | Findings need no shared metric | 1 |
+  | Findings condition rule off | 1 |
+  | Findings do not require review | 3 |
+  | `context_complete` ignores datasets | 1 |
+  | Ambiguous pairs not flagged | 1 |
+  | Sides swapped | 7 |
+  | Context is the union of labels | 1 |
+  | On-demand results are sides | 0, an equivalent mutant: `ClaimRecord` forbids polarity on on-demand results, and a side needs one |
+
+  The first run found 3 gaps, each closed by a new test:
+  - unverified claims became sides when the detector was handed their labels;
+  - the context used the union of labels instead of their intersection;
+  - one test passed without testing anything, because it had no eligible positive side.
+- **Plan amendments** (final plan §7.5): side eligibility, the field of the positive side, context as an intersection, the `limitations` dimension, `context_complete` for findings, review for ambiguous matches, and the `reason` templates.
+- **Remaining limitations:**
+  - No quantitative contradiction detection.
+  - No broader/narrower aliases, so `sc18` stays a known miss.
+  - No frozen record has a `limitations` negative or an ambiguous-match pair; both are covered by unit tests only.
 
 ## Reproduce
 
