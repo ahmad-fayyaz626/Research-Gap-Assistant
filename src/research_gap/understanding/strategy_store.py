@@ -47,7 +47,7 @@ CREATE TABLE IF NOT EXISTS engine2_strategy_slices (
 
 
 class StrategyStore:
-    def __init__(self, repository: AcquisitionRepository, strategy: Strategy | Literal["screening", "screening_v2", "on_demand"],
+    def __init__(self, repository: AcquisitionRepository, strategy: Strategy | Literal["screening", "screening_v2", "screening_v3", "on_demand", "decision"],
                  configuration: str, settings: StrategySettings):
         self.jobs = repository.jobs
         self.scope = (*repository.scope, strategy)

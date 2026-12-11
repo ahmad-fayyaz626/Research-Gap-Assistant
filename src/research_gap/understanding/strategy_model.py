@@ -2,6 +2,7 @@
 
 import json
 import os
+import threading
 from collections import deque
 from time import monotonic, sleep, time
 from typing import Protocol
@@ -18,10 +19,11 @@ class TokenCounter(Protocol):
     def input_size(self, payload: dict) -> int: ...
 
 
-def complete_reserved(model, store, attempt, payload, timeout):
-    """Give the live adapter the existing reservation without changing mock adapters."""
+def complete_reserved(model, store, attempt, payload, timeout, *, ceiling=None):
+    """Give the live adapter the existing reservation without changing mock adapters. `ceiling`
+    replaces the configured per-call timeout for long structured replies such as screening."""
     if isinstance(model, OmniRouteExtraction):
-        return model.complete(payload, timeout, reservation=(store, attempt))
+        return model.complete(payload, timeout, reservation=(store, attempt), ceiling=ceiling)
     return model.complete(payload, timeout)
 
 
@@ -34,7 +36,9 @@ def load_engine2_settings() -> StrategySettings:
 
 class OmniRouteExtraction:
     def __init__(self, gateway: OmniRoute, settings: StrategySettings, counter: TokenCounter, *,
-                 qualified: bool = False):
+                 qualified: bool = False, burst: int = 1):
+        if not 1 <= burst <= 5:
+            raise ValueError("burst must be between 1 and 5 concurrent dispatches")
         if gateway.models != (settings.model,):
             raise ValueError("Engine 2 requires one exact configured model route")
         if settings.billing_mode == "included_plan" and settings.model != "chatgpt/gpt-6-luna":
@@ -43,13 +47,16 @@ class OmniRouteExtraction:
         self.route = settings.model
         self.identity = f"{gateway.identity}:{counter.identity}"
         self.qualified = qualified
+        # Up to `burst` calls may be in flight together. The rolling window still bounds dispatches.
+        self.burst = burst
+        self._pacing = threading.Lock()
         self._dispatches: deque[float] = deque()
         self._history_path = None
         self.stop_reason: str | None = None
 
     @classmethod
     def configured(cls, client, settings: StrategySettings, counter: TokenCounter, *,
-                   qualified: bool = False):
+                   qualified: bool = False, burst: int = 1):
         load_model_environment()
         key, url = omniroute_credentials()
         if not key:
@@ -57,7 +64,7 @@ class OmniRouteExtraction:
         if qualified and client.trust_env:
             raise ValueError("use a local gateway client without inherited proxies")
         return cls(OmniRoute(client, key, (settings.model,), url or "http://127.0.0.1:20128/v1"),
-                   settings, counter, qualified=qualified)
+                   settings, counter, qualified=qualified, burst=burst)
 
     def source_size(self, text: str) -> int:
         return self.counter.source_size(text)
@@ -65,7 +72,8 @@ class OmniRouteExtraction:
     def input_size(self, payload: dict) -> int:
         return self.counter.input_size(payload)
 
-    def complete(self, payload: dict, timeout: float, *, reservation=None) -> InferenceReply:
+    def complete(self, payload: dict, timeout: float, *, reservation=None,
+                 ceiling: float | None = None) -> InferenceReply:
         settings = self.settings
         if self.stop_reason:
             return InferenceReply(error=self.stop_reason)
@@ -74,35 +82,39 @@ class OmniRouteExtraction:
             return InferenceReply(error="route_not_qualified")
         if self.input_size(payload) + settings.output_tokens > settings.context_tokens:
             return InferenceReply(error="context_limit")
-        deadline = monotonic() + min(timeout, settings.timeout)
+        deadline = monotonic() + min(timeout, ceiling if ceiling is not None else settings.timeout)
         rate = settings.requests_per_minute
         if settings.billing_mode == "included_plan":
             rate = min(rate or 6, 6)
-        if rate and reservation:
-            store, attempt = reservation
-            if self._history_path != store.jobs.path:
-                self._restore_dispatches(store, attempt, rate)
-                self._history_path = store.jobs.path
-        while True:
-            now = monotonic()
-            budget = deadline - now
-            while self._dispatches and self._dispatches[0] <= now - 62:
-                self._dispatches.popleft()
-            wait = 0.0
-            if rate and self._dispatches:
-                # Keep the existing paced dispatches and enforce a rolling window as well.
-                wait = self._dispatches[-1] + 62 / rate - now
-                if len(self._dispatches) >= rate:
-                    wait = max(wait, self._dispatches[-rate] + 62 - now)
-            if budget <= 0 or wait >= budget:
-                return InferenceReply(error="time_limit")
-            if wait <= 0:
-                if rate and reservation:
-                    # Persist before network I/O. A killed or failed response still occupies a slot.
-                    store.plan("", f"rate-dispatch:{attempt}", time())
-                self._dispatches.append(monotonic())
-                break
-            sleep(wait)
+        with self._pacing:
+            if rate and reservation:
+                store, attempt = reservation
+                if self._history_path != store.jobs.path:
+                    self._restore_dispatches(store, attempt, rate)
+                    self._history_path = store.jobs.path
+            while True:
+                now = monotonic()
+                budget = deadline - now
+                while self._dispatches and self._dispatches[0] <= now - 62:
+                    self._dispatches.popleft()
+                wait = 0.0
+                if rate and self._dispatches:
+                    # Keep the existing paced dispatches and enforce a rolling window as well. With a
+                    # burst of k, the k-th previous dispatch must be k spacing intervals old.
+                    burst = min(self.burst, rate)
+                    if len(self._dispatches) >= burst:
+                        wait = self._dispatches[-burst] + burst * 62 / rate - now
+                    if len(self._dispatches) >= rate:
+                        wait = max(wait, self._dispatches[-rate] + 62 - now)
+                if budget <= 0 or wait >= budget:
+                    return InferenceReply(error="time_limit")
+                if wait <= 0:
+                    if rate and reservation:
+                        # Persist before network I/O. A killed or failed response still occupies a slot.
+                        store.plan("", f"rate-dispatch:{attempt}", time())
+                    self._dispatches.append(monotonic())
+                    break
+                sleep(wait)
         try:
             data = self.gateway.chat(self.route, payload, budget)
         except ModelRouteMismatch:

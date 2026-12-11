@@ -46,7 +46,12 @@ class AcquisitionService:
         self.config = config
         self.fetcher = fetcher
 
-    def run(self, discovery: DiscoveryResult, *, seconds: float) -> AcquisitionBatchResult:
+    def run(self, discovery: DiscoveryResult, *, seconds: float,
+            full_text_studies: tuple[str, ...] | None = None,
+            full_text_target: int | None = None) -> AcquisitionBatchResult:
+        """Acquire the shortlist. With `full_text_studies`, PDFs are tried only for those studies, in
+        that order, until `full_text_target` full-text documents exist; every other study is committed
+        from its abstract with `full_text_not_requested` (decision-first DF-04)."""
         if (discovery.session_id, discovery.job_id) != self.repository.scope:
             raise ValueError("the shortlist belongs to another session or job")
         if discovery.status not in {"complete", "partial"} or not isfinite(seconds) or seconds <= 0:
@@ -58,20 +63,33 @@ class AcquisitionService:
         outcomes = {}
         cap_reached = False
         time_limit_reached = False
+        selective = full_text_studies is not None
+        if selective:
+            if full_text_target is None or full_text_target < 0 or len(set(full_text_studies)) != len(full_text_studies):
+                raise ValueError("selective acquisition needs distinct studies and a non-negative target")
+            shortlisted = {study.id: study for study in discovery.selected}
+            if not set(full_text_studies) <= set(shortlisted):
+                raise ValueError("a full-text study is not on the shortlist")
+            order = [shortlisted[item] for item in full_text_studies]
+            order += [study for study in discovery.selected if study.id not in set(full_text_studies)]
+        else:
+            order = list(discovery.selected)
         with worker_slot(self.repository.jobs.path):
-            for study in discovery.selected:
+            for study in order:
                 if study.id in outcomes:
                     continue
                 saved = self.repository.get(study.id)
                 if saved is None:
-                    if self.fetcher.clock() >= deadline:
+                    wanted = not selective or (study.id in full_text_studies and sum(
+                        item.document.availability == "full_text" for item in outcomes.values()) < full_text_target)
+                    if wanted and self.fetcher.clock() >= deadline:
                         time_limit_reached = True
                         break
                     # Initial acquisition shares the 45-study ledger but is limited to 25.
                     if not self.repository.admit(study.id, stable_key(study.model_dump_json()), 25):
                         cap_reached = True
                         continue
-                    saved = self._acquire(study, deadline)
+                    saved = self._acquire(study, deadline) if wanted else self._abstract_only(study)
                     if saved is None:
                         time_limit_reached = True
                         break
@@ -125,6 +143,13 @@ class AcquisitionService:
             return failed_parse
         fallback = next((record for record in versions if record.abstract and record.abstract.strip()), versions[0])
         return self._outcome(study, fallback, reason=reason)
+
+    def _abstract_only(self, study: RankedStudy) -> AcquisitionOutcome:
+        """Commit the study from its abstract without trying a download. Availability reports what was
+        acquired; the reason states that full text was not requested, not that none exists."""
+        versions = sorted(study.versions, key=lambda record: record.version_id != study.scored_version_id)
+        record = next((item for item in versions if item.abstract and item.abstract.strip()), versions[0])
+        return self._outcome(study, record, reason="full_text_not_requested")
 
     def _attempt_path(self, attempt_id: int) -> Path:
         return self.config.storage_root / stable_key(*self.repository.scope) / "downloads" / f"{attempt_id}.pdf"

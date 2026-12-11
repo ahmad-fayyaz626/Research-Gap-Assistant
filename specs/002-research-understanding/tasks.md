@@ -26,3 +26,7 @@ RU-T02 and RU-T03 can run in parallel after RU-T01. Agree on the owner of each s
 - Step 1 implements profile evidence metadata, the principal-result slot and first-call verification priority. Later steps require separate approval.
 
 - Step 2 exposes the read-only version-bound handoff and adds a version-isolation test.
+
+## Decision-first amendment (approved 2026-12-11)
+
+- DF-T2: sentence-reference screening (`screening_v3`), ranked 12-study subset, bounded concurrent dispatch and decisive full-text acquisition. Pass conditions are in the [decision-first task list](../platform/decision-first/tasks.md).

@@ -66,6 +66,8 @@ The field worker packs up to 24,000 UTF-8 source bytes per reading request subje
 
 ## Question-driven screening
 
+> **Decision-first amendment (2026-12-11).** The decision-first runner screens only the 12 top-ranked screenable studies, skipping studies without an abstract and any remaining likely duplicates (same title and author surnames; since the amended RD-05 Engine 1 merges these unless identifiers conflict) without merging them (`screening_v3`, `run_preliminary_profiles(..., sentence_references=True, limit=12)`). The existing `screen` stage keeps its `screening_v2` behaviour. The model cites one to three sentence numbers and the exact quote is cut from the abstract. Batches are sent concurrently, at most five in flight and six per rolling 62 seconds. Acquisition fetches full text only for the top-ranked screened studies until three full-text documents exist and commits the rest from the abstract (`full_text_not_requested`). The `verify` stage remains available as an opt-in escalation. Saved `screening` and `screening_v2` runs replay unchanged. [Decision-first specification](../platform/decision-first/spec.md)
+
 A completed discovery shortlist can be screened directly using its scored paper versions and their title and abstract. The screening stage returns one preliminary profile per study with six explicit fields and exact version-bound abstract spans. It uses the owner's research question to select observations. Preliminary observations are leads for investigation. Verified claims remain the input to factual comparison edges. Acquisition and indexing can run independently under the existing worker lock.
 
 ### Running Engine 2

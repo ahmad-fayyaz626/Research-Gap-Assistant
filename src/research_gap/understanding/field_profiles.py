@@ -111,8 +111,10 @@ def load_paper_handoff(repo: AcquisitionRepository, *, index_config_key: str) ->
             index_status = "not_run"
             verified = set()
             negatives = {}
+            unscreened = bool(screening and study.id in screening.unscreened_study_ids)
             fields = screened.field_evidence if screened else dict.fromkeys(
-                FIELDS, FieldEvidence(status="source_limited", evidence_level="none", reason="screening_not_run"))
+                FIELDS, FieldEvidence(status="source_limited", evidence_level="none",
+                                      reason="not_selected_for_screening" if unscreened else "screening_not_run"))
             level = screened.evidence_level if screened else "none"
             availability = "not_checked" if source is None else "different_version"
             if source and version == key[1] and source.document.version_id == version:
@@ -223,7 +225,7 @@ def main():
     import httpx
 
     from ..acquisition.contracts import AcquisitionConfig
-    from ..acquisition.fetcher import PdfFetcher
+    from ..acquisition.fetcher import PdfFetcher, core_download_key
     from ..acquisition.repository import AcquisitionRepository
     from ..embeddings import LocalSentenceEncoder
     from ..jobs.contracts import JobIds
@@ -299,7 +301,8 @@ def main():
     chunks = ChunkConfig.model_validate(lock["chunk_config"])
     embedder = LocalSentenceEncoder(*chunks.embedding_identity.split("@"))
     config = AcquisitionConfig(storage_root=args.storage)
-    acquisition = AcquisitionService(repo, config, PdfFetcher(config))
+    load_model_environment()
+    acquisition = AcquisitionService(repo, config, PdfFetcher(config, core_key=core_download_key()))
     if args.stage == "index":
         index = PassageIndex.persistent(repo, chunks, embedder, args.vector_path)
         batch, statuses = prepare_full_text(acquisition, index, seconds=args.acquisition_seconds)
