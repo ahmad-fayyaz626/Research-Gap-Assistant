@@ -85,8 +85,10 @@ class OmniRouteTests(unittest.TestCase):
             encoding="utf-8",
         )
         args = ["worker", "--database", "local.sqlite", "--discover", "--once"]
-        # HTTPX can import Trio here, and its Windows library lookup reads PATH.
-        platform_environment = {"PATH": os.environ.get("PATH", os.defpath)}
+        # HTTPX can import Trio here, and its Windows library lookup reads PATH. On Windows, OpenSSL
+        # also needs SYSTEMROOT/WINDIR to create an SSL context. No credentials are kept.
+        platform_environment = {"PATH": os.environ.get("PATH", os.defpath)} | {
+            name: os.environ[name] for name in ("SYSTEMROOT", "WINDIR", "TEMP", "TMP") if name in os.environ}
         for overrides, expected in (({}, "gpt-6-luna"), ({"RG_OMNIROUTE_MODELS": "chatgpt/gpt-6.1-sol"}, "gpt-6.1-sol")):
             with (
                 self.subTest(overrides=overrides),

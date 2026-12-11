@@ -50,6 +50,27 @@ class RankingTests(unittest.TestCase):
         self.assertTrue(ambiguous)
         self.assertEqual(len({study_id for study_id, _ in groups}), 2)
 
+    def test_exact_title_and_author_set_merge_unlinked_copies_but_nothing_looser(self):
+        arxiv = Record(source="arxiv", work_id="2206.07269v2", title="Resource-Constrained Edge AI with Early Exit "
+                       "Prediction", arxiv_id="2206.07269v2", authors=("Rongkang Dong", "Yuyi Mao", "Jun Zhang"))
+        core = Record(source="core", work_id="391334378", title="Resource-constrained edge AI with early-exit "
+                      "prediction", authors=("Mao, Yuyi", "Dong, Rongkang", "Zhang, Jun"))
+        other_team = Record(source="core", work_id="9", title=arxiv.title, authors=("Lee, Ann", "Mao, Yuyi"))
+        no_authors = Record(source="openalex", work_id="W9", title=arxiv.title)
+        other_doi = Record(source="openalex", work_id="W8", title=arxiv.title, doi="10.1/a",
+                           authors=("Dong, R.", "Mao, Y.", "Zhang, J."), arxiv_id="2301.00001")
+        groups, ambiguous = study_groups([arxiv, core, other_team, no_authors, other_doi])
+        sizes = sorted(sorted(item.version_id for item in versions) for _, versions in groups)
+        self.assertIn(["arxiv:2206.07269v2", "core:391334378"], sizes)
+        # Other authors, missing authors, or a conflicting arXiv id stay separate and flagged.
+        self.assertEqual(len(groups), 4)
+        flagged = {frozenset(pair) for pair in ambiguous}
+        for version in ("core:9", "openalex:W9", "openalex:W8"):
+            self.assertIn(frozenset(("arxiv:2206.07269v2", version)), flagged)
+        # Input order does not change the grouping or the study IDs.
+        reverse, _ = study_groups([other_doi, no_authors, other_team, core, arxiv])
+        self.assertEqual(sorted(groups), sorted(reverse))
+
     def test_year_only_dates_keep_precision_and_unknown_language_is_explicit(self):
         record = Record(source="openalex", work_id="W1", title="Inference", published="2024")
         session = ResearchSession(id="s", idea="inference", date_from=date(2024, 6, 1))

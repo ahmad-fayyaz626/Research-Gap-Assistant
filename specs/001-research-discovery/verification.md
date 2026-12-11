@@ -127,3 +127,10 @@ python -m research_gap.jobs.worker --database .local/research.sqlite3 --discover
 ```
 
 Provider references: [OpenAlex pagination](https://help.openalex.org/api/paging/), [CORE API key registration](https://core.ac.uk/services/api), [CORE API v3](https://api.core.ac.uk/docs/v3), [arXiv API manual](https://info.arxiv.org/help/api/user-manual.html), and [Ollama structured outputs](https://docs.ollama.com/capabilities/structured-outputs).
+
+### 2026-12-11 · RD-05 amended · Exact title-and-author matches merge
+
+- **Approval.** The owner approved the change after a live decision-first run, in which CORE copies (no DOI) of arXiv and DOI papers took 5 of 25 shortlist slots.
+- **Rule.** `study_groups` now merges versions that have an identical normalized title and an identical set of author surnames, unless their DOIs or arXiv IDs conflict. Different, partial or missing authors, or conflicting identifiers, are still only flagged.
+- **Test.** `tests/discovery/test_ranking.py::test_exact_title_and_author_set_merge_unlinked_copies_but_nothing_looser`. The full suite passes (429 tests).
+- **Live result** (run 3, see the [decision-first log](../platform/decision-first/verification.md)): 0 duplicate titles on the shortlist, 8 multi-version studies, 3 ambiguous pairs still flagged.

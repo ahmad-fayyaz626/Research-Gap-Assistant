@@ -63,6 +63,16 @@ def eligibility(record: Record, request: DiscoveryRequest) -> str | None:
     return None
 
 
+def surname(author: str) -> str:
+    """`Mao, Yuyi` and `Yuyi Mao` both give `mao`."""
+    name = author.split(",")[0] if "," in author else (author.split() or [""])[-1]
+    return " ".join(re.findall(r"\w+", name.casefold()))
+
+
+def author_key(record: Record) -> frozenset[str]:
+    return frozenset(filter(None, map(surname, record.authors)))
+
+
 def normalized(record: Record) -> Record:
     return record.model_copy(update={"doi": doi_key(record.doi)})
 
@@ -98,26 +108,37 @@ def study_groups(records: list[Record]) -> tuple[list[tuple[str, tuple[Record, .
         if record.title:
             by_title.setdefault(" ".join(re.findall(r"\w+", record.title.casefold())), []).append(identity)
 
+    def join(left: str, right: str) -> bool:
+        """Merge the groups of two versions unless their identifiers conflict."""
+        a, b = sorted((representatives[left], representatives[right]))
+        if a == b:
+            return True
+        combined = groups[a] | groups[b]
+        dois = {doi for key in combined if (doi := unique[key].doi)
+                and not doi.startswith("10.48550/arxiv.")}
+        arxiv_ids = {key for item in combined if (key := arxiv_key(unique[item].arxiv_id))}
+        if len(dois) > 1 or len(arxiv_ids) > 1:
+            return False
+        groups[a] = combined
+        del groups[b]
+        for identity in combined:
+            representatives[identity] = a
+        return True
+
     for members in (members for _, members in sorted(by_alias.items())):
         for left, right in combinations(members, 2):
-            a, b = sorted((representatives[left], representatives[right]))
-            if a == b:
-                continue
-            combined = groups[a] | groups[b]
-            dois = {doi for key in combined if (doi := unique[key].doi)
-                    and not doi.startswith("10.48550/arxiv.")}
-            arxiv_ids = {key for item in combined if (key := arxiv_key(unique[item].arxiv_id))}
-            if len(dois) > 1 or len(arxiv_ids) > 1:
+            if not join(left, right):
                 ambiguous.add((left, right))
-                continue
-            groups[a] = combined
-            del groups[b]
-            for identity in combined:
-                representatives[identity] = a
 
-    for members in by_title.values():
+    # RD-05 (amended 2026-12-11): an exact normalized title with exactly the same set of author
+    # surnames is one work (for example a CORE copy without DOI of an arXiv paper), unless the
+    # identifiers conflict. A title match with other or missing authors is only flagged.
+    for title, members in sorted(by_title.items()):
         for left, right in combinations(members, 2):
-            if representatives[left] != representatives[right]:
+            if representatives[left] == representatives[right]:
+                continue
+            names = author_key(unique[left])
+            if not (names and names == author_key(unique[right]) and join(left, right)):
                 ambiguous.add((left, right))
 
     result = []
