@@ -112,8 +112,14 @@ class AcquisitionService:
         versions = sorted(study.versions, key=lambda record: record.version_id != study.scored_version_id)
         failed_parse = None
         reason = "no_open_pdf"
+        tried = set()
         for record in versions:
             for location in _pdf_locations(record):
+                # Versions of one study often list the same repository link (four CORE records shared
+                # one PDF in a live run); the same bytes would fail or parse the same way again.
+                if location in tried:
+                    continue
+                tried.add(location)
                 if self.fetcher.clock() >= deadline:
                     return None
                 downloaded, reason = self._download(study.id, record.version_id, location, deadline)

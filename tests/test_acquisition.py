@@ -139,6 +139,21 @@ class AcquisitionTests(unittest.TestCase):
         self.assertEqual(len(calls), 4)
         self.assertEqual(original, self.service(lambda _: self.fail("replayed HTTP")).run(discovery, seconds=30))
 
+    def test_a_link_shared_by_several_versions_is_tried_once(self):
+        calls = []
+
+        def handler(request):
+            calls.append(request.url.path)
+            return httpx.Response(403)
+
+        shared = "https://paper.test/shared.pdf"
+        discovery = self.shortlist(ranked("copies", *(candidate(f"c{index}", url=shared, abstract="Abstract.")
+                                                      for index in range(4))))
+        result = self.service(handler).run(discovery, seconds=30)
+        self.assertEqual(calls, ["/shared.pdf"])
+        self.assertEqual((result.failed_fetches, result.outcomes[0].document.availability), (1, "abstract_only"))
+        self.assertEqual(result.outcomes[0].failure_reason, "http_403")
+
     def test_private_redirect_and_payload_bounds(self):
         def handler(request):
             if request.url.path == "/redirect":
