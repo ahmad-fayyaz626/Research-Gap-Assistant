@@ -1,0 +1,5 @@
+# Frozen Engine 3 datasets: their SHA-256 hashes are recorded over LF bytes
+# (specs/003-research-comparison/dataset-review.md), so checkouts must keep LF.
+evaluation/datasets/edge-latency-comparison-v1.json text eol=lf
+evaluation/datasets/engine3-normalization-labels-v1.json text eol=lf
+evaluation/datasets/engine3-scenarios-v1.json text eol=lf
