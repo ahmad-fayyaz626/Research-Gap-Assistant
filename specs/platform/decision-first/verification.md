@@ -241,3 +241,83 @@ The owner asked to fix every open problem and approved these changes:
 - A broad topic, as in this run, is expected to come out `not_novel`. A specific idea is needed to exercise gap candidates live.
 - CORE outputs that are not arXiv-sourced have not been observed live yet.
 - Indexing is CPU-bound (about 38 s).
+
+### 2026-12-11 · Live run 4 (full pipeline, committed code at 4094c0f)
+
+These are live-provider demonstrations, not controlled experiments.
+
+- **Setup.** New database `.local/live-df4-2026-12-11`, same public topic ("Early-exit neural networks for low-latency inference on edge devices", from 2020, English).
+- **Commands.**
+
+  ```powershell
+  .venv\Scripts\python -m research_gap.jobs.worker --database "$D/jobs.sqlite3" --discover --once
+  .venv\Scripts\python -m research_gap.gaps --database "$D/jobs.sqlite3" --session-id <s> --job-id <j> --storage "$D/sources" --vector-path "$D/vectors" --through decide
+  ```
+
+- **Engine 1.** 45.4 s; 5 provider calls and 1 Luna call (489 tokens).
+  - 75 records pooled, 61 studies resolved, 25 shortlisted; target met.
+  - 8 multi-version studies, 0 duplicate titles, 3 ambiguous pairs flagged.
+- **Screening.** 26.7 s, 3 Luna calls.
+  - 12 studies screened, 38 of 72 fields stated, 0 quote mismatches.
+  - 1 sentence reference withheld (`invalid_sentence_reference`).
+- **Acquisition.** 34.6 s. 3 of 3 full texts from 5 attempts; one HTTP 502 and one HTTP 403 were each recovered from another location.
+- **Index.** 29.7 s.
+- **Engine 3 compare.** 0.8 s.
+  - 25 rows: 37 `abstract_stated` cells and 37 abstract-tier edges.
+  - 72 cells `not_selected_for_screening`; 0 handoff discrepancies.
+- **Decision.** 11.0 s; 1 call (4,447 input and 484 output tokens).
+- **Verification.** 30.4 s; 2 calls (4,731 input and 1,363 output tokens).
+- **Total.** **183.9 s from discovery to decision; 7 Luna calls** (6 in the fast path, within the 15-call cap).
+- **Verdict.** `not_novel`, tier **`verified`**.
+  - Counterexample: "Early-Exit DNN Inference on HMPSoCs". It matches the purpose, mechanism and evaluation.
+  - Its targeted full-text check on `methods` was `verified` and `fully_supported`, with three quotes from pages 2–3.
+  - The final snapshot carries 1 `supported` cell and 1 verified edge.
+- **Observation.** The model's free-text `rationale` still says "abstract-tier evidence" because it was written before verification. The deterministic `evidence_tier` field (`verified`) is the authority.
+
+### 2026-12-11 · Live run 5 (a specific user idea, full pipeline)
+
+These are live-provider demonstrations, not controlled experiments.
+
+- **Setup.** New database `.local/live-df5-2026-12-11`. The idea: "Battery-aware early-exit neural networks that adapt their exit thresholds to the remaining battery energy of IoT devices" (from 2020, English). Same commands as run 4.
+- **Engine 1.** 54.5 s; 10 provider calls and 1 Luna call (507 tokens).
+  - 106 records pooled, 98 studies resolved, 25 shortlisted; target met.
+  - 3 multi-version studies; 1 ambiguous pair flagged.
+- **Screening.** 28.9 s; 3 calls.
+  - 12 studies screened, 39 of 72 fields stated, 0 quote mismatches.
+  - 2 sentence references withheld.
+- **Acquisition.** 26.4 s. 2 of 3 full texts: 6 studies tried with 9 attempts, 7 of which returned HTTP 403.
+  - Wiley and ACM refuse automated downloads.
+  - For CORE outputs that do not come from arXiv, the CORE API redirects to `core.ac.uk/download`, which also returns 403. This was first observed here.
+  - One study's 4 CORE versions shared one link, which was tried 4 times. **Fixed:** a study now tries each distinct link once; covered by `test_a_link_shared_by_several_versions_is_tried_once`.
+- **Index.** 35.9 s.
+- **Engine 3 compare.** 1.1 s. 39 `abstract_stated` cells and 39 abstract-tier edges; 0 handoff discrepancies.
+- **Decision.** 14.8 s, 1 call.
+- **Total.** **166.1 s from discovery to decision; 5 Luna calls.**
+- **Verdict.** `not_novel`, tier **`abstract`**.
+  - Counterexample: "Sustainable Edge Intelligence Through Energy-Aware Early Exiting" (energy-adaptive per-sample early exiting on a rechargeable, energy-harvesting edge device).
+  - The full-text check was `skipped` (`no_indexed_full_text`). The model's own rationale says the abstract does not establish that the policy adapts thresholds to the remaining battery energy.
+- **Why the decisive study had no full text.**
+  - Its only version is OpenAlex's published-version record. That record carries arXiv 2305.14094 and lists the arXiv PDF among its locations, but the PDF is not a published-version open-access location.
+  - DF-04 therefore never tried it. Attaching a preprint PDF to the published version would misattribute the document version, so changing this needs an owner decision.
+- **Offline suite after the fix.** 430 tests pass, 4 skipped.
+
+### 2026-12-11 · Live runs 6 to 9 (literature gaps, RD-12, same idea as run 5)
+
+These are live-provider demonstrations, not controlled experiments. Each run used a new database `.local/live-dfN-2026-12-11`, the run 5 idea and the run 4 commands.
+
+| Run | Total | Luna calls (screen, decision, checks, gaps) | Full text | Verdict | Literature gaps |
+| --- | --- | --- | --- | --- | --- |
+| 6 | 174.2 s | 4, 1, 0, 1 | 1 of 3 | `gap_tentative`, abstract | 0: one bogus signal from "The abstract states no explicit limitations." |
+| 7 | 219.2 s | 3, 1, 0, 4 | 1 of 3 | `gap_tentative`, abstract | 0: the support call lacked the cut-off quote sentence |
+| 8 | 243.3 s | 3, 1, 3, 8 | 3 of 3 | `gap_tentative`, abstract | **2 supported, author-reported gaps** |
+| 9 | 280.0 s | 4, 1, 7, 2 | 3 of 3 | `gap_tentative`, abstract | 0: no call left for reads; the one proposal was correctly rejected |
+
+- **RD-12.** Runs 6 and 7: the arXiv lookup timed out (run 7: HTTP 429). Runs 8 and 9: one request found all 9 IDs, and the decisive studies' arXiv PDFs (2305.14094, 2004.11293) were downloaded.
+- **Run 8 gaps** (both `author_reported`, `tentative`, verified tier, single-study):
+  1. The battery-aware early-exit study derives a threshold policy for a single exit and states that multiple exits are future work. Question: how should thresholds be set as a function of remaining battery energy when there are multiple exits?
+  2. ATM-Net names dynamic precision adjustment and dataset-specific exit optimisation as future work. Question: does jointly adapting exit thresholds and precision to battery energy improve the accuracy–energy trade-off?
+- **Run 9 verdict.** Candidate: energy availability already guides early exits, but adapting thresholds to remaining battery energy on battery-powered devices is not established. One check verified (`fully_supported`) that "the optimal EE policy has a threshold structure" for a given energy setting; one was partly supported; one study had no full text.
+- **Replay.** Run 8's replay made 10 new calls: verified on-demand answers joined the Engine 3 input, so a fresh snapshot differed and the decision was keyed afresh. **Fixed:** the runner pins its first snapshot per corpus (`fast_path` ledger plan) and reuses the stored snapshots. Run 9's replay: 0 new calls (14 before and after), identical verdict, candidates and gaps.
+- **Deferred: fetching the decisive paper's PDF after the decision.** `source_documents` has one document per study (primary key session, job, study). Turning a committed abstract document into full text would change a committed corpus snapshot. This needs a shared SQLite migration and an owner decision. RD-12 already obtains these PDFs at acquisition time in runs 8 and 9.
+- **Open.** The gaps stage only uses calls the decision leaves under the 15-call cap. When the checks use 7 to 8 calls (run 9), no limitation read is possible.
+- **Offline suite.** 447 tests pass, 4 skipped.
