@@ -12,7 +12,7 @@ Document processing connects [Engine 1's shortlist](../../001-research-discovery
 | --- | --- |
 | Python standard library | `ipaddress` and `socket.getaddrinfo` SSRF guards, `hashlib.sha256`, `os.replace` atomic file writes, `sqlite3` transactions, and test clocks. |
 | Pydantic | Validate `AcquisitionConfig`, `AcquisitionOutcome`, `CorpusSnapshot`, `PaperVersion`, and `SourceDocument` invariants at boundaries. |
-| HTTPX | Stream open-access downloads with `follow_redirects=False`, per-hop validation, independent timeouts, and deterministic `MockTransport` tests. |
+| HTTPX | Stream open-access downloads with `follow_redirects=False`, per-hop validation, independent timeouts, and deterministic `MockTransport` tests. CORE's public `core.ac.uk/download/<id>.pdf` links refuse automated clients (HTTP 403), so with `CORE_API_KEY` set they are read from `https://api.core.ac.uk/v3/outputs/<id>/download` (approved 2026-12-11). The key is sent only to that HTTPS host, never to a redirect target, never logged. |
 | PyMuPDF | Extract deterministic page text and block geometry. Use page layout to reconstruct two-column reading order and retain block offsets into the stored text. |
 | `unittest` | Run offline unit, SSRF/parser edge-case, SQLite migration, and crash-replay tests. |
 

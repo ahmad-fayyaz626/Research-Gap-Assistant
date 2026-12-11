@@ -105,3 +105,14 @@ python -m unittest discover -s tests -v
 - [ ] Tested commit/revision, exact commands, and pass/fail results recorded here.
 - [ ] `AcquisitionBatchResult` verified against `rag/` (`RG-T01`) and `understanding/` (`RU-T01`) handoff fixtures.
 - [ ] Limitations and optional live open-access fetch check outcome kept separate from the offline suite.
+
+### 2026-12-11 · CORE downloads through the CORE API
+
+- **Problem.** Every `core.ac.uk/download/<id>.pdf` link returned HTTP 403 to automated clients in the live runs, whatever the headers.
+- **Fix** (owner-approved). With `CORE_API_KEY`, `PdfFetcher` reads `https://api.core.ac.uk/v3/outputs/<id>/download`.
+  - The key goes only to that HTTPS host. It is never sent to a redirect target and never logged.
+  - CORE redirects arXiv-sourced outputs to the arXiv abstract page over plain HTTP. That redirect is mapped to the canonical keyless `https://arxiv.org/pdf/<id>`; every other downgrade stays blocked.
+  - The fast path (`python -m research_gap.gaps`) and the Engine 2 stage command pass the key. The standalone acquisition command and fixture mode do not.
+- **Tests.** `tests/test_acquisition.py::test_core_download_links_use_the_api_key_only_on_the_api_host`.
+- **Live.** Outputs 530230895, 618079184 and 587768131 now download as PDFs (2–5 s each).
+- **The fast path's `--fallback-pages 0`.** The layout re-parse added 0 characters on two live PDFs and cost about 40 s per PDF, so the fast path skips it. The standalone command keeps 8.

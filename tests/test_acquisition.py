@@ -159,6 +159,50 @@ class AcquisitionTests(unittest.TestCase):
             fetcher.fetch("https://public.test/large", fetcher.clock() + 5)
         self.assertFalse(self.config.storage_root.exists())
 
+    def test_core_download_links_use_the_api_key_only_on_the_api_host(self):
+        seen = []
+
+        def handler(request):
+            seen.append((request.headers["Host"], request.url.path, request.headers.get("Authorization")))
+            if request.headers["Host"] == "api.core.ac.uk" and request.url.path.endswith("/7/download"):
+                return httpx.Response(302, headers={"Location": "https://files.example.org/7.pdf"})
+            return httpx.Response(200, headers={"Content-Type": "application/pdf"}, content=b"%PDF-1.7 body")
+
+        def fetcher(key):
+            return PdfFetcher(self.config, transport=httpx.MockTransport(handler), resolver=lambda *_: ("8.8.8.8",),
+                              core_key=key, wait=lambda _: None)
+
+        data, final = fetcher("secret").fetch("https://core.ac.uk/download/530230895.pdf", 1e12)
+        self.assertEqual(data[:5], b"%PDF-")
+        self.assertEqual(final, "https://api.core.ac.uk/v3/outputs/530230895/download")
+        self.assertEqual(seen[-1], ("api.core.ac.uk", "/v3/outputs/530230895/download", "Bearer secret"))
+        # A redirect to another host never carries the key.
+        fetcher("secret").fetch("https://core.ac.uk/download/pdf/7.pdf", 1e12)
+        self.assertEqual(seen[-2:], [("api.core.ac.uk", "/v3/outputs/7/download", "Bearer secret"),
+                                     ("files.example.org", "/7.pdf", None)])
+        # CORE answers arXiv-sourced outputs with an HTTP arXiv abstract page: follow the HTTPS PDF, keyless.
+        def arxiv_handler(request):
+            seen.append((request.headers["Host"], request.url.path, request.headers.get("Authorization")))
+            if request.headers["Host"] == "api.core.ac.uk":
+                return httpx.Response(302, headers={"Location": "http://arxiv.org/abs/2206.07269"})
+            return httpx.Response(200, headers={"Content-Type": "application/pdf"}, content=b"%PDF-1.7 body")
+
+        arxiv = PdfFetcher(self.config, transport=httpx.MockTransport(arxiv_handler),
+                           resolver=lambda *_: ("8.8.8.8",), core_key="secret", wait=lambda _: None)
+        self.assertEqual(arxiv.fetch("https://core.ac.uk/download/1.pdf", 1e12)[1], "https://arxiv.org/pdf/2206.07269")
+        self.assertEqual(seen[-1], ("arxiv.org", "/pdf/2206.07269", None))
+        # Any other HTTP downgrade is still blocked.
+        with self.assertRaisesRegex(FetchError, "blocked_redirect"):
+            PdfFetcher(self.config, resolver=lambda *_: ("8.8.8.8",), core_key="secret", wait=lambda _: None,
+                       transport=httpx.MockTransport(lambda r: httpx.Response(
+                           302, headers={"Location": "http://example.org/a.pdf"}))).fetch(
+                "https://core.ac.uk/download/2.pdf", 1e12)
+        # Without a key, or for any other link, the request is unchanged and unauthenticated.
+        fetcher(None).fetch("https://core.ac.uk/download/530230895.pdf", 1e12)
+        fetcher("secret").fetch("https://core.ac.uk/reader/530230895", 1e12)
+        self.assertEqual(seen[-2:], [("core.ac.uk", "/download/530230895.pdf", None),
+                                     ("core.ac.uk", "/reader/530230895", None)])
+
     def test_unresolved_reservation_is_visible_and_budgeted_on_restart(self):
         url = "https://paper.test/test.pdf"
         discovery = self.shortlist(ranked("paper", candidate("test", url=url)))

@@ -1,6 +1,8 @@
 """Bounded PDF transfers without proxy settings, cookies, or automatic redirects."""
 
 import ipaddress
+import os
+import re
 import socket
 from contextlib import closing
 from datetime import datetime, timezone
@@ -49,10 +51,42 @@ def _retry_delay(value: str) -> float:
             return 0
 
 
+CORE_API_HOST = "api.core.ac.uk"
+_CORE_DOWNLOAD = re.compile(r"/download/(?:pdf/)?(\d{1,12})\.pdf")
+
+
+def core_download_key() -> str | None:
+    """The CORE API key from the environment (loaded from `.env` by the caller), or None."""
+    return os.environ.get("CORE_API_KEY", "").strip() or None
+
+
+def core_api_location(url: httpx.URL) -> httpx.URL | None:
+    """CORE's public `core.ac.uk/download/<id>.pdf` links refuse automated clients (HTTP 403 in the
+    2026-12-11 live runs). With an API key the same output is read from CORE's API."""
+    if url.host not in {"core.ac.uk", "www.core.ac.uk"}:
+        return None
+    match = _CORE_DOWNLOAD.fullmatch(url.path)
+    return httpx.URL(f"https://{CORE_API_HOST}/v3/outputs/{match.group(1)}/download") if match else None
+
+
+_ARXIV_ABSTRACT = re.compile(r"/abs/((?:[a-z.-]+/)?\d{4,7}(?:\.\d{4,5})?(?:v\d+)?)")
+
+
+def core_arxiv_pdf(origin: httpx.URL, target: httpx.URL) -> httpx.URL | None:
+    """CORE's API answers an arXiv-sourced output with a redirect to the arXiv abstract page, over
+    plain HTTP (2026-12-11 live check). Follow arXiv's canonical HTTPS PDF route instead."""
+    if origin.host != CORE_API_HOST or target.host not in {"arxiv.org", "www.arxiv.org", "export.arxiv.org"}:
+        return None
+    match = _ARXIV_ABSTRACT.fullmatch(target.path)
+    return httpx.URL(f"https://arxiv.org/pdf/{match.group(1)}") if match else None
+
+
 class PdfFetcher:
     def __init__(self, config: AcquisitionConfig, *, transport=None, resolver=resolve_host,
-                 clock=monotonic, wait=sleep):
+                 clock=monotonic, wait=sleep, core_key: str | None = None):
         self.config = config
+        # Sent only to CORE's API host, never to a redirect target on another host, never logged.
+        self._core_key = core_key
         self.transport = transport
         self.resolver = resolver
         self.clock = clock
@@ -65,6 +99,8 @@ class PdfFetcher:
         except httpx.InvalidURL as error:
             raise FetchError("blocked_url") from error
         deadline = min(deadline, self.clock() + self.config.timeout_seconds)
+        if self._core_key and (api := core_api_location(url)) is not None:
+            url = api
         try:
             # Each hop opens a fresh connection. An IP shared by different virtual hosts
             # cannot reuse a TLS connection authenticated for another host.
@@ -81,10 +117,12 @@ class PdfFetcher:
                 with httpx.Client(transport=self.transport, trust_env=False) as client:
                     # Connect to the checked address, while TLS and HTTP still identify
                     # the original host. This avoids a second DNS lookup at connect time.
+                    headers = {"Host": url.netloc.decode("ascii"), "Accept": "application/pdf",
+                               "Accept-Encoding": "identity", "User-Agent": "ResearchGapAssistant/0.1"}
+                    if self._core_key and url.scheme == "https" and url.host == CORE_API_HOST:
+                        headers["Authorization"] = f"Bearer {self._core_key}"
                     request = client.build_request(
-                        "GET", url.copy_with(host=ip),
-                        headers={"Host": url.netloc.decode("ascii"), "Accept": "application/pdf",
-                                 "Accept-Encoding": "identity", "User-Agent": "ResearchGapAssistant/0.1"},
+                        "GET", url.copy_with(host=ip), headers=headers,
                         timeout=max(0.001, deadline - self.clock()),
                         extensions={"sni_hostname": url.raw_host.decode("ascii")},
                     )
@@ -95,6 +133,7 @@ class PdfFetcher:
                             if not target or hop == self.config.max_redirects:
                                 raise FetchError("redirect_limit")
                             redirected = url.join(target)
+                            redirected = core_arxiv_pdf(url, redirected) or redirected
                             if url.scheme == "https" and redirected.scheme != "https":
                                 raise FetchError("blocked_redirect")
                             url = redirected
