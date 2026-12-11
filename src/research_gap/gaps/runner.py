@@ -1,0 +1,158 @@
+"""The decision-first fast path (DF-08): one command from a completed discovery job to a decision.
+
+Stages, each replay-safe and reported as it completes:
+
+1. screen   — the top 12 studies by rank, sentence-reference screening, up to 5 calls in flight.
+2. acquire  — PDFs tried for the top-ranked screened studies, in rank order, until 3 full texts
+              exist (at most 6 tried); every other study is committed from its abstract.
+3. index    — local parsing and embedding of the acquired documents (no model calls).
+4. compare  — the Engine 3 snapshot, with abstract statements as a labelled tier (no model calls).
+5. decide   — one reasoner call, validation, targeted full-text checks (at most 8 calls), and a
+              rebuilt snapshot when a check ran.
+"""
+
+from dataclasses import dataclass
+from time import monotonic
+from typing import Callable
+
+from ..acquisition.repository import AcquisitionRepository
+from ..comparison.engine import ComparisonEngine
+from ..comparison.engine2_adapter import load_comparison_input
+from ..jobs.worker import worker_slot
+from ..understanding.on_demand import EvidenceBudget, EvidenceRequest, investigate_paper
+from threading import Thread
+
+from ..acquisition.service import _pdf_locations
+from ..understanding.preliminary import run_preliminary_profiles
+from ..understanding.strategy_contracts import StrategySettings
+from .contracts import DecisionResult, StageUsage, VerificationCheck
+from .decide import make_decision
+
+SCREENED_STUDIES = 12
+FULL_TEXT_TARGET = 3
+FULL_TEXT_TRIES = 6
+DECISION_OUTPUT_TOKENS = 2500
+
+Progress = Callable[[str, dict], None]
+
+
+@dataclass
+class FastPathConfig:
+    screened: int = SCREENED_STUDIES
+    full_text_target: int = FULL_TEXT_TARGET
+    full_text_tries: int = FULL_TEXT_TRIES
+    acquisition_seconds: float = 240
+
+    def __post_init__(self):
+        if not 1 <= self.screened <= 25:
+            raise ValueError("screen 1 to 25 studies")
+        if not 0 <= self.full_text_target <= self.full_text_tries <= self.screened:
+            raise ValueError("the full-text target must not exceed the tries, nor the tries the screened studies")
+        if not self.acquisition_seconds > 0:
+            raise ValueError("acquisition needs a positive time budget")
+
+
+def decision_settings(settings: StrategySettings) -> StrategySettings:
+    """The reasoner returns up to three candidates in one reply, so it may use a larger output cap."""
+    return settings.model_copy(update={"output_tokens": max(settings.output_tokens, DECISION_OUTPUT_TOKENS)})
+
+
+@dataclass
+class Prepared:
+    """Stages 1-4: everything up to the Engine 3 snapshot (no decision call)."""
+    discovery: object
+    screening: object
+    screened: tuple[str, ...]
+    snapshot: object
+    data: object
+    timings: list
+    rebuild: Callable
+
+
+def full_text_tries(discovery, screened: tuple[str, ...], limit: int) -> tuple[str, ...]:
+    """Screened studies in rank order that have an open PDF location, at most `limit`. A study
+    without one would be an instant `no_open_pdf` and only use up a try (live run 2026-12-11)."""
+    chosen = set(screened)
+    ordered = sorted((study for study in discovery.selected if study.id in chosen),
+                     key=lambda study: (study.rank, study.id))
+    return tuple(study.id for study in ordered
+                 if any(_pdf_locations(record) for record in study.versions))[:limit]
+
+
+def prepare(*, repo: AcquisitionRepository, acquisition, index, model, settings: StrategySettings,
+            index_config_key: str, config: FastPathConfig = FastPathConfig(),
+            progress: Progress = lambda stage, detail: None, warm: Callable[[], None] | None = None) -> Prepared:
+    """`warm`, when given, runs in a background thread during screening and acquisition (for example
+    loading the local embedding model) and is joined before indexing."""
+    job = repo.jobs.view(repo.ids)
+    if job is None or job.status != "completed" or job.discovery is None:
+        raise ValueError("the fast path requires a completed discovery job")
+    discovery = job.discovery
+    timings: list[StageUsage] = []
+    warming = Thread(target=warm, daemon=True) if warm else None
+    if warming:
+        warming.start()
+
+    started = monotonic()
+    screening = run_preliminary_profiles(repo, model, settings, sentence_references=True, limit=config.screened)
+    timings.append(StageUsage(stage="screen", calls=screening.usage.calls, input_tokens=screening.usage.input_tokens,
+                              output_tokens=screening.usage.output_tokens, seconds=round(monotonic() - started, 2)))
+    screened = tuple(sorted(paper.study_id for paper in screening.papers))
+    progress("screen", {"screened": len(screened), "unscreened": len(screening.unscreened_study_ids),
+                        "calls": screening.usage.calls, "seconds": timings[-1].seconds})
+
+    started = monotonic()
+    tries = full_text_tries(discovery, screened, config.full_text_tries)
+    batch = acquisition.run(discovery, seconds=config.acquisition_seconds, full_text_studies=tries,
+                            full_text_target=config.full_text_target)
+    if batch.time_limit_reached or batch.corpus is None:
+        raise ValueError("acquisition incomplete; resume the same job")
+    full_text = sorted(item.study_id for item in batch.outcomes if item.document.availability == "full_text")
+    timings.append(StageUsage(stage="acquire", seconds=round(monotonic() - started, 2)))
+    progress("acquire", {"full_text": full_text, "tried": list(tries), "corpus_id": batch.corpus.id,
+                         "seconds": timings[-1].seconds})
+
+    started = monotonic()
+    if warming:
+        warming.join()
+    with worker_slot(repo.jobs.path):
+        statuses = [index.index(outcome) for outcome in batch.outcomes]
+    timings.append(StageUsage(stage="index", seconds=round(monotonic() - started, 2)))
+    progress("index", {"indexed": sum(item.status == "indexed" for item in statuses),
+                       "seconds": timings[-1].seconds})
+
+    engine = ComparisonEngine()
+
+    def rebuild():
+        snapshot, _ = engine.run(repo, batch.corpus.id, index_config_key)
+        with worker_slot(repo.jobs.path):
+            data = load_comparison_input(repo, corpus_id=batch.corpus.id, index_config_key=index_config_key)
+        return snapshot, data
+
+    started = monotonic()
+    snapshot, data = rebuild()
+    timings.append(StageUsage(stage="compare", seconds=round(monotonic() - started, 2)))
+    progress("compare", {"snapshot_id": snapshot.snapshot_id, "rows": len(snapshot.matrix.rows),
+                         "seconds": timings[-1].seconds})
+    return Prepared(discovery, screening, screened, snapshot, data, timings, rebuild)
+
+
+def run_fast_path(*, repo: AcquisitionRepository, acquisition, index, model, settings: StrategySettings,
+                  index_config_key: str, config: FastPathConfig = FastPathConfig(),
+                  progress: Progress = lambda stage, detail: None,
+                  warm: Callable[[], None] | None = None) -> DecisionResult:
+    ready = prepare(repo=repo, acquisition=acquisition, index=index, model=model, settings=settings,
+                    index_config_key=index_config_key, config=config, progress=progress, warm=warm)
+
+    def investigate(check: VerificationCheck, calls: int):
+        request = EvidenceRequest(study_id=check.study_id, version_id=check.version_id, question=check.question,
+                                  field=check.field, budget=EvidenceBudget(max_calls=calls, max_iterations=1))
+        return investigate_paper(index, request, model, settings)
+
+    result = make_decision(repo=repo, idea=ready.discovery.idea, snapshot=ready.snapshot, data=ready.data,
+                           model=model, settings=decision_settings(settings), investigate=investigate,
+                           rebuild=ready.rebuild, screened=ready.screened,
+                           unscreened=ready.screening.unscreened_study_ids)
+    progress("decide", {"verdict": result.verdict, "tier": result.evidence_tier,
+                        "calls": sum(item.calls for item in result.stages)})
+    return result.model_copy(update={"stages": (*ready.timings, *result.stages)})

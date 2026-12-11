@@ -1,6 +1,6 @@
 # Engine 4 — verification and handoff
 
-**Status:** Planned. Implementation and tests have not run.
+**Status:** The approved decision-first Engine 4 (2026-12-11) is implemented in `src/research_gap/gaps/`. Its 14 offline tests pass, and its checks and run log are in the [decision-first verification](../platform/decision-first/verification.md). The proposal-and-revision design below is superseded where it conflicts. The live acceptance run has not run.
 
 ## How Engine 4 works
 

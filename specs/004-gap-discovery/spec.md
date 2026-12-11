@@ -1,6 +1,6 @@
 # 004 — Gap Discovery
 
-**Status:** Proposed for team review.
+**Status:** Proposed for team review. **Amended 2026-12-11:** the first implementation is decision-first. It returns one verdict for the idea (*not novel* with a quoted counterexample, up to three *gap candidates*, or *insufficient evidence*) and requests targeted on-demand verification of the decisive studies. The five-candidate synthesis below remains the later extension. [Decision-first specification](../platform/decision-first/spec.md)
 
 ## Start here
 
