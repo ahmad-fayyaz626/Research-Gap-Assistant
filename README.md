@@ -22,6 +22,8 @@ Engines 1–4 are implemented (2026-12-12). After a discovery job, one command r
 
 ### Start here as a teammate
 
+**New to the project?** Read the [developer guide and handover](DEVELOPER_GUIDE.md) first. It covers setup, running a live job, the code map, the rules, the spec-driven workflow with AI coding agents, and the ordered next work.
+
 1. Open the README on the shared `team/integration` branch. Read the [approved architecture](ARCHITECTURE.md) for the handoff between engines, the [roadmap](ROADMAP.md) for dependencies, and the [repository rules](AGENTS.md) before editing.
 2. Open your engine in the [spec index](specs/README.md). Read its `spec.md`, `plan.md`, `tasks.md`, and `verification.md`. Confirm the inputs you receive and the outputs the next teammate expects before starting implementation.
 3. Create your feature branch from the latest `team/integration`. Review shared contract and fixture changes together, then merge feature PRs into `team/integration` for combined testing. The tested integration branch goes to `main` through a separate PR.

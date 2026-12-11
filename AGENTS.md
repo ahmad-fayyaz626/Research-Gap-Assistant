@@ -2,6 +2,7 @@
 
 ## Before changing a module
 
+- Read [DEVELOPER_GUIDE.md](DEVELOPER_GUIDE.md) for the current status, run commands, code map, storage keys and the ordered next tasks. Work one task ID at a time through the spec → tests → code → `verification.md` loop described there.
 - Read [ARCHITECTURE.md](ARCHITECTURE.md) for approved behavior and [ROADMAP.md](ROADMAP.md) for dependencies. The original diagram ([image.png](image.png)) and blueprint ([Research_Gap_Assistant_Agentic_Architecture_v2.pdf](Research_Gap_Assistant_Agentic_Architecture_v2.pdf)) are design history; resolve conflicts using [ARCHITECTURE.md](ARCHITECTURE.md) and subsequent explicit project decisions.
 - Never start coding against a placeholder `README.md` alone. Before implementing or modifying a module, ensure its folder under [specs/](specs/README.md) has a concise, accurate `spec.md`, `plan.md`, `tasks.md`, and `verification.md` checklist capturing observable outcomes, inputs/outputs, failure cases, and acceptance checks.
 - Seek project-owner approval before changing a major architecture decision, evidence policy, provider scope, or experimental control. Keep routine implementation choices within the module, and update the affected canonical document whenever a decision changes.
