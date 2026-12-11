@@ -202,7 +202,7 @@ def anchored_labels(claim: ClaimRecord, table: AliasTable) -> AnchoredLabels:
                 if anchor is None:
                     reason = "not_in_cited_span"
         if reason:
-            rejected.append(f"label_unanchored:{claim.claim_id}:{qualifier.name}:{reason}")
+            rejected.append(f"unanchored_label:{claim.claim_id}:{qualifier.name}:{reason}")
             continue
         labels.append(NormalizedLabel(
             label_id=stable_key("label", claim.claim_id, qualifier.name, qualifier.value),

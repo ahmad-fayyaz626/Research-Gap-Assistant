@@ -102,4 +102,9 @@ Study, document, claim, request and passage IDs are stored verbatim. With these 
 - Every frozen matrix expectation reproduces exactly: both `edge-latency-comparison-v1` corpora, and all 23 scenarios through every loader each one lists. Where both loaders apply, they give the same matrix.
 - Scenario row expectations omit `original_values` on factual cells. The test derives them by the dataset's own `original_values` convention (claim values in claim order), not from engine output.
 - `sc20` expects `ambiguous_with` on rows, which the RC-T01a `MatrixRow` contract lacked. The field was added to Engine 3's contract; the dataset is unchanged.
-- **Open for RC-T04/RC-T06:** `sc22` lists the diagnostic `unanchored_label:sc22-methods:method`, but plan §7.2 (RC-T02) and the normalizer write `label_unanchored:sc22-methods:method:not_in_cited_span`. The dataset is frozen, so the snapshot diagnostic must be reconciled in code or by a plan amendment when snapshot diagnostics are built. "Include" will need to be defined as exact or prefix matching then.
+- **Resolved in RC-T04:** `sc22` lists the diagnostic `unanchored_label:sc22-methods:method`, but plan §7.2 (RC-T02) and the normalizer wrote `label_unanchored:sc22-methods:method:not_in_cited_span`. The frozen dataset wins: the normalizer now writes `unanchored_label:<claim>:<dimension>:<reason>`. A `diagnostics_include` entry matches a diagnostic exactly or as a `:`-delimited prefix, so the reason is kept.
+
+## Found in RC-T04 (no dataset change)
+
+- Every frozen edge list, node list (edge-latency), support count, listed label set (`sc21`–`sc23`) and `diagnostics_include` entry reproduces exactly, through every loader. No graph diagnostic appears in any frozen input.
+- No frozen record yields a `problem` + method + dataset combination, so `combination` counts are covered only by unit tests.

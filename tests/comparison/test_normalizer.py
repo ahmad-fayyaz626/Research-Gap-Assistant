@@ -282,7 +282,7 @@ class AnchoredLabelTests(unittest.TestCase):
                 result = anchored_labels(record, ALIAS_TABLE)
                 self.assertEqual(result.labels, ())
                 self.assertEqual(len(result.rejected), 1)
-                self.assertTrue(result.rejected[0].startswith("label_unanchored:c1:"))
+                self.assertTrue(result.rejected[0].startswith("unanchored_label:c1:"))
                 self.assertTrue(result.rejected[0].endswith(":" + reason.strip()))
 
     def test_unresolved_citation_cannot_anchor(self):
@@ -334,7 +334,7 @@ class AnchoredLabelTests(unittest.TestCase):
                                citations=[citation("p1", quote)])
         result = anchored_labels(record, ALIAS_TABLE)
         self.assertEqual(result.labels, ())
-        self.assertEqual(result.rejected, ("label_unanchored:c1:metric:not_in_cited_span",))
+        self.assertEqual(result.rejected, ("unanchored_label:c1:metric:not_in_cited_span",))
 
 
 class FrozenScenarioLabelTests(unittest.TestCase):
@@ -383,7 +383,7 @@ class FrozenScenarioLabelTests(unittest.TestCase):
         rejected = {scenario_id: [reason for result in labels.values() for reason in result.rejected]
                     for scenario_id, labels in self.labels.items()}
         self.assertEqual({key: value for key, value in rejected.items() if value},
-                         {"sc22-unanchored-label": ["label_unanchored:sc22-methods:method:not_in_cited_span"]})
+                         {"sc22-unanchored-label": ["unanchored_label:sc22-methods:method:not_in_cited_span"]})
 
     def test_rc02_alias_and_distinct_models(self):
         scenario_id = "sc21-alias-and-distinct-models"

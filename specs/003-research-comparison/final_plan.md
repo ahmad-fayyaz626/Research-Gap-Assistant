@@ -266,7 +266,7 @@ The initial entries cover the RC-02 acceptance pair (`Raspberry Pi 4B` → `Rasp
 - The occurrence must be a whole phrase. It may not touch a letter or digit, or a joiner (`- . , / × : @ _ + '` and dash variants) that continues into one. A label starting with a number may not follow a sign or decimal point, and a label ending in a digit may not be followed by `%`, `‰` or `°`.
 - Without these rules, `mAP@0.5` would anchor inside `mAP@0.5:0.95`, `Raspberry Pi 4` inside `Raspberry Pi 400`, `20 °C` inside `-20 °C`, and `BERT` inside `BERT-base`.
 - The cost is a recall miss for hyphenated suffixes: `ResNet-50-based` does not anchor `ResNet-50`.
-- A rejected label is reported as `label_unanchored:<claim>:<dimension>:<reason>`, with reason `empty_canonical`, `no_qualifier_clause` or `not_in_cited_span`.
+- A rejected label is reported as `unanchored_label:<claim>:<dimension>:<reason>` (renamed in RC-T04 to match the frozen `sc22` expectation `unanchored_label:sc22-methods:method`; a `diagnostics_include` entry matches a diagnostic exactly or as a `:`-delimited prefix), with reason `empty_canonical`, `no_qualifier_clause` or `not_in_cited_span`.
 
 **Amended (R1):** a claim's `subject` never becomes an entity. Subjects have no declared dimension; in the acceptance fixture they are "The benchmark" and "The study". The cost is that a method named only as a subject is missed, which is a recall miss (scenario `sc23`), never a false entity. Free-text values (`Extraction.value`, on-demand claims, findings, limitations and problem statements) are never parsed into entities.
 
@@ -356,6 +356,15 @@ The initial entries cover the RC-02 acceptance pair (`Raspberry Pi 4B` → `Rasp
 - `problem` uses `canonical_key(value)` of verified `problem` claims.
 - `combination` counts distinct studies with `supported` edges to a problem key, a method and a dataset.
 - Counting is always `len(set(study_id))`.
+
+**Amended in RC-T04** (gap-filling; no dataset expectation changed):
+- `edge_id = stable_key(session_id, job_id, corpus_id, relation, source_id, target_id, claim_id, *sorted(evidence_ids))`. The snapshot ID also depends on `config_digest`, so the scope parts stand in for it. Edges are stored per snapshot anyway.
+- `make_edge` is the only way to create an edge. It raises `EdgeRejected` (`claim_not_verified`, `no_evidence`, `unresolved_evidence` or `invalid_edge`). The builder logs `edge_rejected:<claim>:<target>:<reason>` and keeps sibling edges. The contracts already refuse such claims, so the gate is a second line of defence.
+- Claim edges are made for every verified claim, including duplicates and challenged negatives. Entity edges come from every unchallenged strategy C claim, including duplicates. Two versions give two edges, and the counts take distinct studies.
+- Nodes: one `study:` node per corpus study, with or without edges, plus each edge target. Entity nodes list the sorted raw labels that produced their edges; study and claim nodes have none.
+- `problem` counts include only unchallenged strategy C claims, because on-demand results carry no polarity. A `combination` key is `"<problem>|<method>|<dataset>"`; canonical keys never contain `|`.
+- Query helpers live on `EvidenceGraph`. `co_occurrence` counts distinct studies over supported edges, and `subgraph_for` returns a copy holding the studies, their edges and the nodes those edges reach.
+- `label_claims(input, table)` returns the labels of all verified claims and one `unanchored_label:…` diagnostic per rejected qualifier.
 
 ### 7.5 Conflicts (`conflicts.py`, Decision E)
 

@@ -1,6 +1,6 @@
 # Engine 3 — verification and handoff
 
-**Status:** RC-T00 (documentation), RC-T01a (contracts and schema), RC-T01b (frozen datasets, Engine 2 adapter, claim gate and seed) RC-T02 (normalizer; merge precision 1.000) and RC-T03 (matrix; golden matrix exact) are complete; see the run log.
+**Status:** RC-T00 (documentation), RC-T01a (contracts and schema), RC-T01b (frozen datasets, Engine 2 adapter, claim gate and seed) RC-T02 (normalizer; merge precision 1.000) RC-T03 (matrix; golden matrix exact) and RC-T04 (graph and counts; golden edges and counts exact) are complete; see the run log.
 
 The [final plan](final_plan.md) defines the accuracy evaluation (§9) and the definition of done (§12). This page records the checks, the gates, and every run.
 
@@ -344,6 +344,56 @@ Record each sign-off with name and date before merge. They do not block implemen
   - Row order is applied literally, so a metadata-only version that still has a profile reports the profile's `insufficient_evidence`, not `unavailable`. Both are unknown, and neither produces a fact.
   - A failed parse without a profile is `unavailable` even if the document has an abstract. `VersionInput` does not record abstract presence.
   - Open: the `sc22` diagnostic name (see [dataset-review.md](dataset-review.md#found-in-rc-t03-no-dataset-change)) is reconciled when snapshot diagnostics are built.
+
+### 2026-12-11 · RC-T04 setup · `networkx`
+
+- Commit `f224e52` holds RC-T03.
+- The owner asked for `networkx>=3.2,<4` to be added to `[project].dependencies` in `pyproject.toml`. It is a shared-file change.
+- Reinstalled with `.venv\Scripts\python -m pip install -e ".[acquisition,rag,discovery]"`. `import networkx` reports 3.7.
+- The team sign-off for the dependency (§1) is still to be recorded before merge.
+
+### 2026-12-11 · RC-T04 · Graph and counts
+
+- **Revision:** `f224e52` (RC-T03, committed) plus uncommitted changes:
+  - `src/research_gap/comparison/graph.py` (new);
+  - `tests/comparison/test_graph.py` (new);
+  - `pyproject.toml`, which adds `networkx` (shared file, changed at the owner's request);
+  - `normalizer.py` and `test_normalizer.py`, which rename the diagnostic to `unanchored_label:`.
+
+  No Engine 2 file changed.
+- **Engine 3 tests:** same command as RC-T01b. Result: `Ran 181 tests`, `OK` (25 of them in `test_graph.py`).
+- **Full offline suite:** same command as RC-T01b. Result: `Ran 313 tests`, `FAILED (errors=2, skipped=4)`. The 2 errors are the baseline `ssl.SSLError` in `discovery.test_omniroute` (both subtests); every other test passed.
+- **Merge gate (RC-T04), golden edges and counts exact:**
+  - `edge-latency-comparison-v1`: in both corpora, the edge set (relation, source, target, claim, polarity, version, evidence), the node list and the support counts equal the frozen expectations. `latency` lists `benchmark` once although two versions give two edges. `expanded-v2` gives supported `[counterexample]` and explicit-negative `[benchmark]`.
+  - `engine3-scenarios-v1`: all 23 scenarios through every listed loader (29 runs) give the exact edge sets and support counts, and every `diagnostics_include` entry is present: `shortlisted_outside_corpus:outside` and `unanchored_label:sc22-methods:method`. Where listed (`sc21`–`sc23`), label sets are exact. `sc23`'s subject-only method stays a recall miss. No input produced a graph diagnostic.
+  - The NetworkX `MultiDiGraph` holds exactly the node table and the edge table, keyed by `edge_id`, with identical attributes.
+- **Unit tests:** only verified claims give edges; a rejected edge is logged and its siblings survive; each edge's evidence is every resolved citation of its claim; explicit-negative entity edges only in their own field; condition labels are never nodes; on-demand and challenged claims give claim edges only; relation by field; two versions count once; R13; `problem` and `combination` counts; ambiguous studies count separately; and the query helpers `studies_with`, `neighbors_of`, `co_occurrence` and `subgraph_for`.
+- **Fault injection** (in-memory source swaps). Every planted fault made tests fail; the number is how many:
+
+  | Planted fault | Failing tests |
+  |---|---|
+  | Unverified claims give edges | 8 |
+  | Edge gate skips the unresolved check | 1 |
+  | Field-match rule off | 10 |
+  | On-demand results give entity edges | 1 |
+  | Challenged negatives give entity edges | 3 |
+  | Condition labels become nodes | 20 |
+  | R13 off | 4 |
+  | A rejected edge aborts the build | 1 |
+  | Edge evidence from the first citation only | 1 |
+  | `problem` counts include on-demand results | 1 |
+  | Entity polarity forced to `supported` | 16 |
+  | `co_occurrence` counts versions, not studies | 1 |
+
+  The first fault-injection run found three gaps, all fixed by new tests:
+  - On-demand results never carry labels in the fixtures, and the edge contract hid the fault.
+  - No claim had two citations.
+  - My first co-occurrence mutant had no effect.
+- **Plan amendments** (final plan §7.2 and §7.4): the `unanchored_label:` name and the prefix rule for `diagnostics_include`, how `edge_id` is built, the edge gate and its diagnostic, the node set, the `problem` and `combination` count rules, and the query helpers.
+- **Remaining limitations:**
+  - No frozen record exercises a `combination` count.
+  - `EvidenceGraph` is built on demand from the tables and is not stored.
+  - The team sign-off for `networkx` is still open.
 
 ## Reproduce
 
