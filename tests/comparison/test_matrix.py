@@ -19,6 +19,8 @@ from research_gap.contracts import Extraction
 from research_gap.discovery.contracts import Record
 from research_gap.understanding.contracts import FIELDS, FieldEvidence
 
+from research_gap.comparison_evaluation import resolve_abstract_tokens
+
 from .builders import claim, span
 from .direct import edge_latency_input
 from .direct import direct_input
@@ -95,6 +97,7 @@ def expected_row(raw: dict, *, map_version, values: dict, default_cell) -> dict:
 
 
 def scenario_expectations(spec: dict, map_version) -> dict:
+    spec = resolve_abstract_tokens(spec, map_version)
     tiers = spec["expected"]["tiers"]
     fields, values, profiled = {}, {}, set()
     for study in spec["studies"]:
@@ -171,7 +174,7 @@ class GoldenMatrixTests(unittest.TestCase):
 
     def test_every_scenario_through_every_listed_loader(self):
         seeded = seeded_inputs()
-        scenarios = load_dataset("engine3-scenarios-v1")["scenarios"]
+        scenarios = load_dataset("engine3-scenarios-v2")["scenarios"]
         checked = set()
         for spec in scenarios:
             for loader in spec["loaders"]:
@@ -184,13 +187,13 @@ class GoldenMatrixTests(unittest.TestCase):
                     self.assert_rows(matrix, scenario_expectations(spec, mapping), context=f"{spec['id']}/{loader}")
                     self.assertEqual(unknown_summary(built, matrix).model_dump(), spec["expected"]["unknown_summary"])
                     checked.add((spec["id"], loader))
-        self.assertEqual(len({item[0] for item in checked}), 23)
+        self.assertEqual(len({item[0] for item in checked}), 24)
         self.assertEqual(len(checked), sum(len(spec["loaders"]) for spec in scenarios))
 
     def test_both_loaders_agree_on_shared_scenarios(self):
         """A scenario both loaders can hold gives the same matrix apart from Engine 2's version IDs."""
         seeded = seeded_inputs()
-        shared = [spec for spec in load_dataset("engine3-scenarios-v1")["scenarios"] if len(spec["loaders"]) > 1]
+        shared = [spec for spec in load_dataset("engine3-scenarios-v2")["scenarios"] if len(spec["loaders"]) > 1]
         self.assertGreaterEqual(len(shared), 5)
         for spec in shared:
             with self.subTest(scenario=spec["id"]):

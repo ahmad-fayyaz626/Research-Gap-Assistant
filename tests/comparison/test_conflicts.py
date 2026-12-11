@@ -59,7 +59,7 @@ class GoldenConflictTests(unittest.TestCase):
 
     def test_every_scenario_through_every_listed_loader(self):
         seeded = seeded_inputs()
-        scenarios = load_dataset("engine3-scenarios-v1")["scenarios"]
+        scenarios = load_dataset("engine3-scenarios-v2")["scenarios"]
         runs = 0
         for spec in scenarios:
             for loader in spec["loaders"]:
@@ -78,7 +78,7 @@ class GoldenConflictTests(unittest.TestCase):
         self.assertEqual(runs, sum(len(spec["loaders"]) for spec in scenarios))
 
     def test_median_inference_latency_vs_latency_gives_no_pair(self):
-        spec = next(item for item in load_dataset("engine3-scenarios-v1")["scenarios"] if item["id"].startswith("sc18"))
+        spec = next(item for item in load_dataset("engine3-scenarios-v2")["scenarios"] if item["id"].startswith("sc18"))
         self.assertEqual(conflicts_for(direct_input(spec)), ())
 
 

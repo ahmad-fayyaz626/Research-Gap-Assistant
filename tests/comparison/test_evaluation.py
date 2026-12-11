@@ -145,12 +145,12 @@ class NormalizationMetricTests(unittest.TestCase):
 
 class GapAggregationMetricTests(unittest.TestCase):
     def test_every_frozen_aggregation_case_is_scored(self):
-        self.assertEqual(harness.aggregation_metrics(load_dataset("engine3-scenarios-v1")), {"checked": 9, "wrong": []})
+        self.assertEqual(harness.aggregation_metrics(load_dataset("engine3-scenarios-v2")), {"checked": 9, "wrong": []})
 
     def test_a_wrong_aggregation_rule_is_caught(self):
         # "one verified study is enough" breaks R9: a gap resting on one study must stay tentative.
         with patch.object(harness, "aggregate_gap_support", lambda checks: "established"):
-            found = harness.aggregation_metrics(load_dataset("engine3-scenarios-v1"))
+            found = harness.aggregation_metrics(load_dataset("engine3-scenarios-v2"))
         self.assertIn("ga02", found["wrong"])
 
 
@@ -175,9 +175,9 @@ class FixtureSuiteTests(unittest.TestCase):
         self.assertEqual(len(self.result["gates"]), 17)
 
     def test_every_case_is_scored(self):
-        self.assertEqual(self.result["cases"], {"total": 31, "edge_latency_corpora": 2, "scenarios": 23,
-                                                "direct": 17, "engine2_seed": 14})
-        self.assertEqual(self.result["metrics"]["layer_2_golden_accuracy"]["gap_checks"]["checked"], 14)
+        self.assertEqual(self.result["cases"], {"total": 32, "edge_latency_corpora": 2, "scenarios": 24,
+                                                "direct": 17, "engine2_seed": 15})
+        self.assertEqual(self.result["metrics"]["layer_2_golden_accuracy"]["gap_checks"]["checked"], 20)
         self.assertEqual(self.result["metrics"]["layer_2_golden_accuracy"]["gap_aggregation"], {"checked": 9, "wrong": []})
 
     def test_known_limits_are_reported_not_hidden(self):

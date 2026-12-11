@@ -37,14 +37,14 @@ class InvariantTests(unittest.TestCase):
     def test_valid_inputs_have_no_violations(self):
         inputs = [edge_latency_input(corpus) for corpus in ("starting-v1", "expanded-v2")]
         seeded = seeded_inputs()
-        for spec in load_dataset("engine3-scenarios-v1")["scenarios"]:
+        for spec in load_dataset("engine3-scenarios-v2")["scenarios"]:
             inputs += [seeded[spec["id"]][1] if loader == "engine2_seed" else direct_input(spec)
                        for loader in spec["loaders"]]
         engine = ComparisonEngine()
         for data in inputs:
             with self.subTest(corpus=data.corpus_id):
                 self.assertEqual(violations(engine.assemble(data), data, ALIAS_TABLE), [])
-        self.assertEqual(len(inputs), 31)
+        self.assertEqual(len(inputs), 32)
 
     def test_inv01_edge_from_an_unverified_claim_or_with_other_evidence(self):
         self.assertViolation(self.edge_update(claim_id=self.unverified), "INV-01:edge_claim_not_verified")

@@ -20,7 +20,7 @@ from .matrix import MATRIX_REVISION, build_matrix, unknown_summary
 from .normalizer import NORMALIZER_REVISION, DisabledNormalizer, LabelNormalizer
 from .repository import ComparisonRepository
 
-COMPARISON_REVISION = "comparison-v1"
+COMPARISON_REVISION = "comparison-v2"
 
 
 def config_digest(table: AliasTable, normalizer: LabelNormalizer) -> str:

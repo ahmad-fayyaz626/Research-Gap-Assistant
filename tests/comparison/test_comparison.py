@@ -160,7 +160,7 @@ class SeededRoundTripTests(unittest.TestCase):
     def test_every_seeded_scenario_builds_and_replays(self):
         with TemporaryDirectory(ignore_cleanup_errors=True) as directory:
             built = 0
-            for spec in load_dataset("engine3-scenarios-v1")["scenarios"]:
+            for spec in load_dataset("engine3-scenarios-v2")["scenarios"]:
                 if "engine2_seed" not in spec["loaders"]:
                     continue
                 with self.subTest(scenario=spec["id"]):
@@ -171,7 +171,7 @@ class SeededRoundTripTests(unittest.TestCase):
                                                               job.index_config_key), first)
                     self.assertEqual(digest(job.database), before)
                     built += 1
-            self.assertEqual(built, 14)
+            self.assertEqual(built, 15)
 
 
 class CliTests(EngineTestCase):

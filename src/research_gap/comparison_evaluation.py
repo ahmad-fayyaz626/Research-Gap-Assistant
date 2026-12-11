@@ -35,7 +35,7 @@ from time import perf_counter
 import unicodedata
 from unittest.mock import patch
 
-from .acquisition.repository import AcquisitionRepository
+from .acquisition.repository import AcquisitionRepository, stable_key
 from .comparison import engine as engine_module
 from .comparison.aliases import ALIAS_TABLE, ALIAS_TABLE_V1, AliasEntry, AliasTable, AliasTableError, load_alias_table
 from .comparison.engine import ComparisonEngine
@@ -49,12 +49,14 @@ from .jobs.contracts import JobIds, SubmitResearch
 from .jobs.repository import JobRepository
 from .understanding.contracts import FIELDS
 
-HARNESS_REVISION = "engine3-evaluation-v1"
+HARNESS_REVISION = "engine3-evaluation-v2"
 ROOT = Path(__file__).resolve().parents[2]
 DATASETS = ROOT / "evaluation" / "datasets"
-DATASET_IDS = ("edge-latency-comparison-v1", "engine3-scenarios-v1", "engine3-normalization-labels-v1")
+SCENARIOS = "engine3-scenarios-v2"
+DATASET_IDS = ("edge-latency-comparison-v1", SCENARIOS, "engine3-normalization-labels-v1")
 EDGE_LATENCY_CORPORA = ("starting-v1", "expanded-v2")
 FACTUAL = frozenset(("supported", "explicit_negative"))
+ABSTRACT = "abstract_stated"
 CONFLICT_FIELDS = ("kind", "dimension", "normalized_context", "study_a", "version_a", "claim_a", "evidence_a",
                    "study_b", "version_b", "claim_b", "evidence_b", "contradiction_asserted", "requires_review",
                    "context_complete")
@@ -135,6 +137,7 @@ def edge_latency_expected(dataset: dict, corpus: str, data) -> dict:
 
 
 def scenario_expected(spec: dict, map_version) -> dict:
+    spec = resolve_abstract_tokens(spec, map_version)
     expected = spec["expected"]
     result = {
         "rows": scenario_rows(spec, map_version),
@@ -163,7 +166,7 @@ def direct_cases(seed, direct) -> list[Case]:
         data = direct.edge_latency_input(corpus)
         cases.append(Case(f"edge-latency-comparison-v1:{corpus}/direct", "direct", data,
                           edge_latency_expected(dataset, corpus, data), same))
-    for spec in seed.load_dataset("engine3-scenarios-v1")["scenarios"]:
+    for spec in seed.load_dataset(SCENARIOS)["scenarios"]:
         if "direct" in spec["loaders"]:
             cases.append(Case(f"{spec['id']}/direct", "direct", direct.direct_input(spec),
                               scenario_expected(spec, same), same))
@@ -173,7 +176,7 @@ def direct_cases(seed, direct) -> list[Case]:
 def seeded_cases(seed, directory: Path) -> list[Case]:
     """Each Engine 2-shaped scenario seeded into its own pristine database and read by the adapter."""
     cases = []
-    for spec in seed.load_dataset("engine3-scenarios-v1")["scenarios"]:
+    for spec in seed.load_dataset(SCENARIOS)["scenarios"]:
         if "engine2_seed" not in spec["loaders"]:
             continue
         job = seed.seed_scenario(directory / f"{spec['id']}.sqlite", spec)
@@ -185,12 +188,42 @@ def seeded_cases(seed, directory: Path) -> list[Case]:
 
 # --- expected outputs, expanded from the dataset conventions -------------------------------------
 
+_ABSTRACT_TOKEN = re.compile(r"abstract@(?P<study>[^/]+)/(?P<version>[^:]+):(?P<start>\d+):(?P<end>\d+)")
+
+
+def resolve_abstract_tokens(spec: dict, map_version) -> dict:
+    """Dataset convention `abstract_evidence` (engine3-scenarios-v2): an evidence entry
+    `abstract@<study>/<version>:<start>:<end>` stands for the adapter's identity of that span of the
+    version's abstract. Returns a copy of the scenario with every token replaced."""
+    abstracts = {(study["study_id"], version["version_id"]): version.get("abstract")
+                 for study in spec["studies"] for version in study["versions"]}
+
+    def resolve(value):
+        if isinstance(value, str):
+            match = _ABSTRACT_TOKEN.fullmatch(value)
+            if match is None:
+                return value
+            abstract = abstracts[(match["study"], match["version"])]
+            return stable_key("abstract-span", match["study"], map_version(match["version"]),
+                              sha256(abstract.encode()).hexdigest(), int(match["start"]), int(match["end"]))
+        if isinstance(value, list):
+            return [resolve(item) for item in value]
+        if isinstance(value, dict):
+            return {key: resolve(item) for key, item in value.items()}
+        return value
+
+    return {**spec, "expected": resolve(spec["expected"])}
+
+
 def expected_edge(raw, map_version) -> tuple:
+    """An edge is [relation, source, target, claim_id, polarity, version, evidence] with an optional
+    eighth element, its tier (default `verified`)."""
     if isinstance(raw, dict):
         raw = [raw["relation"], raw["source"], raw["target"], raw["claim_id"], raw["polarity"], raw["version_id"],
-               raw["evidence_ids"]]
-    relation, source, target, claim_id, polarity, version, evidence = raw
-    return (relation, source, target, claim_id, polarity, map_version(version), tuple(evidence))
+               raw["evidence_ids"], raw.get("tier", "verified")]
+    relation, source, target, claim_id, polarity, version, evidence, *tier = raw
+    return (relation, source, target, claim_id, polarity, map_version(version), tuple(evidence),
+            tier[0] if tier else "verified")
 
 
 def expected_count(raw) -> tuple:
@@ -308,7 +341,7 @@ def actual_row(row) -> dict:
 
 def edge_tuple(edge) -> tuple:
     return (edge.relation, edge.source_id, edge.target_id, edge.claim_id, edge.polarity, edge.version_id,
-            tuple(edge.evidence_ids))
+            tuple(edge.evidence_ids), edge.tier)
 
 
 def actual_conflict(pair) -> dict:
@@ -785,7 +818,7 @@ def summarize(scored: list[dict], normalization: dict, layer1: dict, aggregation
     l2 = metrics["layer_2_golden_accuracy"]
     l3 = metrics["layer_3_component_accuracy"]
     gates = {
-        "INV-01..INV-10 on every case": gate("0 violations", sum(map(len, violations_found.values())),
+        "INV-01..INV-11 on every case": gate("0 violations", sum(map(len, violations_found.values())),
                                              not violations_found),
         "replay determinism": gate("identical", layer1["determinism"]["differing_cases"],
                                    layer1["determinism"]["identical"] and not layer1["determinism"]["replays_that_wrote"]),
@@ -847,7 +880,7 @@ def run_fixtures() -> dict:
                   "immutability": immutability(seed, direct, directory),
                   "round_trip": commit_round_trips(cases, directory)}
     labels, _ = load_dataset("engine3-normalization-labels-v1")
-    frozen = load_dataset("engine3-scenarios-v1")[0]
+    frozen = load_dataset(SCENARIOS)[0]
     summary = summarize(scored, normalization_metrics(labels), layer1, aggregation_metrics(frozen))
     scenarios = frozen["scenarios"]
     return {

@@ -19,7 +19,7 @@ def snapshot_for(spec, loader):
 class GoldenGapCheckTests(unittest.TestCase):
     def test_every_frozen_gap_check(self):
         checked = 0
-        for spec in load_dataset("engine3-scenarios-v1")["scenarios"]:
+        for spec in load_dataset("engine3-scenarios-v2")["scenarios"]:
             for loader in spec["loaders"]:
                 snapshot, mapping = snapshot_for(spec, loader)
                 for item in spec["expected"].get("gap_checks", ()):
@@ -32,10 +32,10 @@ class GoldenGapCheckTests(unittest.TestCase):
                         else:
                             self.assertEqual(result.reason, item.get("reason"))
                         checked += 1
-        self.assertEqual(checked, 14)
+        self.assertEqual(checked, 20)
 
     def test_frozen_aggregation_cases(self):
-        for case in load_dataset("engine3-scenarios-v1")["gap_aggregation_cases"]:
+        for case in load_dataset("engine3-scenarios-v2")["gap_aggregation_cases"]:
             checks = [GapCheck(study_id=study, version_id=version, fields=("findings",), kind="hypothesis",
                                strength=strength,
                                validator="paper_handoff" if strength in {"verified_basis", "tentative"} else None,
@@ -49,7 +49,7 @@ class RoutingTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.edge = ComparisonEngine().assemble(edge_latency_input("expanded-v2"))
-        spec = next(item for item in load_dataset("engine3-scenarios-v1")["scenarios"] if item["id"].startswith("sc07"))
+        spec = next(item for item in load_dataset("engine3-scenarios-v2")["scenarios"] if item["id"].startswith("sc07"))
         cls.integrity = ComparisonEngine().assemble(seeded_inputs()[spec["id"]][1])
 
     def test_acquired_version_is_not_handoff_validated_and_cannot_establish(self):
@@ -88,14 +88,14 @@ class RoutingTests(unittest.TestCase):
 
     def test_claims_are_taken_from_the_requested_version_only(self):
         # sc02: quantnet-v1 has a verified methods claim; quantnet-v2 does not.
-        spec = next(item for item in load_dataset("engine3-scenarios-v1")["scenarios"] if item["id"].startswith("sc02"))
+        spec = next(item for item in load_dataset("engine3-scenarios-v2")["scenarios"] if item["id"].startswith("sc02"))
         snapshot = ComparisonEngine().assemble(direct_input(spec))
         result = gap_check(snapshot, "quantnet", "quantnet-v2", ("methods",), "hypothesis")
         self.assertEqual((result.strength, result.reason), ("rejected", "no_verified_claim_in_version:methods"))
 
     def test_challenged_negative_never_supports_scoped_absence_without_a_handoff(self):
         # sc09 without its handoff: Engine 3's own checks must still refuse the challenged negative.
-        spec = next(item for item in load_dataset("engine3-scenarios-v1")["scenarios"] if item["id"].startswith("sc09"))
+        spec = next(item for item in load_dataset("engine3-scenarios-v2")["scenarios"] if item["id"].startswith("sc09"))
         snapshot = ComparisonEngine().assemble(seeded_inputs()[spec["id"]][1]).model_copy(update={"handoffs": ()})
         version = engine2_version("energy-v1")
         self.assertTrue(any(item.challenged for row in snapshot.matrix.rows for item in row.cells["metrics"].claims))

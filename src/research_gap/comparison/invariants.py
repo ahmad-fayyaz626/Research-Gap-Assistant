@@ -8,7 +8,7 @@ from collections import defaultdict
 
 from ..understanding.contracts import FIELDS
 from .aliases import AliasTable
-from .contracts import FACTUAL_STATUSES, ComparisonInput, ComparisonSnapshot
+from .contracts import ABSTRACT_STATUS, FACTUAL_STATUSES, ComparisonInput, ComparisonSnapshot, abstract_claim_id
 from .normalizer import anchored_labels, canonical_key, number_tokens
 
 
@@ -28,8 +28,42 @@ def violations(snapshot: ComparisonSnapshot, data: ComparisonInput, table: Alias
     challenged = {item.claim_id for cell in factual.values() for item in cell.claims if item.challenged}
     duplicates = {item.claim_id for cell in factual.values() for item in cell.claims if item.duplicate_of}
 
+    # INV-11 (decision G): an abstract edge is the one edge of one abstract statement in an
+    # abstract_stated cell, re-derived here from the input: a resolved span of the scored version in a
+    # field without any verified claim.
+    eligible = {}
+    for study in data.studies:
+        scored = {item.version_id for item in study.versions if "scored" in item.roles}
+        verified_fields = {item.field for item in study.claims if item.tier == "verified"}
+        for item in study.observations:
+            if (item.version_id in scored and item.field not in verified_fields and item.span.resolved
+                    and item.span.kind == "abstract_span"):
+                eligible.setdefault((study.study_id, item.field), []).append(item)
+    cells = {(row.study_id, name): cell for row in snapshot.matrix.rows for name, cell in row.cells.items()}
+    abstract_edges = [edge for edge in snapshot.edges if edge.tier == "abstract"]
+    for (study_id, field), items in eligible.items():
+        cell = cells.get((study_id, field))
+        if cell is None or cell.status != ABSTRACT_STATUS:
+            found.append(f"INV-11:abstract_statement_not_shown:{study_id}:{field}")
+        for item in items:
+            match = [edge for edge in abstract_edges if edge.claim_id == abstract_claim_id(study_id, field)
+                     and edge.evidence_ids == (item.span.evidence_id,) and edge.version_id == item.version_id]
+            if len(match) != 1:
+                found.append(f"INV-11:abstract_edge_count:{study_id}:{field}:{len(match)}")
+    for edge in abstract_edges:
+        study_id, field = edge.study_id, edge.claim_id.rpartition(":")[2]
+        if (study_id, field) not in eligible or edge.corpus_id != data.corpus_id:
+            found.append(f"INV-11:abstract_edge_without_statement:{edge.edge_id}")
+    for (study_id, field), cell in cells.items():
+        if cell.status == ABSTRACT_STATUS and (study_id, field) not in eligible:
+            found.append(f"INV-11:abstract_cell_without_statement:{study_id}:{field}")
+        if cell.status == ABSTRACT_STATUS and (cell.claims or cell.normalized_labels):
+            found.append(f"INV-11:abstract_cell_carries_claims:{study_id}:{field}")
+
     # INV-01, INV-02, INV-03 (edges)
     for edge in snapshot.edges:
+        if edge.tier == "abstract":
+            continue
         claim = claims.get(edge.claim_id)
         if claim is None or edge.claim_id not in verified:
             found.append(f"INV-01:edge_claim_not_verified:{edge.edge_id}")
@@ -63,7 +97,7 @@ def violations(snapshot: ComparisonSnapshot, data: ComparisonInput, table: Alias
     expected = defaultdict(lambda: (set(), set()))
     for edge in snapshot.edges:
         kind, _, key = edge.target_id.partition(":")
-        if kind in ("method", "dataset", "metric"):
+        if kind in ("method", "dataset", "metric") and edge.tier == "verified":
             expected[(kind, key)][0 if edge.polarity == "supported" else 1].add(edge.study_id)
     problems = defaultdict(set)
     for claim_id in verified:
@@ -112,8 +146,8 @@ def violations(snapshot: ComparisonSnapshot, data: ComparisonInput, table: Alias
     # INV-09
     for row in snapshot.matrix.rows:
         for cell in row.cells.values():
-            if cell.status not in FACTUAL_STATUSES and (cell.claims or cell.evidence_ids or cell.original_values
-                                                         or cell.normalized_labels):
+            if cell.status not in FACTUAL_STATUSES and cell.status != ABSTRACT_STATUS and (
+                    cell.claims or cell.evidence_ids or cell.original_values or cell.normalized_labels):
                 found.append(f"INV-09:{row.study_id}:{cell.field}")
 
     # INV-10

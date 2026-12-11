@@ -207,7 +207,8 @@ def _observations(repo: AcquisitionRepository, paper: PreliminaryPaper | None,
 
 
 def _version(version_id: str, roles: tuple[str, ...], *, record: Record | None, document: _Document,
-             paper: PreliminaryPaper | None, handoff: PaperHandoff | None) -> VersionInput:
+             paper: PreliminaryPaper | None, handoff: PaperHandoff | None,
+             not_selected: bool = False) -> VersionInput:
     source = document.outcome
     if record is not None:
         values = dict(kind=version_kind(record), peer_reviewed=record.peer_reviewed, title=record.title)
@@ -229,9 +230,29 @@ def _version(version_id: str, roles: tuple[str, ...], *, record: Record | None, 
     if "scored" in roles:
         if paper is not None:
             values |= dict(screening_status=paper.status, screening_states=dict(paper.field_evidence))
+        elif not_selected:
+            # Decision-first DF-01: screening ran, but this study was outside the screened subset.
+            values["screening_status"] = "not_selected"
         if handoff is not None and handoff.version_id == version_id:
             values["handoff"] = handoff
     return VersionInput(version_id=version_id, roles=tuple(sorted(roles)), **values)
+
+
+def ambiguous_partners(discovery) -> dict[str, tuple[str, ...]]:
+    """Engine 1 records ambiguous matches as pairs of *version* identities (`core:...`,
+    `arxiv:...`); older fixtures use study IDs. Map both to shortlisted study IDs. A partner that is
+    not on the shortlist, or a pair inside one study, is dropped."""
+    owner = {study.id: study.id for study in discovery.selected}
+    for study in discovery.selected:
+        for record in study.versions:
+            owner.setdefault(record.version_id, study.id)
+    partners: dict[str, set[str]] = {}
+    for left, right in discovery.ambiguous_matches:
+        a, b = owner.get(left), owner.get(right)
+        if a and b and a != b:
+            partners.setdefault(a, set()).add(b)
+            partners.setdefault(b, set()).add(a)
+    return {study: tuple(sorted(items)) for study, items in partners.items()}
 
 
 def load_comparison_input(repo: AcquisitionRepository, *, corpus_id: str,
@@ -251,6 +272,8 @@ def load_comparison_input(repo: AcquisitionRepository, *, corpus_id: str,
         documents = {document_id: reader.document(document_id) for document_id in document_ids}
     selected = {study.id: study for study in discovery.selected}
     scored_papers = {(paper.study_id, paper.version_id): paper for paper in screening.papers} if screening else {}
+    not_selected = set(screening.unscreened_study_ids) if screening else set()
+    partners = ambiguous_partners(discovery)
     diagnostics: set[str] = set()
     studies, parts, corpus_studies = [], [], set()
     for document_id in document_ids:
@@ -280,11 +303,9 @@ def load_comparison_input(repo: AcquisitionRepository, *, corpus_id: str,
         roles = {scored_id: ["scored"]}
         roles.setdefault(acquired_id, []).append("acquired")
         versions = tuple(_version(version_id, tuple(names), record=records.get(version_id), document=document,
-                                  paper=paper, handoff=handoff)
+                                  paper=paper, handoff=handoff, not_selected=study_id in not_selected)
                          for version_id, names in sorted(roles.items()))
-        ambiguous = sorted({b for a, b in discovery.ambiguous_matches if a == study_id}
-                           | {a for a, b in discovery.ambiguous_matches if b == study_id})
-        studies.append(StudyInput(study_id=study_id, versions=versions, ambiguous_with=tuple(ambiguous),
+        studies.append(StudyInput(study_id=study_id, versions=versions, ambiguous_with=partners.get(study_id, ()),
                                   claims=claims, observations=_observations(repo, paper, diagnostics)))
         parts.append(_digest([document.raw_outcome, document.profile_payload or "absent",
                               sorted(_hash_text(payload) for payload, _ in document.on_demand),

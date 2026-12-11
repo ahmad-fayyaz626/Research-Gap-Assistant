@@ -14,6 +14,7 @@ The [Engine 2 developer handoff](../002-research-understanding/developer-guide.m
 | D | Snapshot identity | Snapshots are identified by `(session_id, job_id, corpus_id, input_digest, config_digest)` and never mutated (RC-07). |
 | E | Fixtures and conflicts | Acceptance uses the new frozen dataset `edge-latency-comparison-v1`. Conflicts carry a `kind` and never assert contradiction (RC-05). |
 | F | Gap checks across versions | Evidence from an acquired version that differs from the scored version is `not_handoff_validated` and cannot establish a gap. |
+| G | Abstract tier (decision-first, approved 2026-12-11) | A screening observation of the scored version whose abstract span resolves becomes an `abstract_stated` cell when the field has no verified claim, with a claim node and an edge marked `tier="abstract"`. It never produces labels, entity edges, support counts, conflict sides or an established gap. Acceptance moves to frozen `-v2` datasets; `-v1` stays unchanged. [Decision-first specification](../platform/decision-first/spec.md) |
 | R1–R15 | Clarifications made when the datasets were frozen ([dataset-review.md](dataset-review.md)) | Entity labels come only from qualifiers. `canonical_key` keeps signs, exponents and comparison symbols. A challenged negative never headlines a cell or counts. A study with positive evidence for a key is not also counted as negative for it. A field with a handoff discrepancy cannot support a gap. Engine 3 checks requests on non-scored versions and can reject them. |
 
 ## Start here
@@ -64,7 +65,7 @@ This feature delivers the comparison half of Milestone 6 in the [roadmap](../../
 
 ## Acceptance criteria
 
-Exercise these cases offline with the frozen dataset `edge-latency-comparison-v1` (derived from `edge-latency-v1`, which stays unchanged), the labeled sets `engine3-normalization-labels-v1` and `engine3-scenarios-v1`, Engine 2-shaped SQLite fixtures built through Engine 2's own write paths, a fake normalizer proposer, and a temporary SQLite database. Expected outputs are hand-written and frozen before the code that produces them.
+Exercise these cases offline with the frozen dataset `edge-latency-comparison-v1` (derived from `edge-latency-v1`, which stays unchanged), the labeled sets `engine3-normalization-labels-v1` and `engine3-scenarios-v2` (decision G; `-v1` is kept unchanged), Engine 2-shaped SQLite fixtures built through Engine 2's own write paths, a fake normalizer proposer, and a temporary SQLite database. Expected outputs are hand-written and frozen before the code that produces them.
 
 The fixture's two analyzed versions of `benchmark` are synthetic: real Engine 2 analyzes one version per study per job. The `edge-latency-v1` extraction "Sample size" is mapped to the `datasets` field, and "Raspberry Pi 4 latency reported" to `metrics`.
 

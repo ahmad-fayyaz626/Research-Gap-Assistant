@@ -348,7 +348,7 @@ class FrozenScenarioLabelTests(unittest.TestCase):
         for scenario_id, (spec, loaded) in seeded_inputs().items():
             cls.specs[scenario_id] = spec
             cls.claims[scenario_id] = {item.claim_id: item for study in loaded.studies for item in study.claims}
-        for spec in load_dataset("engine3-scenarios-v1")["scenarios"]:
+        for spec in load_dataset("engine3-scenarios-v2")["scenarios"]:
             if spec["id"] not in cls.specs:
                 cls.specs[spec["id"]] = spec
                 cls.claims[spec["id"]] = direct_strategy_claims(spec)
@@ -359,7 +359,7 @@ class FrozenScenarioLabelTests(unittest.TestCase):
         return {f"{item.dimension}:{item.canonical}" for item in self.labels[scenario_id][claim_id].labels}
 
     def test_every_scenario_is_covered(self):
-        self.assertEqual(len(self.claims), 23)
+        self.assertEqual(len(self.claims), 24)
 
     def test_every_expected_entity_edge_has_an_anchored_label(self):
         for scenario_id, spec in self.specs.items():

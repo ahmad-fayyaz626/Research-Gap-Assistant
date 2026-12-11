@@ -207,7 +207,7 @@ class FrozenScenarioGateTests(TestCase):
     def test_direct_only_scenarios_gate_to_the_frozen_tiers(self):
         # Scenarios Engine 2 cannot store (several analyzed versions, partial parsing), gated
         # directly from clean citations. Integrity failures there need the RC-T07 loader.
-        direct = [spec for spec in load_dataset("engine3-scenarios-v1")["scenarios"]
+        direct = [spec for spec in load_dataset("engine3-scenarios-v2")["scenarios"]
                   if "engine2_seed" not in spec["loaders"]]
         self.assertEqual(len(direct), 9)
         for spec in direct:
@@ -217,7 +217,7 @@ class FrozenScenarioGateTests(TestCase):
                 self.assertEqual(tiers, spec["expected"].get("tiers", {}))
 
     def test_all_engine2_shaped_scenarios_are_covered(self):
-        self.assertEqual(len(self.results), 14)
+        self.assertEqual(len(self.results), 15)
 
     def test_tiers_and_reasons_match_the_frozen_expectations(self):
         for scenario_id, (spec, loaded) in self.results.items():

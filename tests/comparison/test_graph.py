@@ -13,6 +13,8 @@ from research_gap.comparison.contracts import ComparisonInput, NormalizedLabel, 
 from research_gap.comparison.graph import (EdgeRejected, EvidenceGraph, build_graph, label_claims,
                                            make_edge)
 
+from research_gap.comparison_evaluation import resolve_abstract_tokens
+
 from .builders import claim, span
 from .direct import direct_input, edge_latency_input
 from .seed import engine2_version, load_dataset, seeded_inputs
@@ -20,15 +22,16 @@ from .seed import engine2_version, load_dataset, seeded_inputs
 
 def edge_tuple(edge) -> tuple:
     return (edge.relation, edge.source_id, edge.target_id, edge.claim_id, edge.polarity, edge.version_id,
-            tuple(edge.evidence_ids))
+            tuple(edge.evidence_ids), edge.tier)
 
 
 def expected_edge(raw, map_version) -> tuple:
     if isinstance(raw, dict):
         raw = [raw["relation"], raw["source"], raw["target"], raw["claim_id"], raw["polarity"], raw["version_id"],
-               raw["evidence_ids"]]
-    relation, source, target, claim_id, polarity, version, evidence = raw
-    return (relation, source, target, claim_id, polarity, map_version(version), tuple(evidence))
+               raw["evidence_ids"], raw.get("tier", "verified")]
+    relation, source, target, claim_id, polarity, version, evidence, *tier = raw
+    return (relation, source, target, claim_id, polarity, map_version(version), tuple(evidence),
+            tier[0] if tier else "verified")
 
 
 def count_tuple(item) -> tuple:
@@ -86,7 +89,7 @@ class GoldenGraphTests(unittest.TestCase):
 
     def test_every_scenario_through_every_listed_loader(self):
         seeded = seeded_inputs()
-        scenarios = load_dataset("engine3-scenarios-v1")["scenarios"]
+        scenarios = load_dataset("engine3-scenarios-v2")["scenarios"]
         runs = 0
         for spec in scenarios:
             for loader in spec["loaders"]:
@@ -96,7 +99,7 @@ class GoldenGraphTests(unittest.TestCase):
                     else:
                         data, mapping = direct_input(spec), same
                     labels, graph = build(data)
-                    expected = spec["expected"]
+                    expected = resolve_abstract_tokens(spec, mapping)["expected"]
                     self.assertEqual(sorted(edge_tuple(item) for item in graph.edges),
                                      sorted(expected_edge(item, mapping) for item in expected["edges"]))
                     self.assertEqual([count_tuple(item) for item in graph.support_counts],
@@ -109,7 +112,7 @@ class GoldenGraphTests(unittest.TestCase):
         self.assertEqual(runs, sum(len(spec["loaders"]) for spec in scenarios))
 
     def test_expected_labels_are_exact_where_listed(self):
-        for spec in load_dataset("engine3-scenarios-v1")["scenarios"]:
+        for spec in load_dataset("engine3-scenarios-v2")["scenarios"]:
             if "labels" not in spec["expected"] or "direct" not in spec["loaders"]:
                 continue
             with self.subTest(scenario=spec["id"]):
@@ -121,7 +124,7 @@ class GoldenGraphTests(unittest.TestCase):
                 self.assertEqual(got, want)
 
     def test_known_recall_misses_stay_missed(self):
-        _, graph = build(direct_input(next(spec for spec in load_dataset("engine3-scenarios-v1")["scenarios"]
+        _, graph = build(direct_input(next(spec for spec in load_dataset("engine3-scenarios-v2")["scenarios"]
                                            if spec["id"].startswith("sc23"))))
         self.assertNotIn("method:mobilenetv 2", {item.target_id for item in graph.edges})
 

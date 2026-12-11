@@ -1,9 +1,13 @@
 """The evidence graph and distinct-study support counts (final plan §7.4).
 
-Every edge starts at a study and comes from one `verified` claim, carrying that claim's study,
-version, corpus and resolved citation IDs. Claim edges point at the claim itself. Entity edges
-point at an anchored method, dataset or metric label. Unknown cells, unverified and audit-only
-claims never produce an edge, so they can never produce a count either.
+Every factual edge starts at a study and comes from one `verified` claim, carrying that claim's
+study, version, corpus and resolved citation IDs. Claim edges point at the claim itself. Entity
+edges point at an anchored method, dataset or metric label. Unknown cells, unverified and
+audit-only claims never produce an edge, so they can never produce a count either.
+
+Decision G: each `abstract_stated` cell gives one edge per abstract statement, marked
+`tier="abstract"`, from the study to that statement's own claim node. Abstract edges never point at
+an entity and never enter a support count.
 """
 
 from collections import defaultdict
@@ -16,10 +20,13 @@ from pydantic import ValidationError
 from ..acquisition.repository import stable_key
 from .aliases import AliasTable
 from .claim_gate import challenged_negatives
-from .contracts import ClaimRecord, ComparisonInput, GraphEdge, GraphNode, NormalizedLabel, SupportCount
+from .contracts import (ClaimRecord, ComparisonInput, GraphEdge, GraphNode, NormalizedLabel, ScreeningObservation,
+                        SupportCount, abstract_claim_id)
+from .matrix import abstract_observations
 from .normalizer import anchored_labels, canonical_key
+from ..understanding.contracts import FIELDS
 
-GRAPH_REVISION = "graph-v1"
+GRAPH_REVISION = "graph-v2"
 FIELD_RELATION = {"problem": "ADDRESSES", "methods": "USES_METHOD", "datasets": "EVALUATED_ON",
                   "metrics": "MEASURES", "findings": "REPORTS_FINDING", "limitations": "REPORTS_LIMITATION"}
 DIMENSION_RELATION = {"method": "USES_METHOD", "dataset": "EVALUATED_ON", "metric": "MEASURES"}
@@ -80,6 +87,24 @@ def make_edge(scope: tuple[str, str, str], claim: ClaimRecord, relation: str, ta
         raise EdgeRejected("invalid_edge") from error
 
 
+def make_abstract_edge(scope: tuple[str, str, str], observation: ScreeningObservation) -> GraphEdge:
+    """The only way an abstract edge is created: from one resolved abstract span (decision G)."""
+    span = observation.span
+    if span.kind != "abstract_span" or not span.resolved:
+        raise EdgeRejected("abstract_span_unresolved")
+    claim_id = abstract_claim_id(observation.study_id, observation.field)
+    source_id, target_id = f"study:{observation.study_id}", f"claim:{claim_id}"
+    relation = FIELD_RELATION[observation.field]
+    try:
+        return GraphEdge(
+            edge_id=stable_key(*scope, "abstract", relation, source_id, target_id, span.evidence_id),
+            source_id=source_id, target_id=target_id, relation=relation, study_id=observation.study_id,
+            version_id=observation.version_id, corpus_id=scope[2], claim_id=claim_id, polarity="supported",
+            evidence_ids=(span.evidence_id,), tier="abstract")
+    except ValidationError as error:
+        raise EdgeRejected("invalid_edge") from error
+
+
 def _edges_for(claim: ClaimRecord, labels: list[NormalizedLabel], challenged: bool):
     """Yield (target_id, relation, polarity) for one verified claim, before validation."""
     polarity = claim.polarity or "supported"
@@ -97,6 +122,7 @@ def _edges_for(claim: ClaimRecord, labels: list[NormalizedLabel], challenged: bo
 def _support_counts(data: ComparisonInput, edges: tuple[GraphEdge, ...], challenged: frozenset[str],
                     claims: dict[str, ClaimRecord]) -> tuple[SupportCount, ...]:
     supported, negative = defaultdict(set), defaultdict(set)
+    edges = tuple(item for item in edges if item.tier == "verified")  # abstract edges never count
     for edge in edges:
         dimension, _, key = edge.target_id.partition(":")
         if dimension in ENTITY_DIMENSIONS:
@@ -157,6 +183,14 @@ def build_graph(data: ComparisonInput, labels: Iterable[NormalizedLabel] = ()) -
                 edges[edge.edge_id] = edge
                 raw_labels[target].update(item.raw for item in by_claim[claim.claim_id]
                                           if f"{item.dimension}:{item.canonical}" == target)
+        for field in FIELDS:
+            for observation in abstract_observations(study, field):
+                try:
+                    edge = make_abstract_edge(scope, observation)
+                except EdgeRejected as error:
+                    diagnostics.append(f"edge_rejected:{observation.study_id}:{field}:abstract:{error}")
+                    continue
+                edges[edge.edge_id] = edge
     ordered = tuple(edges[key] for key in sorted(edges))
     node_ids = {f"study:{study.study_id}" for study in data.studies} | {item.target_id for item in ordered}
     nodes = tuple(GraphNode(node_id=node, kind=node.partition(":")[0], canonical=node.partition(":")[2],

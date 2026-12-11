@@ -18,8 +18,14 @@ from ..understanding.strategy_contracts import Qualifier, Verdict
 
 Tier = Literal["verified", "unverified", "audit_only"]
 Polarity = Literal["supported", "explicit_negative"]
-CellStatus = Literal["supported", "explicit_negative", "unreported", "insufficient_evidence", "unavailable"]
+CellStatus = Literal["supported", "explicit_negative", "abstract_stated", "unreported", "insufficient_evidence",
+                     "unavailable"]
 FACTUAL_STATUSES: frozenset[str] = frozenset(("supported", "explicit_negative"))
+# Decision G (decision-first DF-05): a resolved abstract screening statement of the scored version,
+# shown as abstract evidence. It is neither factual nor unknown and never reaches labels, counts,
+# conflicts or an established gap.
+ABSTRACT_STATUS = "abstract_stated"
+EdgeTier = Literal["verified", "abstract"]
 UNKNOWN_STATUSES: frozenset[str] = frozenset(("unreported", "insufficient_evidence", "unavailable"))
 # `missing_record`: a citation whose stored record exists in neither evidence namespace. Its kind
 # cannot be known, so it is named as missing instead of guessed; it is never resolved.
@@ -33,6 +39,12 @@ Relation = Literal["ADDRESSES", "USES_METHOD", "EVALUATED_ON", "MEASURES", "REPO
 ConflictKind = Literal["coverage_contrast", "finding_polarity_opposition"]
 GapStrength = Literal["verified_basis", "tentative", "rejected", "not_handoff_validated"]
 CountDimension = Literal["method", "dataset", "metric", "problem", "combination"]
+
+
+def abstract_claim_id(study_id: str, field: str) -> str:
+    """The claim node of one field's abstract statement. A study has one scored version, so the
+    study and field identify it; the edge carries the exact version."""
+    return f"abstract:{study_id}:{field}"
 
 
 def snapshot_key(session_id: str, job_id: str, corpus_id: str, input_digest: str, config_digest: str) -> str:
@@ -174,7 +186,7 @@ class VersionInput(Contract):
     field_states: dict[ResearchField, FieldEvidence] = Field(default_factory=dict)
     extractions: dict[ResearchField, Extraction] = Field(default_factory=dict)
     # Abstract screening of this version (scored role). Kept apart from the profile labels.
-    screening_status: Literal["screened", "no_abstract", "unresolved"] | None = None
+    screening_status: Literal["screened", "no_abstract", "unresolved", "not_selected"] | None = None
     screening_states: dict[ResearchField, FieldEvidence] = Field(default_factory=dict)
     handoff: PaperHandoff | None = None
 
@@ -316,6 +328,19 @@ class MatrixCell(Contract):
         _unique((item.label_id for item in self.normalized_labels), "label")
         if any(item.field != self.field or item.study_id != self.study_id for item in self.observations):
             raise ValueError("an observation belongs to a different cell")
+        if self.status == ABSTRACT_STATUS:
+            if (self.claims or self.normalized_labels or self.challenged or self.cross_version_tension
+                    or self.examined_passage_ids or self.reason):
+                raise ValueError("an abstract cell carries only its abstract observations")
+            if not self.observations or self.evidence_level != "abstract":
+                raise ValueError("an abstract cell requires abstract observations")
+            if any(not item.span.resolved or item.version_id != self.version_id for item in self.observations):
+                raise ValueError("an abstract cell cites resolved spans of its own version")
+            if list(self.evidence_ids) != sorted({item.span.evidence_id for item in self.observations}):
+                raise ValueError("an abstract cell's evidence must equal its observations' spans")
+            if list(self.original_values) != [item.value for item in self.observations]:
+                raise ValueError("an abstract cell's values must equal its observations' values")
+            return self
         if self.status in FACTUAL_STATUSES:
             primaries = [item for item in self.claims if item.primary]
             if len(primaries) != 1:
@@ -417,12 +442,17 @@ class GraphEdge(Contract):
     claim_id: Text
     polarity: Polarity
     evidence_ids: tuple[Text, ...] = Field(min_length=1)
+    tier: EdgeTier = "verified"
 
     @model_validator(mode="after")
     def check_edge(self) -> Self:
         _sorted_unique(self.evidence_ids, "evidence_ids")
         if self.source_id != f"study:{self.study_id}":
             raise ValueError("a factual edge starts at its study node")
+        if (self.tier == "abstract") != self.claim_id.startswith("abstract:"):
+            raise ValueError("abstract claim identifiers are used by abstract edges only")
+        if self.tier == "abstract" and (self.polarity != "supported" or self.target_id != f"claim:{self.claim_id}"):
+            raise ValueError("an abstract edge is a supported edge to its own claim node")
         return self
 
 

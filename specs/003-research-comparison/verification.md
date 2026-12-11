@@ -555,6 +555,19 @@ Record each sign-off with name and date before merge. They do not block implemen
     ```
     It builds on a backup copy, so the source database is never written.
 
+### 2026-12-11 · Decision G · Abstract tier (decision-first DF-T3)
+
+- **Decision.** The owner approved decision G on 2026-12-11. See the [decision-first specification](../platform/decision-first/spec.md).
+- **Code.**
+  - New `abstract_stated` cells and abstract edges.
+  - INV-11.
+  - Revisions `matrix-v2`, `graph-v2`, `comparison-v2` and harness `engine3-evaluation-v2`.
+- **Dataset.** Acceptance moves to the frozen `engine3-scenarios-v2`, with `sc12` re-derived and `sc24-abstract-tier` added; `-v1` is unchanged.
+- **Results.**
+  - 268 Engine 3 tests pass.
+  - The fixture evaluation passes all 17 gates on 32 cases.
+  - Details are in the [decision-first run log](../platform/decision-first/verification.md#2026-12-11--df-t3--engine-3-abstract-tier-offline).
+
 ## Reproduce
 
 ```powershell
@@ -579,3 +592,11 @@ python -m research_gap.comparison_evaluation --suite fixtures --output evaluatio
   - live corpus advancement through Engine 5 is unverified;
   - acquired-version evidence is not handoff-validated;
   - Engine 3 accuracy is bounded by Engine 2's model verifier.
+
+### 2026-12-11 · Live-data fixes in the Engine 2 adapter and matrix
+
+- **`ambiguous_with` was empty on live data.**
+  - Engine 1 records ambiguous matches as version-ID pairs; the adapter compared them with study IDs. The test seed used study IDs, which hid the bug.
+  - The new `ambiguous_partners` maps both forms to shortlisted study IDs, and drops pairs whose partner is not on the shortlist or that fall inside one study.
+- **Studies outside the decision-first screening subset.** They now have screening status `not_selected` and reason `not_selected_for_screening`, instead of `screening_not_run`. Frozen scenario expectations are unchanged, because no frozen scenario has an unscreened study.
+- **Tests.** `tests/comparison/test_abstract_tier.py::LiveDataRegressionTests`. Engine 3: 270 tests pass. Fixture evaluation: all 17 gates pass on 32 cases.

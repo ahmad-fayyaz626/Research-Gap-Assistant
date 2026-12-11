@@ -58,7 +58,7 @@ def load_dataset(name: str) -> dict:
 
 
 def scenario(scenario_id: str) -> dict:
-    return next(item for item in load_dataset("engine3-scenarios-v1")["scenarios"] if item["id"] == scenario_id)
+    return next(item for item in load_dataset("engine3-scenarios-v2")["scenarios"] if item["id"] == scenario_id)
 
 
 def engine2_version(version_id: str) -> str:
@@ -393,7 +393,7 @@ def seeded_inputs() -> dict:
 
         _SEEDED_DIRECTORY = TemporaryDirectory(ignore_cleanup_errors=True)
         seeded = {}
-        for spec in load_dataset("engine3-scenarios-v1")["scenarios"]:
+        for spec in load_dataset("engine3-scenarios-v2")["scenarios"]:
             if "engine2_seed" in spec["loaders"]:
                 job = seed_scenario(Path(_SEEDED_DIRECTORY.name) / f"{spec['id']}.sqlite", spec)
                 seeded[spec["id"]] = (spec, load_comparison_input(

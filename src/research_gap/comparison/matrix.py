@@ -1,9 +1,12 @@
 """The study matrix: version folding, cell status mapping and the unknown summary (final plan §7.3).
 
 One row per study and one cell per research field. A cell is factual only when the field has a
-`verified` claim; its status is the polarity of the primary claim. Otherwise the cell keeps
-Engine 2's unknown state (`unreported`, `insufficient_evidence` or `unavailable`) and carries no
-claim, value, label or evidence. Nothing here reads free text or promotes a claim.
+`verified` claim; its status is the polarity of the primary claim. Otherwise, when the scored
+version's abstract screening states the field with a resolved span, the cell is `abstract_stated`
+(decision G): it shows the abstract value and span, labelled as abstract evidence, and carries no
+claim or label. Otherwise the cell keeps Engine 2's unknown state (`unreported`,
+`insufficient_evidence` or `unavailable`) and carries no claim, value, label or evidence. Nothing
+here reads free text or promotes a claim.
 """
 
 from collections import defaultdict
@@ -12,12 +15,12 @@ from typing import Iterable
 
 from ..understanding.contracts import FIELDS, EvidenceLevel, FieldEvidence, ResearchField
 from .claim_gate import challenged_negatives
-from .contracts import (FACTUAL_STATUSES, CellClaim, ClaimRecord, ComparisonInput, ComparisonMatrix,
-                        MatrixCell, MatrixRow, NormalizedLabel, RowVersion, StudyInput, UnknownSummary,
-                        VersionInput)
+from .contracts import (ABSTRACT_STATUS, FACTUAL_STATUSES, CellClaim, ClaimRecord, ComparisonInput, ComparisonMatrix,
+                        MatrixCell, MatrixRow, NormalizedLabel, RowVersion, ScreeningObservation, StudyInput,
+                        UnknownSummary, VersionInput)
 from .normalizer import canonical_key
 
-MATRIX_REVISION = "matrix-v1"
+MATRIX_REVISION = "matrix-v2"
 
 # Where an unknown state came from. An acquired-version profile outranks abstract screening, which
 # outranks a source nobody analyzed, which outranks having no material at all (§7.3).
@@ -102,7 +105,9 @@ def version_state(version: VersionInput, field: ResearchField) -> _State:
         return _State("insufficient_evidence", _FROM_SCREENING,                    # row 8
                       screening.reason or screening.status)
     if has_text(version):                                                           # row 8
-        return _State("insufficient_evidence", _FROM_TEXT, "screening_not_run")
+        return _State("insufficient_evidence", _FROM_TEXT,
+                      "not_selected_for_screening" if version.screening_status == "not_selected"
+                      else "screening_not_run")
     return _State("unavailable", _FROM_NOTHING, _unavailable_reason(version))      # row 9
 
 
@@ -123,6 +128,33 @@ def _unknown_cell(study: StudyInput, field: ResearchField) -> MatrixCell:
         **_base(study, field), status=state.status, reason=state.reason, examined_passage_ids=state.examined,
         field_state=state.field_state, evidence_level=state.evidence_level,
         version_states={key: value.status for key, value in sorted(states.items())} if len(states) > 1 else {})
+
+
+def abstract_observations(study: StudyInput, field: ResearchField) -> tuple[ScreeningObservation, ...]:
+    """Decision G: the field's resolved abstract statements of the scored version, when the field has
+    no verified claim. These, and only these, become an `abstract_stated` cell and abstract edges."""
+    if any(item.field == field and item.tier == "verified" for item in study.claims):
+        return ()
+    scored = {item.version_id for item in study.versions if "scored" in item.roles}
+    return tuple(sorted((item for item in study.observations
+                         if item.field == field and item.version_id in scored and item.span.resolved
+                         and item.span.kind == "abstract_span"),
+                        key=lambda item: (item.version_id, item.span.start, item.span.evidence_id)))
+
+
+def _abstract_cell(study: StudyInput, field: ResearchField,
+                   observations: tuple[ScreeningObservation, ...]) -> MatrixCell:
+    version_id = observations[0].version_id
+    states = {}
+    if len(study.versions) > 1:
+        states = {item.version_id: ABSTRACT_STATUS if item.version_id == version_id
+                  else version_state(item, field).status for item in study.versions}
+    # The cell shows exactly the statements it rests on.
+    return MatrixCell(
+        **(_base(study, field) | {"observations": observations}), status=ABSTRACT_STATUS, version_id=version_id,
+        original_values=tuple(item.value for item in observations),
+        evidence_ids=tuple(sorted({item.span.evidence_id for item in observations})),
+        evidence_level="abstract", version_states=dict(sorted(states.items())))
 
 
 def _chosen_by_engine2(claim: ClaimRecord, version: VersionInput) -> bool:
@@ -188,7 +220,9 @@ def build_row(study: StudyInput, labels: dict[str, list[NormalizedLabel]] | None
     cells = {}
     for field in FIELDS:
         verified = [item for item in study.claims if item.field == field and item.tier == "verified"]
+        observed = abstract_observations(study, field)
         cells[field] = (_factual_cell(study, field, verified, challenged, labels) if verified
+                        else _abstract_cell(study, field, observed) if observed
                         else _unknown_cell(study, field))
     display = display_version(study)
     ranked = sorted(study.versions, key=_preference)
