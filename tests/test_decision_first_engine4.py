@@ -265,6 +265,30 @@ class SeededDecisionTests(unittest.TestCase):
         self.assertEqual([budget for *_, budget in calls], [3, 3, 3, 2])
         self.assertTrue(all(item.version_id == "openalex:edgevit-pub" for item in done[:4]))
 
+    def test_checks_never_spend_the_calls_kept_for_gaps(self):
+        """Live run 9: checks used 7 of 15 calls and left the gap stage 2, too few to read a paper.
+        The runner now passes a call budget; the checks stop at it, the reasoner call always runs."""
+        answer = json.dumps({"verdict": "not_novel", "candidates": [], "rationale": "EdgeViT already does it.",
+                             "counterexample": counterexample("edgevit", evidence=("E1", "E2"),
+                                                              probe=check("edgevit", "findings"))})
+        for budget, expected, status in ((3, [("edgevit", "openalex:edgevit-pub", "findings", 2)], "verified"),
+                                         (2, [], "skipped")):
+            with self.subTest(budget=budget):
+                self.setUp()
+                model, sent = self.model(answer)
+                investigations = []
+                result = make_decision(repo=self.repo, idea=IDEA, snapshot=self.snapshot, data=self.data,
+                                       model=model, settings=self.settings,
+                                       investigate=self.investigate(investigations),
+                                       rebuild=lambda: (self.snapshot, self.data), screened=("edgevit",),
+                                       call_budget=budget)
+                self.assertEqual(len(sent), 1)
+                self.assertEqual(investigations, expected)
+                self.assertEqual(result.counterexample.check.status, status)
+                if status == "skipped":
+                    self.assertEqual(result.counterexample.check.reason, "verification_budget")
+                    self.assertEqual(result.evidence_tier, "abstract")
+
     def test_result_contract_rejects_inconsistent_verdicts(self):
         base = dict(session_id="s", job_id="j", idea=IDEA, initial_snapshot_id="x", final_snapshot_id="x",
                     corpus_id="c", model="m")
@@ -337,8 +361,10 @@ class RunnerTests(unittest.TestCase):
                          tuple(item for item in top if item != "s18")[:6])
         self.assertEqual(acquisition.run.call_args.kwargs["full_text_target"], 3)
         self.assertEqual([stage for stage, _ in events], ["screen", "acquire", "index", "compare", "decide", "gaps"])
-        # The gap stage gets what is left of the 15-call cap after 3 screening calls and 1 decision call.
-        self.assertEqual(gaps.call_args.kwargs["max_calls"], 11)
+        # The decision and its checks get the 18-call cap minus the 8 kept for gaps and 3 screening calls.
+        self.assertEqual(make.call_args.kwargs["call_budget"], 7)
+        # The gap stage gets what is left of the 18-call cap after 3 screening calls and 1 decision call.
+        self.assertEqual(gaps.call_args.kwargs["max_calls"], 14)
         self.assertIs(gaps.call_args.kwargs["verdict"], decided)
         self.assertIs(result.gaps, found)
         self.assertEqual(events[1][1]["full_text"], ["s19"])

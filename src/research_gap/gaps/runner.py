@@ -7,10 +7,11 @@ Stages, each replay-safe and reported as it completes:
               exist (at most 6 tried); every other study is committed from its abstract.
 3. index    — local parsing and embedding of the acquired documents (no model calls).
 4. compare  — the Engine 3 snapshot, with abstract statements as a labelled tier (no model calls).
-5. decide   — one reasoner call, validation, targeted full-text checks (at most 8 calls), and a
-              rebuilt snapshot when a check ran.
-6. gaps     — literature gaps (GD-01..07): grounded signals, one synthesis call and one support
-              check, at most 5 candidates for Engine 5; only calls left under the 15-call cap.
+5. decide   — one reasoner call, validation, targeted full-text checks (at most 6 calls, never into
+              the gap reserve), and a rebuilt snapshot when a check ran.
+6. gaps     — literature gaps (GD-01..07): limitation reads of full-text studies, grounded signals,
+              one synthesis call and one support check, at most 5 candidates for Engine 5; the calls
+              left under the 18-call cap, of which 8 are kept from the checks.
 """
 
 from dataclasses import dataclass
@@ -37,7 +38,11 @@ SCREENED_STUDIES = 12
 FULL_TEXT_TARGET = 3
 FULL_TEXT_TRIES = 6
 DECISION_OUTPUT_TOKENS = 2500
-MAX_LUNA_CALLS = 15
+MAX_LUNA_CALLS = 18
+# Kept for literature gaps: synthesis and support (2) plus limitation reads of 2-3 full-text papers (6).
+# Live run 9 left the gap stage 2 calls, so no paper was read and no gap survived; run 8 had 8 and
+# found 2 supported gaps. Each Luna call averaged 12.5 s in runs 8-9.
+GAP_RESERVE = 8
 PIN_REVISION = "fast-path-pin-v1"
 
 Progress = Callable[[str, dict], None]
@@ -179,11 +184,14 @@ def run_fast_path(*, repo: AcquisitionRepository, acquisition, index, model, set
     result = make_decision(repo=repo, idea=ready.discovery.idea, snapshot=ready.snapshot, data=ready.data,
                            model=model, settings=decision_settings(settings), investigate=investigate,
                            rebuild=ready.rebuild, screened=ready.screened,
-                           unscreened=ready.screening.unscreened_study_ids)
+                           unscreened=ready.screening.unscreened_study_ids,
+                           call_budget=MAX_LUNA_CALLS - GAP_RESERVE - ready.screening.usage.calls)
     progress("decide", {"verdict": result.verdict, "tier": result.evidence_tier,
                         "calls": sum(item.calls for item in result.stages)})
 
-    # GD-01..07: literature gaps on the final snapshot, within what is left of the 15-call cap.
+    # GD-01..07: literature gaps on the final snapshot, with what is left of the 18-call cap. The checks
+    # stop short of the reserve, so this is at least GAP_RESERVE unless screening and the decision
+    # alone used more than MAX_LUNA_CALLS - GAP_RESERVE calls.
     snapshot, data = ready.snapshot, ready.data
     if result.final_snapshot_id != snapshot.snapshot_id:
         # The decision's recorded final snapshot, not a fresh build (which may include later answers).

@@ -40,7 +40,7 @@ Each phase is tested and recorded in [verification.md](verification.md) before t
 | `brief.py` | Deterministic compact view of the screened studies in a snapshot. Each verified claim or abstract statement gets an alias `E1`, `E2`, … with its field, tier, value and quote; unknown fields are listed by name only |
 | `reasoner.py` | One structured Luna call through the Engine 2 adapter, reserved and settled in the same SQLite ledger (strategy `decision`); bounded retry on invalid output; replays a settled reply |
 | `validator.py` | Aliases exist and belong to the cited study; the counterexample matches all three facets; candidates carry no universal-absence wording; `author_reported` needs a cited limitation; checks only on cited studies; at most 3 candidates |
-| `decide.py` | Targeted checks on each study's acquired parsed full text (shared cap of 8 calls, at least 2 per request), snapshot rebuild, deterministic verdict and tiers, and the committed result keyed by idea and snapshot (stored in `engine2_strategy_plans`; no new table) |
+| `decide.py` | Targeted checks on each study's acquired parsed full text (shared cap of 6 calls, at least 2 per request, never into the 8 calls reserved for gaps), snapshot rebuild, deterministic verdict and tiers, and the committed result keyed by idea and snapshot (stored in `engine2_strategy_plans`; no new table) |
 | `runner.py`, `__main__.py` | The fast-path stages with progress output |
 
 The final verdict and tiers are computed deterministically from the validated reasoner output and the rebuilt snapshot.

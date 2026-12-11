@@ -21,7 +21,7 @@ ReplyVerdict = Literal["not_novel", "gap_candidates", "insufficient_evidence"]
 FinalVerdict = Literal["not_novel", "gap_established", "gap_tentative", "insufficient_evidence"]
 Support = Literal["established", "tentative", "insufficient"]
 MAX_CANDIDATES = 3
-MAX_VERIFICATION_CALLS = 8
+MAX_VERIFICATION_CALLS = 6
 
 
 # --- reasoner reply (strict JSON schema) ----------------------------------------------------------

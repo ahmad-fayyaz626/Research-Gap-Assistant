@@ -131,8 +131,13 @@ def _ledger_tokens(repo: AcquisitionRepository, strategy: str) -> tuple[int, int
 
 def make_decision(*, repo: AcquisitionRepository, idea: str, snapshot: ComparisonSnapshot, data: ComparisonInput,
                   model: StrategyModel, settings: StrategySettings, investigate: Investigate, rebuild: Rebuild,
-                  screened: tuple[str, ...] = (), unscreened: tuple[str, ...] = ()) -> DecisionResult:
-    """Decide once per (idea, snapshot). A committed decision replays with zero calls."""
+                  screened: tuple[str, ...] = (), unscreened: tuple[str, ...] = (),
+                  call_budget: int | None = None) -> DecisionResult:
+    """Decide once per (idea, snapshot). A committed decision replays with zero calls.
+
+    `call_budget`, when given, bounds the decision call and its checks together: the checks get at
+    most `MAX_VERIFICATION_CALLS` and never more than the budget minus the decision's own calls. The
+    reasoner call itself always runs."""
     key = "result:" + stable_key(idea, snapshot.snapshot_id)
     config = stable_key(DECISION_REVISION, model.identity, settings.model_dump_json())
     with worker_slot(repo.jobs.path):
@@ -149,7 +154,9 @@ def make_decision(*, repo: AcquisitionRepository, idea: str, snapshot: Compariso
 
     started = monotonic()
     before = _ledger_tokens(repo, "on_demand")
-    checks = run_checks(draft.checks, data, investigate)
+    budget = MAX_VERIFICATION_CALLS if call_budget is None else max(
+        0, min(MAX_VERIFICATION_CALLS, call_budget - outcome.calls))
+    checks = run_checks(draft.checks, data, investigate, budget)
     after = _ledger_tokens(repo, "on_demand")
     final_snapshot = snapshot
     if any(item.calls for item in checks):
