@@ -11,13 +11,18 @@ from unittest.mock import patch
 
 from pydantic import ValidationError
 
+from research_gap.acquisition.repository import AcquisitionRepository
 from research_gap.comparison.contracts import GapCheck
+from research_gap.jobs.contracts import SubmitResearch
+from research_gap.jobs.repository import JobRepository
 from research_gap.contracts import Passage
 from research_gap.comparison.engine import ComparisonEngine
 from research_gap.comparison.engine2_adapter import load_comparison_input
 from research_gap.gaps import decide as decide_module
+from research_gap.gaps import runner
 from research_gap.gaps.brief import brief_payload, build_brief
-from research_gap.gaps.contracts import DecisionBrief, DecisionReply, DecisionResult, EvidenceRef, VerificationCheck
+from research_gap.gaps.contracts import (DecisionBrief, DecisionReply, DecisionResult, EvidenceRef, GapDiscoveryResult,
+                                         VerificationCheck)
 from research_gap.gaps.decide import finalize, full_text_version, make_decision, run_checks
 from research_gap.gaps.validator import validate_reply
 from research_gap.understanding.field_profiles import field_settings
@@ -271,6 +276,15 @@ class SeededDecisionTests(unittest.TestCase):
 
 class RunnerTests(unittest.TestCase):
     def test_stages_run_in_order_with_rank_ordered_full_text_tries(self):
+        self.run_runner(pinned=None)
+
+    def test_replay_uses_the_pinned_first_snapshot_not_a_fresh_build(self):
+        """Live run 8: verified answers joined the Engine 3 input, so a fresh build on replay differed
+        and the decision re-ran (10 new calls). The first snapshot is pinned and reused."""
+        make = self.run_runner(pinned="first")
+        self.assertEqual(make.call_args.kwargs["snapshot"].snapshot_id, "first")
+
+    def run_runner(self, pinned):
         from types import SimpleNamespace
 
         from research_gap.discovery.contracts import DiscoveryResult
@@ -302,11 +316,16 @@ class RunnerTests(unittest.TestCase):
         acquisition = SimpleNamespace(run=unittest.mock.Mock(return_value=batch))
         index = SimpleNamespace(index=lambda item: SimpleNamespace(status="indexed"))
         snapshot = SimpleNamespace(snapshot_id="snap", matrix=SimpleNamespace(rows=()))
+        stored = {"first": SimpleNamespace(snapshot_id="first", matrix=SimpleNamespace(rows=()))}
         decided = DecisionResult(session_id="s", job_id="j", idea=IDEA, verdict="insufficient_evidence",
-                                 initial_snapshot_id="snap", final_snapshot_id="snap", corpus_id="corpus", model="m",
+                                 initial_snapshot_id=pinned or "snap", final_snapshot_id=pinned or "snap",
+                                 corpus_id="corpus", model="m",
                                  stages=(runner.StageUsage(stage="decision", calls=1),))
+        found = GapDiscoveryResult(session_id="s", job_id="j", corpus_id="corpus", snapshot_id=pinned or "snap",
+                                   status="empty", model="m")
         events, settings = [], field_settings()
-        with patch.object(runner, "run_preliminary_profiles", return_value=screening) as screen,                 patch.object(runner.ComparisonEngine, "run", return_value=(snapshot, False)),                 patch.object(runner, "load_comparison_input", return_value="data"),                 patch.object(runner, "worker_slot", return_value=unittest.mock.MagicMock()),                 patch.object(runner, "make_decision", return_value=decided) as make:
+        with patch.object(runner, "run_preliminary_profiles", return_value=screening) as screen,                 patch.object(runner.ComparisonEngine, "run", return_value=(snapshot, False)),                 patch.object(runner, "load_comparison_input", return_value="data"),                 patch.object(runner, "worker_slot", return_value=unittest.mock.MagicMock()),                 patch.object(runner, "make_decision", return_value=decided) as make,                 patch.object(runner, "discover_gaps", return_value=found) as gaps,                 patch.object(runner, "pin_snapshot", side_effect=lambda repo, corpus, snapshot_id, settings: pinned
+                             or snapshot_id),                 patch.object(runner, "stored_snapshot", side_effect=lambda repo, snapshot_id: stored[snapshot_id]):
             warmed = []
             result = runner.run_fast_path(repo=repo, acquisition=acquisition, index=index, model="model",
                                           settings=settings, index_config_key="key",
@@ -317,14 +336,29 @@ class RunnerTests(unittest.TestCase):
         self.assertEqual(acquisition.run.call_args.kwargs["full_text_studies"],
                          tuple(item for item in top if item != "s18")[:6])
         self.assertEqual(acquisition.run.call_args.kwargs["full_text_target"], 3)
-        self.assertEqual([stage for stage, _ in events], ["screen", "acquire", "index", "compare", "decide"])
+        self.assertEqual([stage for stage, _ in events], ["screen", "acquire", "index", "compare", "decide", "gaps"])
+        # The gap stage gets what is left of the 15-call cap after 3 screening calls and 1 decision call.
+        self.assertEqual(gaps.call_args.kwargs["max_calls"], 11)
+        self.assertIs(gaps.call_args.kwargs["verdict"], decided)
+        self.assertIs(result.gaps, found)
         self.assertEqual(events[1][1]["full_text"], ["s19"])
         self.assertEqual(make.call_args.kwargs["screened"], tuple(sorted(top)))
         self.assertEqual(len(make.call_args.kwargs["unscreened"]), 8)
         self.assertEqual(make.call_args.kwargs["settings"].output_tokens, 2500)
         self.assertEqual([item.stage for item in result.stages],
-                         ["screen", "acquire", "index", "compare", "decision"])
+                         ["screen", "acquire", "index", "compare", "decision", "gaps"])
         self.assertEqual(result.stages[0].calls, 3)
+        return make
+
+    def test_the_pin_records_the_first_snapshot_once(self):
+        directory = Path(self.enterContext(TemporaryDirectory(ignore_cleanup_errors=True)))
+        jobs = JobRepository(directory / "jobs.sqlite")
+        jobs.initialize()
+        repo = AcquisitionRepository(jobs, jobs.submit(SubmitResearch(idea=IDEA)))
+        settings = field_settings()
+        self.assertEqual(runner.pin_snapshot(repo, "corpus", "first", settings), "first")
+        self.assertEqual(runner.pin_snapshot(repo, "corpus", "later", settings), "first")
+        self.assertEqual(runner.pin_snapshot(repo, "other-corpus", "later", settings), "later")
 
     def test_fast_path_bounds_are_checked(self):
         from research_gap.gaps.runner import FastPathConfig

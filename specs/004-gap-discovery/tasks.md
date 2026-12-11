@@ -1,6 +1,10 @@
 # Engine 4 — implementation tasks
 
-**Status:** Proposed. Implementation has not started.
+**Status (2026-12-11):**
+
+- GD-T01 to GD-T04 and GD-T06 are implemented and tested offline (`tests/test_gap_discovery.py`).
+- GD-T05: persistence, replay and the bounded enrichment (a limitations read of full-text studies through Engine 2's on-demand reader; see [plan.md](plan.md)) are done.
+- The new SQLite tables were replaced by the shared ledger; see [plan.md](plan.md).
 
 Tasks are listed in dependency order.
 

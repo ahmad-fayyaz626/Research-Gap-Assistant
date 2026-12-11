@@ -1,6 +1,6 @@
 # 004 — Gap Discovery
 
-**Status:** Proposed for team review. **Amended 2026-12-11:** the first implementation is decision-first. It returns one verdict for the idea (*not novel* with a quoted counterexample, up to three *gap candidates*, or *insufficient evidence*) and requests targeted on-demand verification of the decisive studies. The five-candidate synthesis below remains the later extension. [Decision-first specification](../platform/decision-first/spec.md)
+**Status:** Proposed for team review. **Amended 2026-12-11:** the first implementation is decision-first. It returns one verdict for the idea (*not novel* with a quoted counterexample, up to three *gap candidates*, or *insufficient evidence*) and requests targeted on-demand verification of the decisive studies. **Amended again 2026-12-11 (owner):** the five-candidate synthesis below is implemented and runs on every fast-path job after the verdict, whatever the verdict ([DF-09](../platform/decision-first/spec.md)). A *not novel* verdict no longer suppresses gaps. [Decision-first specification](../platform/decision-first/spec.md)
 
 ## Start here
 

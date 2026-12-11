@@ -9,6 +9,8 @@ Stages, each replay-safe and reported as it completes:
 4. compare  — the Engine 3 snapshot, with abstract statements as a labelled tier (no model calls).
 5. decide   — one reasoner call, validation, targeted full-text checks (at most 8 calls), and a
               rebuilt snapshot when a check ran.
+6. gaps     — literature gaps (GD-01..07): grounded signals, one synthesis call and one support
+              check, at most 5 candidates for Engine 5; only calls left under the 15-call cap.
 """
 
 from dataclasses import dataclass
@@ -18,6 +20,8 @@ from typing import Callable
 from ..acquisition.repository import AcquisitionRepository
 from ..comparison.engine import ComparisonEngine
 from ..comparison.engine2_adapter import load_comparison_input
+from ..comparison.repository import ComparisonRepository
+from ..understanding.strategy_store import StrategyStore
 from ..jobs.worker import worker_slot
 from ..understanding.on_demand import EvidenceBudget, EvidenceRequest, investigate_paper
 from threading import Thread
@@ -27,11 +31,14 @@ from ..understanding.preliminary import run_preliminary_profiles
 from ..understanding.strategy_contracts import StrategySettings
 from .contracts import DecisionResult, StageUsage, VerificationCheck
 from .decide import make_decision
+from .literature import discover_gaps
 
 SCREENED_STUDIES = 12
 FULL_TEXT_TARGET = 3
 FULL_TEXT_TRIES = 6
 DECISION_OUTPUT_TOKENS = 2500
+MAX_LUNA_CALLS = 15
+PIN_REVISION = "fast-path-pin-v1"
 
 Progress = Callable[[str, dict], None]
 
@@ -77,6 +84,21 @@ def full_text_tries(discovery, screened: tuple[str, ...], limit: int) -> tuple[s
                      key=lambda study: (study.rank, study.id))
     return tuple(study.id for study in ordered
                  if any(_pdf_locations(record) for record in study.versions))[:limit]
+
+
+def pin_snapshot(repo: AcquisitionRepository, corpus_id: str, snapshot_id: str, settings: StrategySettings) -> str:
+    """Record the fast path's first Engine 3 snapshot of a corpus once and return the recorded one."""
+    with worker_slot(repo.jobs.path):
+        store = StrategyStore(repo, "fast_path", PIN_REVISION, settings)
+        return store.plan("@fast_path", "initial_snapshot:" + corpus_id, {"snapshot_id": snapshot_id})["snapshot_id"]
+
+
+def stored_snapshot(repo: AcquisitionRepository, snapshot_id: str):
+    with worker_slot(repo.jobs.path):
+        snapshot = ComparisonRepository(repo).get(snapshot_id)
+    if snapshot is None:
+        raise ValueError(f"the recorded snapshot is missing: {snapshot_id}")
+    return snapshot
 
 
 def prepare(*, repo: AcquisitionRepository, acquisition, index, model, settings: StrategySettings,
@@ -131,6 +153,11 @@ def prepare(*, repo: AcquisitionRepository, acquisition, index, model, settings:
 
     started = monotonic()
     snapshot, data = rebuild()
+    pinned = pin_snapshot(repo, batch.corpus.id, snapshot.snapshot_id, settings)
+    if pinned != snapshot.snapshot_id:
+        # Replay: verified on-demand answers from the first run have since joined the Engine 3 input, so
+        # a fresh build differs. The decision is keyed by the first snapshot; use that stored snapshot.
+        snapshot = stored_snapshot(repo, pinned)
     timings.append(StageUsage(stage="compare", seconds=round(monotonic() - started, 2)))
     progress("compare", {"snapshot_id": snapshot.snapshot_id, "rows": len(snapshot.matrix.rows),
                          "seconds": timings[-1].seconds})
@@ -155,4 +182,25 @@ def run_fast_path(*, repo: AcquisitionRepository, acquisition, index, model, set
                            unscreened=ready.screening.unscreened_study_ids)
     progress("decide", {"verdict": result.verdict, "tier": result.evidence_tier,
                         "calls": sum(item.calls for item in result.stages)})
-    return result.model_copy(update={"stages": (*ready.timings, *result.stages)})
+
+    # GD-01..07: literature gaps on the final snapshot, within what is left of the 15-call cap.
+    snapshot, data = ready.snapshot, ready.data
+    if result.final_snapshot_id != snapshot.snapshot_id:
+        # The decision's recorded final snapshot, not a fresh build (which may include later answers).
+        _, data = ready.rebuild()
+        snapshot = stored_snapshot(repo, result.final_snapshot_id)
+    used = sum(item.calls for item in (*ready.timings, *result.stages))
+    # Limitation reading order: the closest existing study first, then the screened studies by rank.
+    ranked = [study.id for study in sorted(ready.discovery.selected, key=lambda study: (study.rank, study.id))
+              if study.id in set(ready.screened)]
+    first = [result.counterexample.study_id] if result.counterexample else []
+    order = tuple(dict.fromkeys([*first, *ranked]))
+    gaps = discover_gaps(repo=repo, idea=ready.discovery.idea, snapshot=snapshot, data=data, model=model,
+                         settings=decision_settings(settings), verdict=result,
+                         max_calls=max(0, MAX_LUNA_CALLS - used), investigate=investigate,
+                         rebuild=ready.rebuild, studies=order)
+    progress("gaps", {"status": gaps.status, "signals": len(gaps.signals), "candidates": len(gaps.candidates),
+                      "fallback": gaps.fallback_used, "calls": gaps.model_calls, "seconds": gaps.elapsed_seconds})
+    stage = StageUsage(stage="gaps", calls=gaps.model_calls, input_tokens=gaps.input_tokens,
+                       output_tokens=gaps.output_tokens, seconds=gaps.elapsed_seconds)
+    return result.model_copy(update={"stages": (*ready.timings, *result.stages, stage), "gaps": gaps})

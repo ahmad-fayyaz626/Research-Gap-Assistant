@@ -1,6 +1,22 @@
 # Engine 4 — Gap Discovery implementation plan
 
-**Status:** Proposed for team review. Implementation has not started.
+**Status:** Implemented 2026-12-11 for the fast path, with the deviations below. The text after this list is the original plan.
+
+**As built.**
+
+- `gaps/signals.py` extracts the signals (GD-T02).
+- `gaps/literature.py` holds the synthesis, the two validation steps, ranking, fallback and persistence (GD-T03 to GD-T05).
+- `gaps/contracts.py` holds `GapSignal`, `GapMetadata`, `CandidateGapBundle` and `GapDiscoveryResult`. The shared `contracts.py` is unchanged; `CandidateRevision` is reused from it.
+- `gaps/reasoner.py::structured_call` makes the reserved, replayable model calls.
+- The runner calls `discover_gaps` after the verdict (DF-09).
+
+**Deviations from the original plan.**
+
+- **Persistence.** Calls and the committed result use the existing Engine 2 SQLite ledger (`StrategyStore`, strategy `gap_discovery`; result keyed by idea and snapshot). The planned `gap_runs`, `gap_candidates` and `gap_attempts` tables were not added. This avoids a shared schema migration and keeps the same write-ahead, budget and replay guarantees.
+- **Step 2 (claim support).** Step 2 is one model call that judges every surviving proposal against its cited quotes. The Engine 2 clause checker was not reused, because rationales are short syntheses, not quotable claims.
+- **Optional enrichment (step 2 of the plan).** Built as a bounded limitations read, not a free retrieval. Before the signals are extracted, `enrich_limitations` asks Engine 2's on-demand reader (corpus-scoped retrieval, claim and clause verification) one question, "the authors' stated limitations or future work", for screened studies that have indexed full text and no verified limitation yet. The counterexample study goes first, then the others by rank. It only spends calls above the 2 kept for synthesis and support, and needs at least 2 to start. If any read ran, the Engine 3 snapshot is rebuilt so that verified answers become signals. Reason: in live runs 6 and 7, abstracts alone gave at most 2 thin limitation signals.
+- **Signal quotes.** A signal's quote is kept up to 1,500 characters (not 400). The support call also receives each signal's statement, evidence tier and study titles, and is told that a verified-tier statement counts as stated. Reason: in live run 7 the 400-character cut dropped the sentence that supported a correct proposal.
+- **Missing-evaluation signals.** These come only from a study's own verified explicit-negative claim, corroborated by another study's evidence in the same field. Because the authors state the absence themselves, the signal is `author_reported` (the frozen `gap-v1` example).
 
 ## Delivery boundary
 

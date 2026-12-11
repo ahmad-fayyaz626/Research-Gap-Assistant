@@ -43,25 +43,36 @@ class ReasonerOutcome:
 
 def decide(repo: AcquisitionRepository, model: StrategyModel, settings: StrategySettings,
            brief: DecisionBrief) -> ReasonerOutcome:
+    return structured_call(repo, model, settings, strategy="decision", document="@decision", phase="decision",
+                           revision=DECISION_REVISION, instruction=INSTRUCTION, evidence=brief_payload(brief),
+                           schema=DecisionReply, evidence_ids=(brief.snapshot_id,))
+
+
+def structured_call(repo: AcquisitionRepository, model: StrategyModel, settings: StrategySettings, *,
+                    strategy: str, document: str, phase: str, revision: str, instruction: str, evidence: dict,
+                    schema, evidence_ids: tuple[str, ...], attempts: int | None = None) -> ReasonerOutcome:
+    """One reserved, settled, replayable structured call (with bounded retries on invalid output)
+    in the shared SQLite ledger. `attempts` caps dispatches below `1 + settings.retries`."""
     if model.route != settings.model:
-        raise ValueError("the decision requires the configured model route")
-    payload = build_payload(settings, INSTRUCTION, brief_payload(brief), DecisionReply)
+        raise ValueError("the reasoner requires the configured model route")
+    payload = build_payload(settings, instruction, evidence, schema)
     inputs = model.input_size(payload)
     if inputs + settings.output_tokens > settings.context_tokens:
         return ReasonerOutcome(None, "context_limit", 0, 0, 0, 0.0)
-    operation = "decision:" + stable_key(str(payload))
-    config = stable_key(DECISION_REVISION, model.identity, settings.model_dump_json())
+    operation = f"{phase}:" + stable_key(str(payload))
+    config = stable_key(revision, model.identity, settings.model_dump_json())
+    tries = settings.retries + 1 if attempts is None else max(0, min(attempts, settings.retries + 1))
     started = monotonic()
     with worker_slot(repo.jobs.path):
-        store = StrategyStore(repo, "decision", config, settings)
-        reply, error = None, "decision_budget_or_retry_limit"
-        for _ in range(settings.retries + 1):
-            saved = store.checkpoint("@decision", operation)
+        store = StrategyStore(repo, strategy, config, settings)
+        reply, error = None, f"{phase}_budget_or_retry_limit"
+        for _ in range(tries):
+            saved = store.checkpoint(document, operation)
             if saved is not None:
-                reply, error = (DecisionReply.model_validate_json(saved.content), None) if not saved.error \
+                reply, error = (schema.model_validate_json(saved.content), None) if not saved.error \
                     else (None, saved.error)
                 break
-            attempt = store.reserve("@decision", operation, (brief.snapshot_id,), inputs, 1 + settings.retries)
+            attempt = store.reserve(document, operation, evidence_ids, inputs, 1 + settings.retries)
             if attempt is None:
                 error = getattr(model, "stop_reason", None) or error
                 break
@@ -78,7 +89,7 @@ def decide(repo: AcquisitionRepository, model: StrategyModel, settings: Strategy
                     error = "oversized_response"
                 else:
                     try:
-                        reply = DecisionReply.model_validate_json(answer.content)
+                        reply = schema.model_validate_json(answer.content)
                     except ValueError:
                         error = "invalid_output"
             retryable = error in {"invalid_output", "incomplete_output", "inference_unavailable"}
@@ -86,6 +97,6 @@ def decide(repo: AcquisitionRepository, model: StrategyModel, settings: Strategy
                          monotonic() - begun, retryable=retryable)
             if not retryable:
                 break
-        usage = store.usage("@decision")
+        usage = store.usage(document)
     return ReasonerOutcome(reply, None if reply else error, usage.calls, usage.input_tokens, usage.output_tokens,
                            round(monotonic() - started, 2))

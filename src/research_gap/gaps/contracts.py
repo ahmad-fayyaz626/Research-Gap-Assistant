@@ -9,7 +9,7 @@ from typing import Literal, Self
 
 from pydantic import Field, model_validator
 
-from ..contracts import Contract, Text
+from ..contracts import CandidateRevision, Contract, Text
 from ..understanding.contracts import ResearchField
 from ..understanding.strategy_contracts import StrictReply
 
@@ -89,7 +89,7 @@ class VerificationCheck(Contract):
     version_id: Text
     field: ResearchField
     question: Text
-    purpose: Literal["counterexample", "candidate"]
+    purpose: Literal["counterexample", "candidate", "enrichment"]
     candidate_index: int | None = None
     status: Literal["verified", "evidence_found_unverified", "unresolved", "skipped"] = "skipped"
     reason: str | None = None
@@ -129,6 +129,112 @@ class Candidate(Contract):
     scope_note: str
 
 
+# --- literature gap discovery (GD-01 to GD-07) ------------------------------------------------------
+
+SignalKind = Literal["author_reported_limitation", "missing_evaluation", "conflicting_findings"]
+QualitativeStrength = Literal["tentative", "moderate", "conflict_driven"]
+GapStatus = Literal["complete", "partial", "empty", "failed"]
+MAX_GAPS = 5
+SIGNAL_FALLBACK = "signal_fallback"
+
+
+class GapSignal(Contract):
+    """One grounded signal from the snapshot. `basis_study_ids` are the studies whose own evidence
+    states the gap; `context_study_ids` only corroborate it (for example, other studies that do report
+    the missing measurement). An unknown cell never produces a signal (GD-02)."""
+
+    signal_id: Text
+    kind: SignalKind
+    attribution: Attribution
+    summary: str
+    field: ResearchField
+    basis_study_ids: tuple[Text, ...] = Field(min_length=1)
+    context_study_ids: tuple[Text, ...] = ()
+    evidence_ids: tuple[Text, ...] = Field(min_length=1)
+    quotes: tuple[str, ...] = Field(min_length=1)
+    tier: EvidenceTier
+    key: Text
+
+
+class GapProposalReply(StrictReply):
+    claim: Text = Field(max_length=400)
+    rationale: Text = Field(max_length=600)
+    question: Text = Field(max_length=300)
+    attribution: Attribution
+    signals: tuple[Text, ...] = Field(min_length=1, max_length=6)
+
+
+class GapSynthesisReply(StrictReply):
+    proposals: tuple[GapProposalReply, ...] = Field(max_length=MAX_GAPS)
+
+
+class GapSupportItem(StrictReply):
+    proposal: int = Field(ge=1, le=MAX_GAPS)
+    verdict: Literal["supported", "not_supported", "contradicted"]
+    reason: Text = Field(max_length=300)
+
+
+class GapSupportReply(StrictReply):
+    items: tuple[GapSupportItem, ...] = Field(max_length=MAX_GAPS)
+
+
+class GapMetadata(Contract):
+    revision_id: Text
+    gap_id: Text
+    basis_kind: tuple[SignalKind, ...] = Field(min_length=1)
+    attribution: Attribution
+    qualitative_strength: QualitativeStrength
+    evidence_tier: EvidenceTier
+    scope_notes: tuple[str, ...] = ()
+    examined_study_ids: tuple[Text, ...] = Field(min_length=1)
+    signal_ids: tuple[Text, ...] = Field(min_length=1)
+    support: str | None = None
+    model_identity: Text
+
+
+class CandidateGapBundle(Contract):
+    revision: CandidateRevision
+    metadata: GapMetadata
+
+    @model_validator(mode="after")
+    def check_pair(self) -> Self:
+        if (self.revision.id, self.revision.gap_id) != (self.metadata.revision_id, self.metadata.gap_id):
+            raise ValueError("the metadata belongs to another revision")
+        if self.revision.previous_revision_id is not None:
+            raise ValueError("gap discovery emits first revisions only")
+        return self
+
+
+class GapDiscoveryResult(Contract):
+    session_id: Text
+    job_id: Text
+    corpus_id: Text
+    snapshot_id: Text
+    candidates: tuple[CandidateGapBundle, ...] = Field(default=(), max_length=MAX_GAPS)
+    signals: tuple[GapSignal, ...] = ()
+    rejected_proposals: tuple[str, ...] = ()
+    enrichment: tuple[VerificationCheck, ...] = ()
+    status: GapStatus
+    fallback_used: bool = False
+    model: Text
+    model_calls: int = 0
+    input_tokens: int = 0
+    output_tokens: int = 0
+    elapsed_seconds: float = 0
+
+    @model_validator(mode="after")
+    def check_status(self) -> Self:
+        if self.status == "empty" and self.candidates:
+            raise ValueError("an empty run has no candidates")
+        if self.status in {"complete", "partial"} and not self.candidates:
+            raise ValueError("a complete or partial run has candidates")
+        if any(item.revision.corpus_id != self.corpus_id for item in self.candidates):
+            raise ValueError("every candidate belongs to the examined corpus")
+        if self.fallback_used != any(item.metadata.model_identity == SIGNAL_FALLBACK for item in self.candidates):
+            raise ValueError("the fallback flag matches the candidates")
+        return self
+
+
 class StageUsage(Contract):
     stage: Text
     calls: int = 0
@@ -154,6 +260,7 @@ class DecisionResult(Contract):
     corpus_id: Text
     model: Text
     stages: tuple[StageUsage, ...] = ()
+    gaps: GapDiscoveryResult | None = None
 
     @model_validator(mode="after")
     def check_verdict(self) -> Self:
