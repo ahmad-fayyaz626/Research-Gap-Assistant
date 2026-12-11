@@ -1,0 +1,336 @@
+{
+  "id": "edge-latency-comparison-v1",
+  "status": "frozen",
+  "frozen": {"date": "2026-12-11", "review": "specs/003-research-comparison/dataset-review.md", "reviewer": "Claude (the authoring agent), reviewing under authority delegated by the Engine 3 owner. Not an independent human review.", "change_policy": "Any change to records or expected outputs requires a new dataset ID."},
+  "purpose": "Engine 3 acceptance fixture for RC-01 to RC-07. Expected outputs are hand-written from the rules in specs/003-research-comparison/final_plan.md and the clarifications in specs/003-research-comparison/dataset-review.md. They were reviewed and frozen before the code that produces them existed.",
+  "derived_from": {
+    "id": "edge-latency-v1",
+    "path": "evaluation/datasets/edge-latency-v1.json",
+    "sha256_lf_normalized": "21f03b09af2c9c4e0d7d966e2b93a24d19287eb69bd1e695840da52398dbdfca",
+    "git_blob": "c48e4bba62b9d46cb6427ea3aba71f24a3b812bc",
+    "note": "The hash is over the file with CRLF converted to LF, because the working copy line endings depend on core.autocrlf. edge-latency-v1 is not modified."
+  },
+  "origins": {
+    "edge-latency-v1": "Copied unchanged from edge-latency-v1.",
+    "edge-latency-v1-mapped": "Taken from edge-latency-v1 with its field name mapped to a research field.",
+    "engine3_synthetic": "Written for this fixture. Not present in edge-latency-v1."
+  },
+  "synthetic_notes": [
+    "Both versions of the study 'benchmark' are analyzed here. Real Engine 2 analyzes one version per study per job (source_documents has one row per study), so this dual-version case is synthetic and is loaded directly into ComparisonInput, not through Engine 2 tables.",
+    "The 'latency' metric qualifier on 'counterexample' was chosen for this fixture. Recall for the phrasing 'median inference latency' is measured separately in engine3-scenarios-v1 (scenario sc18).",
+    "Fields that edge-latency-v1 never labeled are given the Engine 2 state source_limited with reason 'field_not_labeled_in_edge_latency_v1'. Nothing is inferred about them.",
+    "The positive statement 'The benchmark measured accuracy' in the benchmark passages is not recorded as a claim, because edge-latency-v1 did not label it. The fixture represents only what Engine 2 verified."
+  ],
+  "rules_assumed": ["R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R10", "R12", "R13"],
+  "conventions": {
+    "profile_values": "A profile field that names claim_id has Extraction.value equal to that claim's value.",
+    "version_states": "version_states is listed for unknown cells of rows with more than one version (benchmark). Rows with one version have version_states {}.",
+    "omitted_keys": "A cell key that is not listed must equal its default: [] for lists, false for flags, null for version_id, reason, field_state and evidence_level."
+  },
+  "session": {
+    "id": "session-demo",
+    "job_id": "job-demo",
+    "idea": "How is inference latency evaluated on a Raspberry Pi 4 for this edge benchmark?",
+    "language": "en",
+    "origin": "edge-latency-v1"
+  },
+  "index_config_key": "fixture-index-config",
+  "studies": [
+    {"id": "benchmark", "title": "Synthetic edge benchmark", "origin": "edge-latency-v1"},
+    {"id": "desktop", "title": "Synthetic desktop evaluation", "origin": "edge-latency-v1"},
+    {"id": "counterexample", "title": "Synthetic Raspberry Pi follow-up", "origin": "edge-latency-v1"}
+  ],
+  "versions": [
+    {"id": "benchmark-v1", "study_id": "benchmark", "kind": "preprint", "peer_reviewed": null, "roles": ["acquired"], "document_id": "benchmark-preprint", "origin": "edge-latency-v1", "roles_origin": "engine3_synthetic"},
+    {"id": "benchmark-v2", "study_id": "benchmark", "kind": "published", "peer_reviewed": true, "roles": ["acquired", "scored"], "document_id": "benchmark-publication", "origin": "edge-latency-v1", "roles_origin": "engine3_synthetic"},
+    {"id": "desktop-v1", "study_id": "desktop", "kind": "unknown", "peer_reviewed": null, "roles": ["acquired", "scored"], "document_id": "desktop-abstract", "origin": "edge-latency-v1", "roles_origin": "engine3_synthetic"},
+    {"id": "followup-v1", "study_id": "counterexample", "kind": "published", "peer_reviewed": null, "roles": ["acquired", "scored"], "document_id": "followup-paper", "origin": "edge-latency-v1", "roles_origin": "engine3_synthetic"}
+  ],
+  "documents": [
+    {"id": "benchmark-preprint", "version_id": "benchmark-v1", "availability": "full_text", "parsing": "parsed", "pages": ["The benchmark measured accuracy but did not report latency on a Raspberry Pi 4."], "origin": "edge-latency-v1"},
+    {"id": "benchmark-publication", "version_id": "benchmark-v2", "availability": "full_text", "parsing": "parsed", "pages": ["The benchmark measured accuracy but did not report latency on a Raspberry Pi 4."], "origin": "edge-latency-v1"},
+    {"id": "desktop-abstract", "version_id": "desktop-v1", "availability": "abstract_only", "parsing": "not_attempted", "abstract": "The study reports accuracy on a desktop CPU.", "origin": "edge-latency-v1"},
+    {"id": "followup-paper", "version_id": "followup-v1", "availability": "full_text", "parsing": "parsed", "pages": ["The same benchmark measured median inference latency over 100 runs on a Raspberry Pi 4."], "origin": "edge-latency-v1"}
+  ],
+  "passages": [
+    {"id": "reported-limitation", "kind": "index_passage", "study_id": "benchmark", "document_id": "benchmark-publication", "page": 1, "start": 0, "end": 79, "quote": "The benchmark measured accuracy but did not report latency on a Raspberry Pi 4.", "origin": "edge-latency-v1"},
+    {"id": "reported-limitation-preprint", "kind": "index_passage", "study_id": "benchmark", "document_id": "benchmark-preprint", "page": 1, "start": 0, "end": 79, "quote": "The benchmark measured accuracy but did not report latency on a Raspberry Pi 4.", "origin": "engine3_synthetic"},
+    {"id": "desktop-finding", "kind": "index_passage", "study_id": "desktop", "document_id": "desktop-abstract", "page": null, "start": 0, "end": 44, "quote": "The study reports accuracy on a desktop CPU.", "origin": "edge-latency-v1"},
+    {"id": "known-counterexample", "kind": "index_passage", "study_id": "counterexample", "document_id": "followup-paper", "page": 1, "start": 0, "end": 87, "quote": "The same benchmark measured median inference latency over 100 runs on a Raspberry Pi 4.", "origin": "edge-latency-v1"}
+  ],
+  "corpora": [
+    {"id": "starting-v1", "document_ids": ["benchmark-preprint", "benchmark-publication", "desktop-abstract"], "origin": "edge-latency-v1"},
+    {"id": "expanded-v2", "document_ids": ["benchmark-preprint", "benchmark-publication", "desktop-abstract", "followup-paper"], "origin": "edge-latency-v1"}
+  ],
+  "claims": [
+    {
+      "claim_id": "benchmark-v2-metrics-latency",
+      "origin": "edge-latency-v1-mapped",
+      "mapping": "edge-latency-v1 extraction field 'Raspberry Pi 4 latency reported' -> research field 'metrics'",
+      "source": "strategy_C",
+      "study_id": "benchmark", "version_id": "benchmark-v2", "document_id": "benchmark-publication",
+      "field": "metrics",
+      "subject": "The benchmark",
+      "attribute": "latency reporting",
+      "value": "The benchmark did not report latency on a Raspberry Pi 4.",
+      "qualifiers": [{"name": "metric", "value": "latency"}, {"name": "condition", "value": "Raspberry Pi 4"}],
+      "polarity": "explicit_negative",
+      "verdict": "fully_supported",
+      "citations": ["reported-limitation"],
+      "possible_conflicts": [],
+      "clause_support": [
+        {"claim": "The benchmark did not report latency on a Raspberry Pi 4.", "spans": [{"passage_id": "reported-limitation", "quote": "The benchmark measured accuracy but did not report latency on a Raspberry Pi 4.", "qualifier": null}]},
+        {"claim": "latency", "spans": [{"passage_id": "reported-limitation", "quote": "latency", "qualifier": null}]},
+        {"claim": "Raspberry Pi 4", "spans": [{"passage_id": "reported-limitation", "quote": "Raspberry Pi 4", "qualifier": null}]}
+      ]
+    },
+    {
+      "claim_id": "benchmark-v1-metrics-latency",
+      "origin": "engine3_synthetic",
+      "source": "strategy_C",
+      "study_id": "benchmark", "version_id": "benchmark-v1", "document_id": "benchmark-preprint",
+      "field": "metrics",
+      "subject": "The benchmark",
+      "attribute": "latency reporting",
+      "value": "The benchmark did not report latency on a Raspberry Pi 4.",
+      "qualifiers": [{"name": "metric", "value": "latency"}, {"name": "condition", "value": "Raspberry Pi 4"}],
+      "polarity": "explicit_negative",
+      "verdict": "fully_supported",
+      "citations": ["reported-limitation-preprint"],
+      "possible_conflicts": [],
+      "clause_support": [
+        {"claim": "The benchmark did not report latency on a Raspberry Pi 4.", "spans": [{"passage_id": "reported-limitation-preprint", "quote": "The benchmark measured accuracy but did not report latency on a Raspberry Pi 4.", "qualifier": null}]},
+        {"claim": "latency", "spans": [{"passage_id": "reported-limitation-preprint", "quote": "latency", "qualifier": null}]},
+        {"claim": "Raspberry Pi 4", "spans": [{"passage_id": "reported-limitation-preprint", "quote": "Raspberry Pi 4", "qualifier": null}]}
+      ]
+    },
+    {
+      "claim_id": "desktop-v1-metrics-accuracy",
+      "origin": "engine3_synthetic",
+      "replaces": "edge-latency-v1 extraction 'Evaluation platform' = 'Desktop CPU', which is not a research field",
+      "source": "strategy_C",
+      "study_id": "desktop", "version_id": "desktop-v1", "document_id": "desktop-abstract",
+      "field": "metrics",
+      "subject": "The study",
+      "attribute": "reported metric",
+      "value": "The study reports accuracy on a desktop CPU.",
+      "qualifiers": [{"name": "metric", "value": "accuracy"}, {"name": "condition", "value": "desktop CPU"}],
+      "polarity": "positive",
+      "verdict": "fully_supported",
+      "citations": ["desktop-finding"],
+      "possible_conflicts": [],
+      "clause_support": [
+        {"claim": "The study reports accuracy on a desktop CPU.", "spans": [{"passage_id": "desktop-finding", "quote": "The study reports accuracy on a desktop CPU.", "qualifier": null}]},
+        {"claim": "accuracy", "spans": [{"passage_id": "desktop-finding", "quote": "accuracy", "qualifier": null}]},
+        {"claim": "desktop CPU", "spans": [{"passage_id": "desktop-finding", "quote": "desktop CPU", "qualifier": null}]}
+      ]
+    },
+    {
+      "claim_id": "followup-v1-metrics-latency",
+      "origin": "engine3_synthetic",
+      "source": "strategy_C",
+      "study_id": "counterexample", "version_id": "followup-v1", "document_id": "followup-paper",
+      "field": "metrics",
+      "subject": "The same benchmark",
+      "attribute": "latency measurement",
+      "value": "The same benchmark measured median inference latency over 100 runs on a Raspberry Pi 4.",
+      "qualifiers": [{"name": "metric", "value": "latency"}, {"name": "condition", "value": "Raspberry Pi 4"}],
+      "polarity": "positive",
+      "verdict": "fully_supported",
+      "citations": ["known-counterexample"],
+      "possible_conflicts": [],
+      "clause_support": [
+        {"claim": "The same benchmark measured median inference latency over 100 runs on a Raspberry Pi 4.", "spans": [{"passage_id": "known-counterexample", "quote": "The same benchmark measured median inference latency over 100 runs on a Raspberry Pi 4.", "qualifier": null}]},
+        {"claim": "latency", "spans": [{"passage_id": "known-counterexample", "quote": "latency", "qualifier": null}]},
+        {"claim": "Raspberry Pi 4", "spans": [{"passage_id": "known-counterexample", "quote": "Raspberry Pi 4", "qualifier": null}]}
+      ]
+    }
+  ],
+  "profiles": [
+    {
+      "version_id": "benchmark-v1", "evidence_source": "full_text", "status": "partial", "origin": "engine3_synthetic",
+      "fields": {
+        "metrics": {"extraction": "explicit_negative", "field_state": "stated", "evidence_level": "verified", "support_verdict": "fully_supported", "claim_id": "benchmark-v1-metrics-latency"},
+        "problem": {"extraction": "insufficient_evidence", "field_state": "source_limited", "evidence_level": "none", "reason": "field_not_labeled_in_edge_latency_v1"},
+        "methods": {"extraction": "insufficient_evidence", "field_state": "source_limited", "evidence_level": "none", "reason": "field_not_labeled_in_edge_latency_v1"},
+        "datasets": {"extraction": "insufficient_evidence", "field_state": "source_limited", "evidence_level": "none", "reason": "field_not_labeled_in_edge_latency_v1"},
+        "findings": {"extraction": "insufficient_evidence", "field_state": "source_limited", "evidence_level": "none", "reason": "field_not_labeled_in_edge_latency_v1"},
+        "limitations": {"extraction": "insufficient_evidence", "field_state": "source_limited", "evidence_level": "none", "reason": "field_not_labeled_in_edge_latency_v1"}
+      }
+    },
+    {
+      "version_id": "benchmark-v2", "evidence_source": "full_text", "status": "partial", "origin": "edge-latency-v1-mapped",
+      "fields": {
+        "metrics": {"extraction": "explicit_negative", "field_state": "stated", "evidence_level": "verified", "support_verdict": "fully_supported", "claim_id": "benchmark-v2-metrics-latency"},
+        "problem": {"extraction": "insufficient_evidence", "field_state": "source_limited", "evidence_level": "none", "reason": "field_not_labeled_in_edge_latency_v1"},
+        "methods": {"extraction": "insufficient_evidence", "field_state": "source_limited", "evidence_level": "none", "reason": "field_not_labeled_in_edge_latency_v1"},
+        "datasets": {"extraction": "insufficient_evidence", "field_state": "source_limited", "evidence_level": "none", "reason": "field_not_labeled_in_edge_latency_v1"},
+        "findings": {"extraction": "insufficient_evidence", "field_state": "source_limited", "evidence_level": "none", "reason": "field_not_labeled_in_edge_latency_v1"},
+        "limitations": {"extraction": "insufficient_evidence", "field_state": "source_limited", "evidence_level": "none", "reason": "field_not_labeled_in_edge_latency_v1"}
+      }
+    },
+    {
+      "version_id": "desktop-v1", "evidence_source": "abstract", "status": "partial", "origin": "edge-latency-v1-mapped",
+      "fields": {
+        "metrics": {"extraction": "supported", "field_state": "stated", "evidence_level": "verified", "support_verdict": "fully_supported", "claim_id": "desktop-v1-metrics-accuracy"},
+        "datasets": {"extraction": "unreported", "field_state": "not_stated_in_abstract", "evidence_level": "abstract", "reason": "unreported_in_examined_source", "examined_passage_ids": ["desktop-finding"], "mapping": "edge-latency-v1 extraction field 'Sample size' -> research field 'datasets'"},
+        "problem": {"extraction": "insufficient_evidence", "field_state": "source_limited", "evidence_level": "none", "reason": "field_not_labeled_in_edge_latency_v1"},
+        "methods": {"extraction": "insufficient_evidence", "field_state": "source_limited", "evidence_level": "none", "reason": "field_not_labeled_in_edge_latency_v1"},
+        "findings": {"extraction": "insufficient_evidence", "field_state": "source_limited", "evidence_level": "none", "reason": "field_not_labeled_in_edge_latency_v1"},
+        "limitations": {"extraction": "insufficient_evidence", "field_state": "source_limited", "evidence_level": "none", "reason": "field_not_labeled_in_edge_latency_v1"}
+      }
+    },
+    {
+      "version_id": "followup-v1", "evidence_source": "full_text", "status": "partial", "origin": "engine3_synthetic",
+      "fields": {
+        "metrics": {"extraction": "supported", "field_state": "stated", "evidence_level": "verified", "support_verdict": "fully_supported", "claim_id": "followup-v1-metrics-latency"},
+        "problem": {"extraction": "insufficient_evidence", "field_state": "source_limited", "evidence_level": "none", "reason": "field_not_labeled_in_edge_latency_v1"},
+        "methods": {"extraction": "insufficient_evidence", "field_state": "source_limited", "evidence_level": "none", "reason": "field_not_labeled_in_edge_latency_v1"},
+        "datasets": {"extraction": "insufficient_evidence", "field_state": "source_limited", "evidence_level": "none", "reason": "field_not_labeled_in_edge_latency_v1"},
+        "findings": {"extraction": "insufficient_evidence", "field_state": "source_limited", "evidence_level": "none", "reason": "field_not_labeled_in_edge_latency_v1"},
+        "limitations": {"extraction": "insufficient_evidence", "field_state": "source_limited", "evidence_level": "none", "reason": "field_not_labeled_in_edge_latency_v1"}
+      }
+    }
+  ],
+  "expected": {
+    "claim_tiers": {
+      "benchmark-v2-metrics-latency": {"tier": "verified"},
+      "benchmark-v1-metrics-latency": {"tier": "verified"},
+      "desktop-v1-metrics-accuracy": {"tier": "verified"},
+      "followup-v1-metrics-latency": {"tier": "verified"}
+    },
+    "labels": [
+      {"anchor_claim_id": "benchmark-v1-metrics-latency", "dimension": "metric", "raw": "latency", "canonical": "latency", "rule": "deterministic", "anchor_evidence_id": "reported-limitation-preprint"},
+      {"anchor_claim_id": "benchmark-v1-metrics-latency", "dimension": "condition", "raw": "Raspberry Pi 4", "canonical": "raspberry pi 4", "rule": "deterministic", "anchor_evidence_id": "reported-limitation-preprint"},
+      {"anchor_claim_id": "benchmark-v2-metrics-latency", "dimension": "metric", "raw": "latency", "canonical": "latency", "rule": "deterministic", "anchor_evidence_id": "reported-limitation"},
+      {"anchor_claim_id": "benchmark-v2-metrics-latency", "dimension": "condition", "raw": "Raspberry Pi 4", "canonical": "raspberry pi 4", "rule": "deterministic", "anchor_evidence_id": "reported-limitation"},
+      {"anchor_claim_id": "desktop-v1-metrics-accuracy", "dimension": "metric", "raw": "accuracy", "canonical": "accuracy", "rule": "deterministic", "anchor_evidence_id": "desktop-finding"},
+      {"anchor_claim_id": "desktop-v1-metrics-accuracy", "dimension": "condition", "raw": "desktop CPU", "canonical": "desktop cpu", "rule": "deterministic", "anchor_evidence_id": "desktop-finding"},
+      {"anchor_claim_id": "followup-v1-metrics-latency", "dimension": "metric", "raw": "latency", "canonical": "latency", "rule": "deterministic", "anchor_evidence_id": "known-counterexample", "corpora": ["expanded-v2"]},
+      {"anchor_claim_id": "followup-v1-metrics-latency", "dimension": "condition", "raw": "Raspberry Pi 4", "canonical": "raspberry pi 4", "rule": "deterministic", "anchor_evidence_id": "known-counterexample", "corpora": ["expanded-v2"]}
+    ],
+    "labels_note": "No label comes from a claim subject (R1): 'The benchmark', 'The study' and 'The same benchmark' never become metric entities.",
+    "starting-v1": {
+      "rows": [
+        {
+          "study_id": "benchmark",
+          "display_version_id": "benchmark-v2",
+          "title": "Synthetic edge benchmark",
+          "versions": [{"version_id": "benchmark-v1", "roles": ["acquired"]}, {"version_id": "benchmark-v2", "roles": ["acquired", "scored"]}],
+          "cells": {
+            "metrics": {
+              "status": "explicit_negative",
+              "version_id": "benchmark-v2",
+              "claims": [
+                {"claim_id": "benchmark-v2-metrics-latency", "version_id": "benchmark-v2", "polarity": "explicit_negative", "primary": true, "duplicate_of": null, "evidence_ids": ["reported-limitation"]},
+                {"claim_id": "benchmark-v1-metrics-latency", "version_id": "benchmark-v1", "polarity": "explicit_negative", "primary": false, "duplicate_of": "benchmark-v2-metrics-latency", "evidence_ids": ["reported-limitation-preprint"]}
+              ],
+              "original_values": ["The benchmark did not report latency on a Raspberry Pi 4.", "The benchmark did not report latency on a Raspberry Pi 4."],
+              "evidence_ids": ["reported-limitation", "reported-limitation-preprint"],
+              "challenged": false,
+              "cross_version_tension": false
+            },
+            "problem": {"status": "insufficient_evidence", "reason": "field_not_labeled_in_edge_latency_v1", "version_states": {"benchmark-v1": "insufficient_evidence", "benchmark-v2": "insufficient_evidence"}},
+            "methods": {"status": "insufficient_evidence", "reason": "field_not_labeled_in_edge_latency_v1", "version_states": {"benchmark-v1": "insufficient_evidence", "benchmark-v2": "insufficient_evidence"}},
+            "datasets": {"status": "insufficient_evidence", "reason": "field_not_labeled_in_edge_latency_v1", "version_states": {"benchmark-v1": "insufficient_evidence", "benchmark-v2": "insufficient_evidence"}},
+            "findings": {"status": "insufficient_evidence", "reason": "field_not_labeled_in_edge_latency_v1", "version_states": {"benchmark-v1": "insufficient_evidence", "benchmark-v2": "insufficient_evidence"}},
+            "limitations": {"status": "insufficient_evidence", "reason": "field_not_labeled_in_edge_latency_v1", "version_states": {"benchmark-v1": "insufficient_evidence", "benchmark-v2": "insufficient_evidence"}}
+          }
+        },
+        {
+          "study_id": "desktop",
+          "display_version_id": "desktop-v1",
+          "title": "Synthetic desktop evaluation",
+          "versions": [{"version_id": "desktop-v1", "roles": ["acquired", "scored"]}],
+          "cells": {
+            "metrics": {
+              "status": "supported",
+              "version_id": "desktop-v1",
+              "claims": [{"claim_id": "desktop-v1-metrics-accuracy", "version_id": "desktop-v1", "polarity": "supported", "primary": true, "duplicate_of": null, "evidence_ids": ["desktop-finding"]}],
+              "original_values": ["The study reports accuracy on a desktop CPU."],
+              "evidence_ids": ["desktop-finding"],
+              "challenged": false,
+              "cross_version_tension": false
+            },
+            "datasets": {"status": "unreported", "examined_passage_ids": ["desktop-finding"], "field_state": "not_stated_in_abstract", "evidence_level": "abstract"},
+            "problem": {"status": "insufficient_evidence", "reason": "field_not_labeled_in_edge_latency_v1"},
+            "methods": {"status": "insufficient_evidence", "reason": "field_not_labeled_in_edge_latency_v1"},
+            "findings": {"status": "insufficient_evidence", "reason": "field_not_labeled_in_edge_latency_v1"},
+            "limitations": {"status": "insufficient_evidence", "reason": "field_not_labeled_in_edge_latency_v1"}
+          }
+        }
+      ],
+      "edges": [
+        {"relation": "MEASURES", "source": "study:benchmark", "target": "claim:benchmark-v1-metrics-latency", "claim_id": "benchmark-v1-metrics-latency", "polarity": "explicit_negative", "version_id": "benchmark-v1", "evidence_ids": ["reported-limitation-preprint"]},
+        {"relation": "MEASURES", "source": "study:benchmark", "target": "claim:benchmark-v2-metrics-latency", "claim_id": "benchmark-v2-metrics-latency", "polarity": "explicit_negative", "version_id": "benchmark-v2", "evidence_ids": ["reported-limitation"]},
+        {"relation": "MEASURES", "source": "study:benchmark", "target": "metric:latency", "claim_id": "benchmark-v1-metrics-latency", "polarity": "explicit_negative", "version_id": "benchmark-v1", "evidence_ids": ["reported-limitation-preprint"]},
+        {"relation": "MEASURES", "source": "study:benchmark", "target": "metric:latency", "claim_id": "benchmark-v2-metrics-latency", "polarity": "explicit_negative", "version_id": "benchmark-v2", "evidence_ids": ["reported-limitation"]},
+        {"relation": "MEASURES", "source": "study:desktop", "target": "claim:desktop-v1-metrics-accuracy", "claim_id": "desktop-v1-metrics-accuracy", "polarity": "supported", "version_id": "desktop-v1", "evidence_ids": ["desktop-finding"]},
+        {"relation": "MEASURES", "source": "study:desktop", "target": "metric:accuracy", "claim_id": "desktop-v1-metrics-accuracy", "polarity": "supported", "version_id": "desktop-v1", "evidence_ids": ["desktop-finding"]}
+      ],
+      "nodes": ["claim:benchmark-v1-metrics-latency", "claim:benchmark-v2-metrics-latency", "claim:desktop-v1-metrics-accuracy", "metric:accuracy", "metric:latency", "study:benchmark", "study:desktop"],
+      "support_counts": [
+        {"dimension": "metric", "key": "accuracy", "supported_studies": ["desktop"], "explicit_negative_studies": []},
+        {"dimension": "metric", "key": "latency", "supported_studies": [], "explicit_negative_studies": ["benchmark"]}
+      ],
+      "conflicts": [],
+      "unknown_summary": {"unreported": 1, "insufficient_evidence": 9, "unavailable": 0, "metadata_only_studies": 0, "failed_studies": 0, "not_handoff_validated_versions": 1},
+      "unknown_summary_note": "benchmark-v1 contributes a verified claim but is not the scored version, so its evidence is not handoff-validated (R10)."
+    },
+    "expanded-v2": {
+      "rows_same_as_starting_v1": ["benchmark", "desktop"],
+      "additional_rows": [
+        {
+          "study_id": "counterexample",
+          "display_version_id": "followup-v1",
+          "title": "Synthetic Raspberry Pi follow-up",
+          "versions": [{"version_id": "followup-v1", "roles": ["acquired", "scored"]}],
+          "cells": {
+            "metrics": {
+              "status": "supported",
+              "version_id": "followup-v1",
+              "claims": [{"claim_id": "followup-v1-metrics-latency", "version_id": "followup-v1", "polarity": "supported", "primary": true, "duplicate_of": null, "evidence_ids": ["known-counterexample"]}],
+              "original_values": ["The same benchmark measured median inference latency over 100 runs on a Raspberry Pi 4."],
+              "evidence_ids": ["known-counterexample"],
+              "challenged": false,
+              "cross_version_tension": false
+            },
+            "problem": {"status": "insufficient_evidence", "reason": "field_not_labeled_in_edge_latency_v1"},
+            "methods": {"status": "insufficient_evidence", "reason": "field_not_labeled_in_edge_latency_v1"},
+            "datasets": {"status": "insufficient_evidence", "reason": "field_not_labeled_in_edge_latency_v1"},
+            "findings": {"status": "insufficient_evidence", "reason": "field_not_labeled_in_edge_latency_v1"},
+            "limitations": {"status": "insufficient_evidence", "reason": "field_not_labeled_in_edge_latency_v1"}
+          }
+        }
+      ],
+      "edges_in_addition_to_starting_v1": [
+        {"relation": "MEASURES", "source": "study:counterexample", "target": "claim:followup-v1-metrics-latency", "claim_id": "followup-v1-metrics-latency", "polarity": "supported", "version_id": "followup-v1", "evidence_ids": ["known-counterexample"]},
+        {"relation": "MEASURES", "source": "study:counterexample", "target": "metric:latency", "claim_id": "followup-v1-metrics-latency", "polarity": "supported", "version_id": "followup-v1", "evidence_ids": ["known-counterexample"]}
+      ],
+      "nodes": ["claim:benchmark-v1-metrics-latency", "claim:benchmark-v2-metrics-latency", "claim:desktop-v1-metrics-accuracy", "claim:followup-v1-metrics-latency", "metric:accuracy", "metric:latency", "study:benchmark", "study:counterexample", "study:desktop"],
+      "support_counts": [
+        {"dimension": "metric", "key": "accuracy", "supported_studies": ["desktop"], "explicit_negative_studies": []},
+        {"dimension": "metric", "key": "latency", "supported_studies": ["counterexample"], "explicit_negative_studies": ["benchmark"]}
+      ],
+      "conflicts": [
+        {
+          "kind": "coverage_contrast",
+          "dimension": "metric",
+          "normalized_context": ["condition:raspberry pi 4", "metric:latency"],
+          "study_a": "benchmark", "version_a": "benchmark-v2", "claim_a": "benchmark-v2-metrics-latency", "evidence_a": ["reported-limitation"],
+          "study_b": "counterexample", "version_b": "followup-v1", "claim_b": "followup-v1-metrics-latency", "evidence_b": ["known-counterexample"],
+          "contradiction_asserted": false,
+          "requires_review": false,
+          "context_complete": true
+        }
+      ],
+      "conflicts_note": "Exactly one pair. The duplicate claim benchmark-v1-metrics-latency is represented by its primary and forms no second pair (R3). desktop shares no metric with either side.",
+      "unknown_summary": {"unreported": 1, "insufficient_evidence": 14, "unavailable": 0, "metadata_only_studies": 0, "failed_studies": 0, "not_handoff_validated_versions": 1}
+    },
+    "replay_and_evolution": [
+      "Building starting-v1 then expanded-v2 gives two snapshots, each with sequence 1 for its own corpus_id.",
+      "After building expanded-v2, the starting-v1 snapshot's payload_sha256 is unchanged.",
+      "Rebuilding starting-v1 with identical inputs and configuration returns the stored snapshot with zero writes and zero model calls."
+    ]
+  }
+}

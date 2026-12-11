@@ -1,26 +1,38 @@
 # Engine 3 — implementation tasks
 
-**Status:** Proposed. Implementation has not started.
+**Status:** RC-T00 (documentation) is applied and awaiting review. RC-T01a (contracts and schema) is complete with 41 passing tests ([run log](verification.md#run-log)). RC-T01b has started: the three evaluation datasets were reviewed and frozen on 2026-12-11 ([dataset-review.md](dataset-review.md)). Its code has not started: `seed.py`, the adapter, the claim gate, and the contract relaxations listed in the review.
 
-Tasks are listed in dependency order.
+Tasks run in this order. The [final plan](final_plan.md) (§10) gives the full test list for each task. After every task, run the full offline suite and record the result in [verification.md](verification.md):
 
-| Task | Depends on | Deliverable and pass condition | Verification |
-| --- | --- | --- | --- |
-| RC-T01 · Comparison contracts & SQLite schema | Engine 2 (`RU-T01`) | Define `comparison/contracts.py` (enforcing `evidence_ids` on `GraphEdge` and unique `study_id` on `MatrixRow`) plus additive `comparison_snapshots`, `comparison_edges`, and `comparison_attempts` SQLite tables. | `test_contracts.py`, `test_comparison.py` |
-| RC-T02 · Deterministic normalizer & alias rules | RC-T01 | Canonicalize strings and curated aliases while retaining `original_values`. Prove `"ResNet-50"` and `"ResNet-101"` stay distinct and invalid LLM merges are rejected. | `test_normalizer.py` |
-| RC-T03 · Matrix assembly & preprint folding | RC-T01, RC-T02 | Fold multiple versions of a `study_id` into one `MatrixRow`, retain per-cell `version_id`, and emit explicit `unreported`, `insufficient_evidence`, and `unavailable` cells. | `test_matrix.py` |
-| RC-T04 · NetworkX evidence graph & queries | RC-T01, RC-T03 | Construct typed `nx.MultiDiGraph` strictly from factual cells, reject edges lacking `evidence_ids`, compute distinct-study support counts, and expose graph query helpers. | `test_graph.py` |
-| RC-T05 · Comparable conflict detector | RC-T03, RC-T04 | Detect studies sharing comparable normalized context with opposing polarities or contradictory findings (`ConflictPair`), preserving both sides' `version_id`s and `evidence_ids`. | `test_comparison.py` |
-| RC-T06 · Corpus-versioned rebuild & replay | RC-T01–T05 | Wire `ComparisonEngine` end-to-end; verify rebuilding on `expanded-v2` updates counts/conflicts without mutating `starting-v1`, and replaying `(job_id, corpus_id)` is idempotent. | `test_comparison.py` |
+```powershell
+$env:PYTHONPATH = (Resolve-Path src).Path
+python -m unittest discover -s tests -v
+```
+
+All tests use `unittest` and live in `tests/comparison/`.
+
+| Task | Depends on | Deliverable | Key tests | Done when |
+| --- | --- | --- | --- | --- |
+| RC-T00 · Documentation | — | Amend `spec.md`, `plan.md`, `tasks.md`, `verification.md` and `README.md` to match the final plan; link the readiness report and final plan; list the planned datasets in `evaluation/datasets/README.md`. | Review | Documents match the final plan |
+| RC-T01a · Contracts and schema | RC-T00 | `comparison/contracts.py`, `comparison/repository.py` (schema, insert, reads), `tests/comparison/__init__.py` | `test_contracts.py`: `GraphEdge` rejects empty evidence; factual cells need verified claims; unknown cells reject claims, evidence and values; a conflict within one study is rejected; `contradiction_asserted` must be `False`. `test_repository.py`: migration on a fresh database and on a copy of an existing Engine 2 schema; duplicate `snapshot_id` is a no-op; `sequence` increments; the foreign key rejects an unknown corpus; no `UPDATE` is issued. | Tests pass |
+| RC-T01b · Datasets, adapter and gate | RC-T01a | Author, review and freeze the expected outputs of the three datasets **first**; then `tests/comparison/seed.py`, `comparison/engine2_adapter.py`, `comparison/claim_gate.py` | `test_engine2_adapter.py`: slice and index-passage citations resolve; a one-character offset change is rejected; missing stored record, wrong `config_key` and profile identity mismatch go to `audit_only`; corpus membership filtering; a corpus document without a source raises; a version mismatch gives two `VersionInput`s; title fallback; **no-write test** (row counts and file hash unchanged); `input_digest` stable across loads and processes. `test_claim_gate.py`: every gate rule; handoff discrepancy recorded; challenged negative flagged. | Tests pass; datasets frozen |
+| RC-T02 · Normalizer | RC-T01b | `comparison/aliases.py`, `comparison/normalizer.py` | `canonical_key` variants; every hard negative in `engine3-normalization-labels-v1` stays distinct; an alias entry merging ResNet-50/101 is rejected at load; aliases stay within their dimension; `raw` is byte-preserved; an unanchored label gives no entity; a fake proposal that breaks the guard is dropped; `DisabledNormalizer` makes zero calls. | Merge precision 1.000 on the labeled set |
+| RC-T03 · Matrix | RC-T02 | `comparison/matrix.py` | Every row of the status mapping; edge-latency rows and statuses for both corpora; primary/duplicate claims for `benchmark` v1/v2; scored/acquired folding; `cross_version_tension`; metadata-only gives `unavailable`; unknown summary counts. | Golden matrix exact |
+| RC-T04 · Graph and counts | RC-T03; team approval of `networkx` | `comparison/graph.py`; add `networkx>=3.2,<4` to `pyproject.toml` (coordinated shared-file change) | Edges only from verified claims; a rejected edge is logged and siblings survive; the explicit-negative entity-edge rule; on-demand claims give claim edges only; two versions count as one study; query helpers; the NetworkX graph equals the edge table. | Golden edges and counts exact |
+| RC-T05 · Conflicts | RC-T04 | `comparison/conflicts.py` | `starting-v1` gives 0 pairs; `expanded-v2` gives exactly one `coverage_contrast` with both versions and evidence; different benchmarks give none; `finding_polarity_opposition` sets `requires_review`; `context_complete` flags; no pair within one study; "median inference latency" vs "latency" gives no pair. | Golden conflicts exact |
+| RC-T06 · Engine, gaps, replay, CLI | RC-T01a–T05 | `comparison/gaps.py`, `comparison/invariants.py`, `comparison/engine.py`, `comparison/__main__.py` | `test_gaps.py`: handoff pass-through; acquired version gives `not_handoff_validated` and cannot establish a gap; two versions count as one study; `universal_absence` rejected. `test_comparison.py`: full build on both corpora; replay makes zero writes and zero calls; a new on-demand result gives a new `sequence` and the old payload is unchanged; an alias-table change gives a new snapshot; a mid-commit failure rolls back; an invariant violation aborts the commit; `WorkerBusy` when the lock is held; CLI `list-corpora`/`build`/`show` on a seeded database. | All tests pass |
+| RC-T07 · Evaluation and verification | RC-T06 | `src/research_gap/comparison_evaluation.py`, `test_evaluation.py`, `evaluation/results/engine3-fixture-evaluation.json`; a real-data audit if a completed Engine 2 database copy is available; update `verification.md` | Harness metrics match hand computation on a tiny case. | Layers 1–3 meet every merge gate; definition of done met |
 
 ## Acceptance review
 
 | Specification | Tasks supplying evidence |
 | --- | --- |
-| RC-01 · Distinct-study counting & preprint merging | RC-T03, RC-T04, RC-T06 |
-| RC-02 · Label normalization preserving originals | RC-T02 |
-| RC-03, RC-04 · Evidence-linked graph & unknown preservation | RC-T01, RC-T03, RC-T04 |
-| RC-05 · Comparable conflict detection | RC-T05, RC-T06 |
-| RC-06, RC-07 · Corpus-versioned updates & replay safety | RC-T01, RC-T06 |
+| RC-01 · Distinct-study counting, version folding, study identity | RC-T01b, RC-T03, RC-T04, RC-T06 |
+| RC-02 · Anchored, guarded normalization preserving originals | RC-T02 |
+| RC-03, RC-04 · Verified-claim gate, evidence-linked graph, unknown preservation | RC-T01a, RC-T01b, RC-T03, RC-T04 |
+| RC-05 · Conflict kinds without asserted contradiction | RC-T05, RC-T06 |
+| RC-06, RC-07 · Corpus-versioned, immutable snapshots and replay | RC-T01a, RC-T06 |
+| Gap evidence boundary (decision F) | RC-T06 |
+| Accuracy evaluation | RC-T07 |
 
-Close Milestone 6a after offline comparison tests, schema migration checks, and Engine 4 handoff validation pass and are recorded in [verification.md](verification.md).
+Close Milestone 6a (comparison half) when the definition of done in the [final plan](final_plan.md) (§12) is met and recorded in [verification.md](verification.md).

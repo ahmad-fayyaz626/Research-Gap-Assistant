@@ -1,37 +1,208 @@
 # Engine 3 — verification and handoff
 
-**Status:** Planned. Implementation and tests have not run.
+**Status:** RC-T00 (documentation) and RC-T01a (contracts and schema) are complete; see the run log.
+
+The [final plan](final_plan.md) defines the accuracy evaluation (§9) and the definition of done (§12). This page records the checks, the gates, and every run.
 
 ## How Engine 3 works
 
 ```text
-Validated PaperProfiles (SQLite, scoped to corpus_id)
-  -> Deterministic / validated label normalization (originals preserved)
-  -> Matrix (1 row per unique study_id) + NetworkX MultiDiGraph (passage-backed edges)
-  -> Distinct-study support counts + comparable ConflictPair detection
-  -> Atomic SQLite snapshot keyed by (job_id, corpus_id) for Engine 4 & Engine 5
+Saved Engine 2 records for one corpus_id (read-only adapter, under worker_slot)
+  -> Claim gate: verified | unverified | audit_only
+  -> Anchored, guarded label normalization (originals preserved; LLM normalizer disabled)
+  -> Matrix (1 row per study_id) + NetworkX MultiDiGraph (edges from verified claims only)
+  -> Distinct-study support counts + conflict pairs (coverage_contrast, finding_polarity_opposition)
+  -> Pre-commit invariants (INV-01 to INV-10)
+  -> Immutable SQLite snapshot: snapshot_id = (session, job, corpus, input_digest, config_digest)
 ```
 
 ## Checks
 
 | Check | What must happen | Covers |
 | --- | --- | --- |
-| RC-V01 · Preprint single-counting | Linked preprint + published `benchmark` profiles yield `1` matrix row and `1` support count while preserving exact `version_id`s per cell and edge. | RC-01 |
-| RC-V02 · Normalization fidelity | Equivalent aliases group under one canonical label for aggregation while exact `original_values` remain visible; distinct variants (`ResNet-50` vs `101`) do not merge. | RC-02 |
-| RC-V03 · Evidence-backed graph | Every NetworkX factual edge references non-empty `evidence_ids` inside `corpus_id`; `unreported`, `insufficient_evidence`, and `unavailable` cells create zero factual edges. | RC-03, RC-04 |
-| RC-V04 · Conflict surfacing | `edge-latency-v1` comparison surfaces the conflict between `benchmark` (`explicit_negative`) and `counterexample` (`supported`) with both `evidence_ids`. | RC-05 |
-| RC-V05 · Corpus evolution & replay | Rebuilding on `expanded-v2` preserves `starting-v1` snapshot intact; replaying `(job_id, starting-v1)` returns identical output with zero duplicate edges or model calls. | RC-06, RC-07 |
+| RC-V01 · Single-study counting | `benchmark-v1` and `benchmark-v2` give 1 matrix row and count once (`latency` explicit-negative studies = `[benchmark]`), with the v2 claim primary and the v1 claim kept as `duplicate_of` with its own citation. A scored/acquired version mismatch gives one row with both versions and their roles. | RC-01 |
+| RC-V02 · Normalization fidelity | `Raspberry Pi 4B` and `Raspberry Pi 4` share one `condition` label while both originals stay visible. `ResNet-50` and `ResNet-101`, and every hard negative in `engine3-normalization-labels-v1`, stay distinct. An alias entry that breaks the numeric guard is rejected at load. Unanchored labels give no entity. | RC-02 |
+| RC-V03 · Evidence-backed graph | Every factual edge comes from a `verified` claim and carries non-empty `evidence_ids` inside `corpus_id` with the edge's `version_id`. `unverified` and `audit_only` claims and unknown cells create zero edges. A rejected edge is logged and its siblings survive. | RC-03, RC-04 |
+| RC-V04 · Conflict surfacing | `starting-v1` gives no conflicts. `expanded-v2` gives exactly one `coverage_contrast` between `benchmark` (`benchmark-v2`) and `counterexample` (`followup-v1`) with both evidence sets, `contradiction_asserted=false` and `context_complete=true`. | RC-05 |
+| RC-V05 · Corpus evolution & replay | Building `expanded-v2` leaves the `starting-v1` snapshot's `payload_sha256` unchanged. Replay with identical inputs and configuration makes zero writes and zero model calls. A changed input or alias table gives a new snapshot with the next `sequence`. | RC-06, RC-07 |
+| RC-V06 · Gap routing | A scored version returns the `PaperHandoff.validate_gap` result. A different acquired version returns `not_handoff_validated` and cannot establish a gap. Two versions of one study count once. | Gap evidence boundary |
+| RC-V07 · Adapter writes nothing | After `load_comparison_input`, every table's row count and the database file hash are unchanged. | Decision A |
+
+## Invariants
+
+The pre-commit validator (`comparison/invariants.py`) runs on every build and every evaluation. Any violation raises `ComparisonInvariantError` and nothing is written.
+
+| ID | Invariant | Required |
+| --- | --- | --- |
+| INV-01 | Every edge's `claim_id` is a `verified` claim, and its `evidence_ids` equal that claim's resolved citation IDs | 100% |
+| INV-02 | Every evidence ID belongs to a document in `corpus_id`, and its version equals the edge's `version_id` | 100% |
+| INV-03 | No edge, support entry or conflict side comes from an unknown cell, an `unverified` claim or an `audit_only` claim | 0 violations |
+| INV-04 | Exactly one `MatrixRow` per `study_id`, each with all six fields | 100% |
+| INV-05 | Support counts recomputed independently from the edge table equal the stored counts | 0 mismatches |
+| INV-06 | Every `original_values` and `raw` string is byte-equal to its source claim or qualifier text | 100% |
+| INV-07 | No `NormalizedLabel` group violates the numeric guard, and every label is anchored | 0 violations |
+| INV-08 | No conflict has `study_a == study_b`; every conflict has `contradiction_asserted=False` | 0 violations |
+| INV-09 | `unreported`, `insufficient_evidence` and `unavailable` cells have no claims, evidence or values | 0 violations |
+| INV-10 | `usage.model_calls == 0` while `DisabledNormalizer` is active | true |
+
+## Merge gates
+
+From `python -m research_gap.comparison_evaluation --suite fixtures` (final plan §9.2).
+
+| Layer | Metric | Merge gate |
+| --- | --- | --- |
+| 1 · Faithfulness | INV-01 to INV-10 | All pass |
+| | Replay determinism (same process and a subprocess with a different `PYTHONHASHSEED`) | Identical `payload_sha256` |
+| | Snapshot immutability | `starting-v1` payload unchanged |
+| 2 · Golden accuracy | Matrix status accuracy | 1.000 |
+| | Edge precision / recall | 1.000 / 1.000 |
+| | Support counts, conflicts, gap checks | Exact |
+| 3 · Component accuracy | Normalization merge precision | 1.000 (0 false merges) |
+| | Normalization merge recall | Reported; 1.000 for alias-table pairs; misses listed |
+| | Entity anchoring precision | 1.000 |
+| | Conflict precision | 1.000 |
+| | Conflict recall, anchoring recall | Reported; misses listed |
+| | Status-mapping confusion matrix | Diagonal only |
+| 4 · Real-data audit (read-only, database copy) | Engine 3 faithfulness errors found by reviewers | 0; each one is a blocking bug |
+| | Edge support, tier distribution, handoff discrepancies, false merges | Reported; any false merge is a blocking bug |
+
+Layer 4 results are reported separately from the controlled fixture results. They record IDs, statuses, counts and reviewer labels only; raw output stays in `.local/`. Faithfulness (must be 100%) and end-to-end edge support (measured) are reported as separate numbers, because Engine 3 cannot be more accurate than Engine 2's model verifier.
+
+## Sign-offs
+
+Record each sign-off with name and date before merge. They do not block implementation.
+
+- [ ] The Engine 2 owner accepts the tables and payloads in final plan §5.2 as Engine 3's read interface.
+- [ ] The team approves adding `networkx>=3.2,<4` to `pyproject.toml` (needed by RC-T04).
+- [ ] The Engine 4 and Engine 5 owners agree to reference `snapshot_id` and to consume `ConflictPair.kind` and `GapCheck.strength`. Note: [Engine 4's spec](../004-gap-discovery/spec.md) currently binds its own outputs to `(job_id, corpus_id)`; Engine 4 must choose which Engine 3 snapshot it reads (a pinned `snapshot_id` or `latest` by `sequence`).
+- [ ] Dashboard owner reviews the `ComparisonSnapshot` shape.
+
+## Run log
+
+### 2026-12-11 · RC-T00 baseline (documentation only)
+
+- **Revision:** `522cde8` plus uncommitted Engine 3 documentation changes. No source files changed.
+- **Command:**
+  ```powershell
+  $env:PYTHONPATH = (Resolve-Path src).Path
+  python -m unittest discover -s tests -v
+  ```
+- **Environment:** `C:\Users\User\anaconda3\python.exe`, Python 3.12.8. No project virtual environment; project dependencies are not installed.
+- **Result:** `Ran 51 tests`, `FAILED (errors=17)`. No failures in tests that could run. All 17 errors are environmental:
+  - 13 × `ModuleNotFoundError: No module named 'pymupdf'` (12 test modules failed to import, plus `test_gap_evidence.test_engine3_can_call_guard_on_handoff_record`);
+  - 2 × `ModuleNotFoundError: No module named 'fastapi'` (`discovery.test_workflow`, `test_job_lifecycle`);
+  - 2 × `ssl.SSLError` in subtests of `discovery.test_omniroute.test_worker_loads_omniroute_from_dotenv_and_respects_environment_overrides`.
+- **Consequence:** because 14 modules fail to import, 51 is an undercount of the full suite. Engine 3 tests that use Engine 2's acquisition and understanding modules (RC-T01b onward) need the project dependencies installed to run.
+
+### 2026-12-11 · Environment set up
+
+- Created the project-local `.venv` (gitignored) from `C:\Users\User\anaconda3\python.exe` (Python 3.12.8) and ran `.venv\Scripts\python -m pip install -e ".[acquisition,rag,discovery]"`. The install succeeded. `networkx` 3.7 is installed as a transitive dependency of `torch`; `pyproject.toml` still does not list it until RC-T04 and its sign-off.
+
+### 2026-12-11 · RC-T01a · Contracts and schema
+
+- **Revision:** `522cde8` plus uncommitted Engine 3 changes: `src/research_gap/comparison/{__init__,contracts,repository}.py` and `tests/comparison/{__init__,builders,test_contracts,test_repository}.py`. No Engine 2 or shared files changed.
+- **Engine 3 tests:**
+  ```powershell
+  $env:PYTHONPATH = (Resolve-Path src).Path
+  .venv\Scripts\python -m unittest discover -s tests/comparison -t tests -v
+  ```
+  Result: `Ran 41 tests`, `OK`. The first run found 1 error in a test builder (`claim(citations=())` read `citations[0]`); the builder was fixed and the contract was unchanged.
+- **Full offline suite:**
+  ```powershell
+  $env:PYTHONPATH = (Resolve-Path src).Path
+  .venv\Scripts\python -m unittest discover -s tests -v
+  ```
+  Result: `Ran 173 tests`, `FAILED (errors=2, skipped=4)`; 167 passed, including all 41 Engine 3 tests. The 2 errors are the same environmental failure as the baseline: both subtests of `discovery.test_omniroute.test_worker_loads_omniroute_from_dotenv_and_respects_environment_overrides` raise `ssl.SSLError: [SSL] unknown error` from `ssl.create_default_context()` while `httpx.Client` is constructed. The Anaconda base interpreter's SSL module cannot create a context on this machine. No Engine 3 code is involved.
+- **Covered:**
+  - Contracts: `GraphEdge` rejects empty, unsorted or duplicate evidence and invalid polarity. A verified `ClaimRecord` rejects, one by one:
+    - the older `supported` verdict;
+    - a partial verdict;
+    - missing clause evidence;
+    - unresolved, missing or other-version citations;
+    - abstract spans;
+    - `possible_conflicts`;
+    - missing polarity.
+
+    On-demand claims carry no polarity. Factual cells need exactly one primary verified claim, and the cell's evidence must equal its claims' evidence. Unknown cells reject claims, evidence, values, labels and flags in all three statuses. `unreported` needs examined passages; the other unknown statuses need a reason. Rows need all six fields and must cite only their own versions. The matrix has one sorted row per study. Conflicts:
+    - two studies from one study are rejected;
+    - `contradiction_asserted` must be `False`;
+    - opposing findings require review.
+
+    Gap checks follow the routing rules. Only the scored version carries a `PaperHandoff`. `snapshot_id` must match its parts, and the disabled normalizer must record zero model calls.
+  - Repository:
+    - **Migration:** works on a fresh database (idempotent) and on a copy of an existing Engine 2 schema with data. Existing rows are untouched, only the six new tables are added, and the original file's hash is unchanged.
+    - **Commit:** stores the canonical payload with its hash, with no `created_at` in the payload. A duplicate commit is a no-op with the file hash unchanged.
+    - **Sequence:** increments for a new input or configuration, and `history`/`latest` order follows it.
+    - **Constraints:** an unknown corpus is rejected by the foreign key. `UPDATE` and `DELETE` are blocked by triggers. The database rejects empty, invalid-JSON and wrong-polarity edge evidence.
+    - **Scope:** reads and writes are scoped to session and job.
+    - **Integrity:** a tampered payload is detected on read. The source issues no `UPDATE`, `DELETE`, `REPLACE` or upsert, and the schema is additive only.
+- **Additions beyond the final plan:**
+  - Triggers enforce snapshot immutability in the database.
+  - A draft snapshot has `sequence=None`; the repository assigns the sequence inside the commit transaction.
+  - The snapshot carries `labels`, which feed `comparison_aliases`.
+  - `CitedSpan` applies the quote-length rule only to resolved citations, so tampered citations can still be kept as `audit_only`.
+  - The edge evidence check uses `CASE`, so malformed JSON fails the constraint instead of raising an error.
+
+### 2026-12-11 · RC-T01b step 1 · Draft evaluation datasets (not frozen)
+
+- **Files:** `evaluation/datasets/edge-latency-comparison-v1.json`, `engine3-normalization-labels-v1.json` and `engine3-scenarios-v1.json`, all `status: draft_for_review`. Review notes and the rules R1–R12 that the expected outputs depend on are in [dataset-review.md](dataset-review.md). No code reads these files yet.
+- **Contents:**
+  - the acceptance fixture: 4 claims, with expected outputs for `starting-v1` and `expanded-v2`;
+  - 70 label pairs: 30 equivalent (21 merge in v1, 9 known under-merges) and 40 hard negatives;
+  - 22 scenarios and 9 gap-aggregation cases.
+- **Consistency check:** done with a scratchpad script that is not engine code and is not in the repository. It uses Engine 2's own `claim_clauses`, `clause_issues`, `missing_metrics` and `uncovered_terms`, plus an independent reference implementation of `canonical_key`.
+  ```powershell
+  $env:PYTHONPATH = (Resolve-Path src).Path
+  .venv\Scripts\python <scratchpad>\check_engine3_datasets.py evaluation\datasets
+  ```
+  Result: `OK: no problems found` (`pairs=70 same=30 negatives=40 scenarios=22`). On a copy with 4 planted errors (a wrong offset, a span missing from its passage, a wrong canonical key, a false merge), the checker reported all 4.
+- **Limitation:** the check covers internal consistency only. Whether the label judgements and intended scenario behaviors are correct needs the project owner's review before freezing.
+
+### 2026-12-11 · RC-T01b step 2 · Dataset review and freeze
+
+- **Reviewer:** the authoring agent, under authority delegated by the Engine 3 owner. This is a self-review, not an independent human review. The decisions, the 12 errors fixed and the frozen hashes are in [dataset-review.md](dataset-review.md).
+- **Changes from the drafts:**
+  - adopted rules R1–R15, with new rules R13–R15, written into `final_plan.md` §1, §6 and §7 and the spec's amendments table;
+  - added scenario `sc23`;
+  - added label pairs `p31`, `p32` and `n41`–`n45`.
+
+  The datasets now hold 23 scenarios and 77 label pairs (32 equivalent, 45 negative).
+- **Checks:** the checker now also recomputes, from the inputs, every scenario's tiers, edges, support counts, unknown totals, cell evidence, primary placement and conflict contexts, and the guard-case outcomes.
+  ```powershell
+  $env:PYTHONPATH = (Resolve-Path src).Path
+  .venv\Scripts\python <scratchpad>\check_engine3_datasets.py evaluation\datasets
+  ```
+  Result: `OK: no problems found` (`pairs=77 same=32 negatives=45 scenarios=23`). On copies with 6 planted errors, it reported all 6. 20 `canonical_key` edge cases also pass.
+- **Incident, fixed:** two tool calls ran concurrently. A stale version of the planted-error script ran against `evaluation\datasets` instead of a scratch copy, and changed 4 values in two draft files:
+  - `sc02-v1-s2.start`;
+  - one `sc01` clause span;
+  - `p31.canonical_key`;
+  - `p32.normalized`.
+
+  It also re-serialized both files without formatting. The 4 values were restored by a script that first asserted each corrupted value, and both files were re-formatted. The checker then passed, and the restored data matches the intended edits. Nothing outside those two files was touched. Planted-error tests now copy into a separate directory first.
+- **Status:** all three datasets are `frozen`. Nothing is committed.
 
 ## Reproduce
 
 ```powershell
 $env:PYTHONPATH = (Resolve-Path src).Path
 python -m unittest discover -s tests -v
+python -m research_gap.comparison_evaluation --suite fixtures --output evaluation/results/engine3-fixture-evaluation.json
 ```
 
 ## Record before merging
 
-- [ ] Tested commit/revision, commands, and pass/fail counts recorded here.
-- [ ] `ComparisonSnapshot` reviewed and signed off by Engine 4, Engine 5, and Dashboard owners.
-- [ ] `networkx` dependency addition in `pyproject.toml` reviewed before merge.
-- [ ] Limitations recorded before closing Milestone 6a.
+- [ ] Tested commit, commands, and pass/fail counts recorded in the run log.
+- [ ] Migration verified on a fresh database and on a copy of an existing Engine 2 database.
+- [ ] Adapter no-write test passes (RC-V07).
+- [ ] Layers 1–3 meet every merge gate.
+- [ ] Real-data audit recorded with zero Engine 3 faithfulness errors, or its absence recorded as a limitation.
+- [ ] All sign-offs above recorded.
+- [ ] Independent human review of the frozen datasets' label judgements and scenario intent recorded, or its absence recorded as a limitation (the 2026-12-11 freeze was a self-review by the authoring agent).
+- [ ] Limitations recorded:
+  - v1 does not detect quantitative contradictions;
+  - there are no broader/narrower aliases, so phrasing such as "median inference latency" versus "latency" misses conflicts;
+  - Engine 2 analyzes one version per study per job, so dual-version analysis is tested only with synthetic fixtures;
+  - live corpus advancement through Engine 5 is unverified;
+  - acquired-version evidence is not handoff-validated;
+  - Engine 3 accuracy is bounded by Engine 2's model verifier.

@@ -1,0 +1,2803 @@
+{
+  "id": "engine3-scenarios-v1",
+  "status": "frozen",
+  "frozen": {"date": "2026-12-11", "review": "specs/003-research-comparison/dataset-review.md", "reviewer": "Claude (the authoring agent), reviewing under authority delegated by the Engine 3 owner. Not an independent human review.", "change_policy": "Any change to records or expected outputs requires a new dataset ID."},
+  "purpose": "Labeled multi-study scenarios with full hand-written expected outputs for Engine 3 golden and component accuracy. Every record is synthetic.",
+  "rules_assumed": ["R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10", "R11", "R12", "R13", "R14", "R15"],
+  "conventions": {
+    "profile_values": "A profile field that names claim_id has Extraction.value equal to that claim's value, which is how Engine 2 matches profile fields to verified claims (field_profiles.py:146, 152).",
+    "gap_checks": "Each entry is one call gap_check(snapshot, study_id, version_id, fields, kind) plus its expected strength, validator and reason. 'reason_contains' means the reason must contain that text; an entry without reason or reason_contains expects reason null.",
+    "labels": "When a scenario lists expected.labels, it is the complete set of NormalizedLabels for that scenario. Otherwise labels are checked only through edges, nodes and the labels dataset.",
+    "version_states": "For a row with more than one version, every unknown cell's version_states maps each version to the status that version alone would give, by the same status mapping. Where not listed, every version maps to the cell's own status. Rows with one version have version_states {}.",
+    "original_values": "A factual cell's original_values are the values of its claims in claim order, byte-for-byte.",
+    "tier_reasons": "tier_reasons lists every failed gate check, sorted (R7).",
+    "origin": "Every record has origin engine2_contract_shaped_synthetic (seeded into Engine 2 tables through Engine 2 write paths and read back by the real adapter) or engine3_synthetic (loaded directly into ComparisonInput). 'loaders' lists the paths a scenario must pass through.",
+    "index_config_key": "Every scenario uses the pinned key 'pinned-key' unless a record says otherwise.",
+    "passages": "A passage is {id, kind, document_id, page, start, quote}. end = start + len(quote). The loader must assert that the document text sliced at [start:end] equals quote; page null means the abstract.",
+    "qualifiers": "[[name, value], ...] in the order Engine 2 proposed them.",
+    "clause_support": "[[clause, [[passage_id, quote, qualifier_or_null], ...]], ...]. For strategy C claims the clauses equal claim_clauses('; '.join((value, *qualifier values))), which is how Engine 2 builds the verified statement (strategy_engine.py:221-230).",
+    "polarity": "Claims use Engine 2's ProposedClaim polarity: positive or explicit_negative. Engine 3 maps positive to supported.",
+    "default_profile_field": {"extraction": "insufficient_evidence", "field_state": "source_limited", "evidence_level": "none", "reason": "outside_scenario_scope"},
+    "default_expected_cell": "For a study with a profile, every field not listed under expected.rows[].cells must be {status: insufficient_evidence, reason: outside_scenario_scope}, with audit_claim_ids listing that field's non-verified claims.",
+    "expected_cells": "A listed cell is compared on status, version_id, claims, original_values, evidence_ids, challenged, cross_version_tension, reason, audit_claim_ids, examined_passage_ids, observations, field_state, evidence_level and version_states. An omitted key must equal its default: [] for lists, false for flags, null for version_id, reason, field_state and evidence_level, and the version_states convention above.",
+    "cell_claims": "[claim_id, version_id, polarity, primary, duplicate_of]",
+    "edges": "[relation, source, target, claim_id, polarity, version_id, [evidence_ids]]; compared as a set.",
+    "support_counts": "[dimension, key, [supported_studies], [explicit_negative_studies]]; compared as a set.",
+    "tiers": "claim_id -> [tier, [sorted reason codes]]",
+    "observations": "[version_id, start, quote] of the abstract span."
+  },
+  "scenarios": [
+    {
+      "id": "sc01-version-mismatch",
+      "covers": ["scored/acquired version mismatch", "gap routing for an acquired version", "screening observation on a factual cell"],
+      "loaders": ["engine2_seed"],
+      "studies": [
+        {
+          "study_id": "edgevit",
+          "title": "EdgeViT",
+          "scored_version_id": "edgevit-preprint",
+          "versions": [{"version_id": "edgevit-preprint", "kind": "preprint", "peer_reviewed": null, "abstract": "EdgeViT is a vision transformer trained with knowledge distillation."}, {"version_id": "edgevit-pub", "kind": "published", "peer_reviewed": true}],
+          "acquired": {
+            "version_id": "edgevit-pub",
+            "document_id": "edgevit-pub-pdf",
+            "availability": "full_text",
+            "parsing": "parsed",
+            "pages": ["EdgeViT uses knowledge distillation during training."]
+          },
+          "passages": [{"id": "sc01-s1", "kind": "analysis_slice", "document_id": "edgevit-pub-pdf", "page": 1, "start": 0, "quote": "EdgeViT uses knowledge distillation during training."}],
+          "claims": [
+            {
+              "claim_id": "sc01-methods",
+              "source": "strategy_C",
+              "version_id": "edgevit-pub",
+              "field": "methods",
+              "subject": "EdgeViT",
+              "attribute": "training method",
+              "value": "EdgeViT uses knowledge distillation during training.",
+              "qualifiers": [["method", "knowledge distillation"]],
+              "polarity": "positive",
+              "verdict": "fully_supported",
+              "citations": ["sc01-s1"],
+              "possible_conflicts": [],
+              "clause_support": [
+                ["EdgeViT uses knowledge distillation during training.", [["sc01-s1", "EdgeViT uses knowledge distillation during training.", null]]],
+                ["knowledge distillation", [["sc01-s1", "knowledge distillation", null]]]
+              ]
+            }
+          ],
+          "profile": {
+            "version_id": "edgevit-pub",
+            "evidence_source": "full_text",
+            "status": "partial",
+            "fields": {
+              "methods": {
+                "extraction": "supported",
+                "field_state": "stated",
+                "evidence_level": "verified",
+                "support_verdict": "fully_supported",
+                "claim_id": "sc01-methods"
+              }
+            }
+          },
+          "screening": {
+            "version_id": "edgevit-preprint",
+            "status": "screened",
+            "fields": {
+              "methods": {"status": "stated", "value": "knowledge distillation", "span": {"start": 45, "quote": "knowledge distillation"}},
+              "problem": {"status": "not_stated_in_abstract"},
+              "datasets": {"status": "not_stated_in_abstract"},
+              "metrics": {"status": "not_stated_in_abstract"},
+              "findings": {"status": "not_stated_in_abstract"},
+              "limitations": {"status": "not_stated_in_abstract"}
+            }
+          }
+        }
+      ],
+      "expected": {
+        "tiers": {"sc01-methods": ["verified", []]},
+        "rows": [
+          {
+            "study_id": "edgevit",
+            "display_version_id": "edgevit-pub",
+            "versions": [["edgevit-preprint", ["scored"]], ["edgevit-pub", ["acquired"]]],
+            "cells": {
+              "methods": {
+                "status": "supported",
+                "version_id": "edgevit-pub",
+                "claims": [["sc01-methods", "edgevit-pub", "supported", true, null]],
+                "evidence_ids": ["sc01-s1"],
+                "observations": [["edgevit-preprint", 45, "knowledge distillation"]]
+              }
+            }
+          }
+        ],
+        "rows_note": "The five other fields are insufficient_evidence with reason outside_scenario_scope: the acquired-version profile outranks the scored-version screening (final plan §7.3).",
+        "edges": [["USES_METHOD", "study:edgevit", "claim:sc01-methods", "sc01-methods", "supported", "edgevit-pub", ["sc01-s1"]], ["USES_METHOD", "study:edgevit", "method:knowledge distillation", "sc01-methods", "supported", "edgevit-pub", ["sc01-s1"]]],
+        "support_counts": [["method", "knowledge distillation", ["edgevit"], []]],
+        "conflicts": [],
+        "handoff": {
+          "version_id": "edgevit-preprint",
+          "version_mismatch": true,
+          "full_text_availability": "different_version",
+          "verified_claim_count": 0,
+          "methods_field": {"status": "stated", "evidence_level": "abstract"},
+          "note": "Engine 2 skips the profile because it belongs to a different version (field_profiles.py:118)."
+        },
+        "gap_checks": [{"study_id": "edgevit", "version_id": "edgevit-pub", "fields": ["methods"], "kind": "hypothesis", "strength": "not_handoff_validated", "validator": null, "reason": "acquired_version_has_no_paper_handoff"}, {"study_id": "edgevit", "version_id": "edgevit-pub", "fields": ["findings"], "kind": "hypothesis", "strength": "rejected", "validator": null, "reason": "no_verified_claim_in_version:findings"}, {"study_id": "edgevit", "version_id": "edgevit-pub", "fields": ["methods"], "kind": "universal_absence", "strength": "rejected", "validator": null, "reason": "paper fields cannot establish universal absence"}, {"study_id": "edgevit", "version_id": "edgevit-pub", "fields": ["methods"], "kind": "scoped_absence", "strength": "rejected", "validator": null, "reason": "no_unchallenged_verified_explicit_negative:methods"}, {"study_id": "edgevit", "version_id": "edgevit-preprint", "fields": ["methods"], "kind": "hypothesis", "strength": "tentative", "validator": "paper_handoff"}],
+        "gap_checks_note": "R15: a non-scored version gets Engine 3's own checks first. Only a request that passes them gets not_handoff_validated.",
+        "handoff_discrepancies": [],
+        "unknown_summary": {
+          "unreported": 0,
+          "insufficient_evidence": 5,
+          "unavailable": 0,
+          "metadata_only_studies": 0,
+          "failed_studies": 0,
+          "not_handoff_validated_versions": 1
+        }
+      }
+    },
+    {
+      "id": "sc02-two-analyzed-versions",
+      "covers": ["two analyzed versions", "duplicate claims across versions", "non-overlapping claims keep their version", "single-study counting"],
+      "loaders": ["direct"],
+      "synthetic_note": "Real Engine 2 analyzes one version per study per job.",
+      "studies": [
+        {
+          "study_id": "quantnet",
+          "title": "QuantNet",
+          "scored_version_id": "quantnet-v2",
+          "versions": [{"version_id": "quantnet-v1", "kind": "preprint", "peer_reviewed": null, "roles": ["acquired"], "document": {"document_id": "qn-v1-pdf", "availability": "full_text", "parsing": "parsed", "pages": ["QuantNet reports top-1 accuracy on ImageNet-1k. QuantNet applies INT8 quantization."]}}, {"version_id": "quantnet-v2", "kind": "published", "peer_reviewed": true, "roles": ["acquired", "scored"], "document": {"document_id": "qn-v2-pdf", "availability": "full_text", "parsing": "parsed", "pages": ["QuantNet reports top-1 accuracy on ImageNet-1k."]}}],
+          "passages": [{"id": "sc02-v1-s1", "kind": "analysis_slice", "document_id": "qn-v1-pdf", "page": 1, "start": 0, "quote": "QuantNet reports top-1 accuracy on ImageNet-1k."}, {"id": "sc02-v1-s2", "kind": "analysis_slice", "document_id": "qn-v1-pdf", "page": 1, "start": 48, "quote": "QuantNet applies INT8 quantization."}, {"id": "sc02-v2-s1", "kind": "analysis_slice", "document_id": "qn-v2-pdf", "page": 1, "start": 0, "quote": "QuantNet reports top-1 accuracy on ImageNet-1k."}],
+          "claims": [
+            {
+              "claim_id": "sc02-v1-metrics",
+              "source": "strategy_C",
+              "version_id": "quantnet-v1",
+              "field": "metrics",
+              "subject": "QuantNet",
+              "attribute": "reported metric",
+              "value": "QuantNet reports top-1 accuracy on ImageNet-1k.",
+              "qualifiers": [["metric", "top-1 accuracy"], ["dataset", "ImageNet-1k"]],
+              "polarity": "positive",
+              "verdict": "fully_supported",
+              "citations": ["sc02-v1-s1"],
+              "possible_conflicts": [],
+              "clause_support": [
+                ["QuantNet reports top-1 accuracy on ImageNet-1k.", [["sc02-v1-s1", "QuantNet reports top-1 accuracy on ImageNet-1k.", null]]],
+                ["top-1 accuracy", [["sc02-v1-s1", "top-1 accuracy", null]]],
+                ["ImageNet-1k", [["sc02-v1-s1", "ImageNet-1k", null]]]
+              ]
+            },
+            {
+              "claim_id": "sc02-v1-methods",
+              "source": "strategy_C",
+              "version_id": "quantnet-v1",
+              "field": "methods",
+              "subject": "QuantNet",
+              "attribute": "compression method",
+              "value": "QuantNet applies INT8 quantization.",
+              "qualifiers": [["method", "INT8 quantization"]],
+              "polarity": "positive",
+              "verdict": "fully_supported",
+              "citations": ["sc02-v1-s2"],
+              "possible_conflicts": [],
+              "clause_support": [
+                ["QuantNet applies INT8 quantization.", [["sc02-v1-s2", "QuantNet applies INT8 quantization.", null]]],
+                ["INT8 quantization", [["sc02-v1-s2", "INT8 quantization", null]]]
+              ]
+            },
+            {
+              "claim_id": "sc02-v2-metrics",
+              "source": "strategy_C",
+              "version_id": "quantnet-v2",
+              "field": "metrics",
+              "subject": "QuantNet",
+              "attribute": "reported metric",
+              "value": "QuantNet reports top-1 accuracy on ImageNet-1k.",
+              "qualifiers": [["metric", "top-1 accuracy"], ["dataset", "ImageNet-1k"]],
+              "polarity": "positive",
+              "verdict": "fully_supported",
+              "citations": ["sc02-v2-s1"],
+              "possible_conflicts": [],
+              "clause_support": [
+                ["QuantNet reports top-1 accuracy on ImageNet-1k.", [["sc02-v2-s1", "QuantNet reports top-1 accuracy on ImageNet-1k.", null]]],
+                ["top-1 accuracy", [["sc02-v2-s1", "top-1 accuracy", null]]],
+                ["ImageNet-1k", [["sc02-v2-s1", "ImageNet-1k", null]]]
+              ]
+            }
+          ],
+          "profiles": [
+            {
+              "version_id": "quantnet-v1",
+              "evidence_source": "full_text",
+              "status": "partial",
+              "fields": {
+                "metrics": {
+                  "extraction": "supported",
+                  "field_state": "stated",
+                  "evidence_level": "verified",
+                  "support_verdict": "fully_supported",
+                  "claim_id": "sc02-v1-metrics"
+                },
+                "methods": {
+                  "extraction": "supported",
+                  "field_state": "stated",
+                  "evidence_level": "verified",
+                  "support_verdict": "fully_supported",
+                  "claim_id": "sc02-v1-methods"
+                }
+              }
+            },
+            {
+              "version_id": "quantnet-v2",
+              "evidence_source": "full_text",
+              "status": "partial",
+              "fields": {
+                "metrics": {
+                  "extraction": "supported",
+                  "field_state": "stated",
+                  "evidence_level": "verified",
+                  "support_verdict": "fully_supported",
+                  "claim_id": "sc02-v2-metrics"
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "tiers": {"sc02-v1-metrics": ["verified", []], "sc02-v1-methods": ["verified", []], "sc02-v2-metrics": ["verified", []]},
+        "rows": [
+          {
+            "study_id": "quantnet",
+            "display_version_id": "quantnet-v2",
+            "versions": [["quantnet-v1", ["acquired"]], ["quantnet-v2", ["acquired", "scored"]]],
+            "cells": {
+              "metrics": {
+                "status": "supported",
+                "version_id": "quantnet-v2",
+                "claims": [["sc02-v2-metrics", "quantnet-v2", "supported", true, null], ["sc02-v1-metrics", "quantnet-v1", "supported", false, "sc02-v2-metrics"]],
+                "evidence_ids": ["sc02-v1-s1", "sc02-v2-s1"]
+              },
+              "methods": {
+                "status": "supported",
+                "version_id": "quantnet-v1",
+                "claims": [["sc02-v1-methods", "quantnet-v1", "supported", true, null]],
+                "evidence_ids": ["sc02-v1-s2"]
+              }
+            }
+          }
+        ],
+        "edges": [["MEASURES", "study:quantnet", "claim:sc02-v1-metrics", "sc02-v1-metrics", "supported", "quantnet-v1", ["sc02-v1-s1"]], ["MEASURES", "study:quantnet", "claim:sc02-v2-metrics", "sc02-v2-metrics", "supported", "quantnet-v2", ["sc02-v2-s1"]], ["USES_METHOD", "study:quantnet", "claim:sc02-v1-methods", "sc02-v1-methods", "supported", "quantnet-v1", ["sc02-v1-s2"]], ["MEASURES", "study:quantnet", "metric:top 1 accuracy", "sc02-v1-metrics", "supported", "quantnet-v1", ["sc02-v1-s1"]], ["MEASURES", "study:quantnet", "metric:top 1 accuracy", "sc02-v2-metrics", "supported", "quantnet-v2", ["sc02-v2-s1"]], ["EVALUATED_ON", "study:quantnet", "dataset:imagenet 1 k", "sc02-v1-metrics", "supported", "quantnet-v1", ["sc02-v1-s1"]], ["EVALUATED_ON", "study:quantnet", "dataset:imagenet 1 k", "sc02-v2-metrics", "supported", "quantnet-v2", ["sc02-v2-s1"]], ["USES_METHOD", "study:quantnet", "method:int 8 quantization", "sc02-v1-methods", "supported", "quantnet-v1", ["sc02-v1-s2"]]],
+        "support_counts": [["dataset", "imagenet 1 k", ["quantnet"], []], ["method", "int 8 quantization", ["quantnet"], []], ["metric", "top 1 accuracy", ["quantnet"], []]],
+        "conflicts": [],
+        "gap_checks": [{"study_id": "quantnet", "version_id": "quantnet-v1", "fields": ["methods"], "kind": "hypothesis", "strength": "not_handoff_validated", "validator": null, "reason": "acquired_version_has_no_paper_handoff"}],
+        "unknown_summary": {
+          "unreported": 0,
+          "insufficient_evidence": 4,
+          "unavailable": 0,
+          "metadata_only_studies": 0,
+          "failed_studies": 0,
+          "not_handoff_validated_versions": 1
+        }
+      }
+    },
+    {
+      "id": "sc03-cross-version-tension",
+      "covers": ["opposite polarity across versions of one study", "no conflict pair within one study", "explicit-negative finding gives no entity edge"],
+      "loaders": ["direct"],
+      "synthetic_note": "Real Engine 2 analyzes one version per study per job.",
+      "studies": [
+        {
+          "study_id": "pruner",
+          "title": "Pruner",
+          "scored_version_id": "pruner-v2",
+          "versions": [{"version_id": "pruner-v1", "kind": "preprint", "peer_reviewed": null, "roles": ["acquired"], "document": {"document_id": "pr-v1-pdf", "availability": "full_text", "parsing": "parsed", "pages": ["Pruning reduced latency on Jetson Nano."]}}, {"version_id": "pruner-v2", "kind": "published", "peer_reviewed": true, "roles": ["acquired", "scored"], "document": {"document_id": "pr-v2-pdf", "availability": "full_text", "parsing": "parsed", "pages": ["Pruning did not reduce latency on Jetson Nano."]}}],
+          "passages": [{"id": "sc03-v1-s1", "kind": "analysis_slice", "document_id": "pr-v1-pdf", "page": 1, "start": 0, "quote": "Pruning reduced latency on Jetson Nano."}, {"id": "sc03-v2-s1", "kind": "analysis_slice", "document_id": "pr-v2-pdf", "page": 1, "start": 0, "quote": "Pruning did not reduce latency on Jetson Nano."}],
+          "claims": [
+            {
+              "claim_id": "sc03-v1-findings",
+              "source": "strategy_C",
+              "version_id": "pruner-v1",
+              "field": "findings",
+              "subject": "Pruning",
+              "attribute": "latency effect",
+              "value": "Pruning reduced latency on Jetson Nano.",
+              "qualifiers": [["metric", "latency"], ["condition", "Jetson Nano"]],
+              "polarity": "positive",
+              "verdict": "fully_supported",
+              "citations": ["sc03-v1-s1"],
+              "possible_conflicts": [],
+              "clause_support": [
+                ["Pruning reduced latency on Jetson Nano.", [["sc03-v1-s1", "Pruning reduced latency on Jetson Nano.", null]]],
+                ["latency", [["sc03-v1-s1", "latency", null]]],
+                ["Jetson Nano", [["sc03-v1-s1", "Jetson Nano", null]]]
+              ]
+            },
+            {
+              "claim_id": "sc03-v2-findings",
+              "source": "strategy_C",
+              "version_id": "pruner-v2",
+              "field": "findings",
+              "subject": "Pruning",
+              "attribute": "latency effect",
+              "value": "Pruning did not reduce latency on Jetson Nano.",
+              "qualifiers": [["metric", "latency"], ["condition", "Jetson Nano"]],
+              "polarity": "explicit_negative",
+              "verdict": "fully_supported",
+              "citations": ["sc03-v2-s1"],
+              "possible_conflicts": [],
+              "clause_support": [
+                ["Pruning did not reduce latency on Jetson Nano.", [["sc03-v2-s1", "Pruning did not reduce latency on Jetson Nano.", null]]],
+                ["latency", [["sc03-v2-s1", "latency", null]]],
+                ["Jetson Nano", [["sc03-v2-s1", "Jetson Nano", null]]]
+              ]
+            }
+          ],
+          "profiles": [
+            {
+              "version_id": "pruner-v1",
+              "evidence_source": "full_text",
+              "status": "partial",
+              "fields": {
+                "findings": {
+                  "extraction": "supported",
+                  "field_state": "stated",
+                  "evidence_level": "verified",
+                  "support_verdict": "fully_supported",
+                  "claim_id": "sc03-v1-findings"
+                }
+              }
+            },
+            {
+              "version_id": "pruner-v2",
+              "evidence_source": "full_text",
+              "status": "partial",
+              "fields": {
+                "findings": {
+                  "extraction": "explicit_negative",
+                  "field_state": "stated",
+                  "evidence_level": "verified",
+                  "support_verdict": "fully_supported",
+                  "claim_id": "sc03-v2-findings"
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "tiers": {"sc03-v1-findings": ["verified", []], "sc03-v2-findings": ["verified", []]},
+        "rows": [
+          {
+            "study_id": "pruner",
+            "display_version_id": "pruner-v2",
+            "versions": [["pruner-v1", ["acquired"]], ["pruner-v2", ["acquired", "scored"]]],
+            "cells": {
+              "findings": {
+                "status": "explicit_negative",
+                "version_id": "pruner-v2",
+                "claims": [["sc03-v2-findings", "pruner-v2", "explicit_negative", true, null], ["sc03-v1-findings", "pruner-v1", "supported", false, null]],
+                "evidence_ids": ["sc03-v1-s1", "sc03-v2-s1"],
+                "cross_version_tension": true
+              }
+            }
+          }
+        ],
+        "edges": [["REPORTS_FINDING", "study:pruner", "claim:sc03-v1-findings", "sc03-v1-findings", "supported", "pruner-v1", ["sc03-v1-s1"]], ["REPORTS_FINDING", "study:pruner", "claim:sc03-v2-findings", "sc03-v2-findings", "explicit_negative", "pruner-v2", ["sc03-v2-s1"]], ["MEASURES", "study:pruner", "metric:latency", "sc03-v1-findings", "supported", "pruner-v1", ["sc03-v1-s1"]]],
+        "support_counts": [["metric", "latency", ["pruner"], []]],
+        "conflicts": [],
+        "conflicts_note": "Opposite polarity within one study is cross_version_tension, never a ConflictPair.",
+        "unknown_summary": {
+          "unreported": 0,
+          "insufficient_evidence": 5,
+          "unavailable": 0,
+          "metadata_only_studies": 0,
+          "failed_studies": 0,
+          "not_handoff_validated_versions": 1
+        }
+      }
+    },
+    {
+      "id": "sc04-legacy-supported-verdict",
+      "covers": ["older 'supported' verdict is unverified", "Engine 2 handoff does not promote it", "gap check rejected for an unstated field"],
+      "loaders": ["engine2_seed"],
+      "studies": [
+        {
+          "study_id": "legacy",
+          "title": "Legacy",
+          "scored_version_id": "legacy-v1",
+          "versions": [{"version_id": "legacy-v1", "kind": "published", "peer_reviewed": true}],
+          "acquired": {
+            "version_id": "legacy-v1",
+            "document_id": "legacy-pdf",
+            "availability": "full_text",
+            "parsing": "parsed",
+            "pages": ["The system uses a graph neural network."]
+          },
+          "passages": [{"id": "sc04-s1", "kind": "analysis_slice", "document_id": "legacy-pdf", "page": 1, "start": 0, "quote": "The system uses a graph neural network."}],
+          "claims": [
+            {
+              "claim_id": "sc04-methods",
+              "source": "strategy_C",
+              "version_id": "legacy-v1",
+              "field": "methods",
+              "subject": "The system",
+              "attribute": "model",
+              "value": "The system uses a graph neural network.",
+              "qualifiers": [["method", "graph neural network"]],
+              "polarity": "positive",
+              "verdict": "supported",
+              "citations": ["sc04-s1"],
+              "possible_conflicts": [],
+              "clause_support": [
+                ["The system uses a graph neural network.", [["sc04-s1", "The system uses a graph neural network.", null]]],
+                ["graph neural network", [["sc04-s1", "graph neural network", null]]]
+              ]
+            }
+          ],
+          "profile": {
+            "version_id": "legacy-v1",
+            "evidence_source": "full_text",
+            "status": "partial",
+            "fields": {
+              "methods": {"extraction": "supported", "field_state": "stated", "evidence_level": "verified", "support_verdict": null, "claim_id": "sc04-methods"}
+            }
+          },
+          "screening": null
+        }
+      ],
+      "expected": {
+        "tiers": {"sc04-methods": ["unverified", ["legacy_supported_verdict"]]},
+        "rows": [
+          {
+            "study_id": "legacy",
+            "display_version_id": "legacy-v1",
+            "versions": [["legacy-v1", ["acquired", "scored"]]],
+            "cells": {"methods": {"status": "insufficient_evidence", "reason": "claim_not_fully_verified", "audit_claim_ids": ["sc04-methods"]}}
+          }
+        ],
+        "edges": [],
+        "support_counts": [],
+        "conflicts": [],
+        "handoff": {
+          "verified_claim_count": 0,
+          "methods_field": {"status": "source_limited", "evidence_level": "none", "reason": "screening_not_run"},
+          "note": "Engine 2 counts only fully_supported claims (field_profiles.py:138-141) and keeps screening evidence for a verified field without a fully_supported verdict (lines 144-148)."
+        },
+        "gap_checks": [{"study_id": "legacy", "version_id": "legacy-v1", "fields": ["methods"], "kind": "hypothesis", "strength": "rejected", "validator": "paper_handoff", "reason_contains": "stated fields"}],
+        "handoff_discrepancies": [],
+        "unknown_summary": {
+          "unreported": 0,
+          "insufficient_evidence": 6,
+          "unavailable": 0,
+          "metadata_only_studies": 0,
+          "failed_studies": 0,
+          "not_handoff_validated_versions": 0
+        }
+      }
+    },
+    {
+      "id": "sc05-fully-supported-without-clause-evidence",
+      "covers": ["fully_supported with empty clause_support is unverified"],
+      "loaders": ["engine2_seed", "direct"],
+      "studies": [
+        {
+          "study_id": "noclause",
+          "title": "No clause",
+          "scored_version_id": "noclause-v1",
+          "versions": [{"version_id": "noclause-v1", "kind": "published", "peer_reviewed": true}],
+          "acquired": {
+            "version_id": "noclause-v1",
+            "document_id": "noclause-pdf",
+            "availability": "full_text",
+            "parsing": "parsed",
+            "pages": ["Energy per inference was reported."]
+          },
+          "passages": [{"id": "sc05-s1", "kind": "analysis_slice", "document_id": "noclause-pdf", "page": 1, "start": 0, "quote": "Energy per inference was reported."}],
+          "claims": [
+            {
+              "claim_id": "sc05-metrics",
+              "source": "strategy_C",
+              "version_id": "noclause-v1",
+              "field": "metrics",
+              "subject": "The study",
+              "attribute": "reported metric",
+              "value": "Energy per inference was reported.",
+              "qualifiers": [["metric", "energy per inference"]],
+              "polarity": "positive",
+              "verdict": "fully_supported",
+              "citations": ["sc05-s1"],
+              "possible_conflicts": [],
+              "clause_support": []
+            }
+          ],
+          "profile": {
+            "version_id": "noclause-v1",
+            "evidence_source": "full_text",
+            "status": "partial",
+            "fields": {
+              "metrics": {
+                "extraction": "supported",
+                "field_state": "stated",
+                "evidence_level": "verified",
+                "support_verdict": "fully_supported",
+                "claim_id": "sc05-metrics"
+              }
+            }
+          },
+          "screening": null
+        }
+      ],
+      "expected": {
+        "tiers": {"sc05-metrics": ["unverified", ["missing_clause_support"]]},
+        "rows": [
+          {
+            "study_id": "noclause",
+            "display_version_id": "noclause-v1",
+            "versions": [["noclause-v1", ["acquired", "scored"]]],
+            "cells": {"metrics": {"status": "insufficient_evidence", "reason": "claim_not_fully_verified", "audit_claim_ids": ["sc05-metrics"]}}
+          }
+        ],
+        "edges": [],
+        "support_counts": [],
+        "conflicts": [],
+        "handoff_discrepancies": [],
+        "handoff_note": "Engine 2 also requires clause_support (field_profiles.py:139), so both sides agree and no discrepancy is recorded.",
+        "unknown_summary": {
+          "unreported": 0,
+          "insufficient_evidence": 6,
+          "unavailable": 0,
+          "metadata_only_studies": 0,
+          "failed_studies": 0,
+          "not_handoff_validated_versions": 0
+        }
+      }
+    },
+    {
+      "id": "sc06-possible-conflicts",
+      "covers": ["claims with possible_conflicts are unverified"],
+      "loaders": ["engine2_seed", "direct"],
+      "studies": [
+        {
+          "study_id": "tension",
+          "title": "Tension",
+          "scored_version_id": "tension-v1",
+          "versions": [{"version_id": "tension-v1", "kind": "published", "peer_reviewed": true}],
+          "acquired": {
+            "version_id": "tension-v1",
+            "document_id": "tension-pdf",
+            "availability": "full_text",
+            "parsing": "parsed",
+            "pages": ["Accuracy improved on CIFAR-10 in the first run. Accuracy did not improve on CIFAR-10 in the second run."]
+          },
+          "passages": [{"id": "sc06-s1", "kind": "analysis_slice", "document_id": "tension-pdf", "page": 1, "start": 0, "quote": "Accuracy improved on CIFAR-10 in the first run."}, {"id": "sc06-s2", "kind": "analysis_slice", "document_id": "tension-pdf", "page": 1, "start": 48, "quote": "Accuracy did not improve on CIFAR-10 in the second run."}],
+          "claims": [
+            {
+              "claim_id": "sc06-findings-a",
+              "source": "strategy_C",
+              "version_id": "tension-v1",
+              "field": "findings",
+              "subject": "Accuracy",
+              "attribute": "change",
+              "value": "Accuracy improved on CIFAR-10 in the first run.",
+              "qualifiers": [["metric", "accuracy"], ["dataset", "CIFAR-10"]],
+              "polarity": "positive",
+              "verdict": "fully_supported",
+              "citations": ["sc06-s1"],
+              "possible_conflicts": ["sc06-findings-b"],
+              "clause_support": [
+                ["Accuracy improved on CIFAR-10 in the first run.", [["sc06-s1", "Accuracy improved on CIFAR-10 in the first run.", null]]],
+                ["accuracy", [["sc06-s1", "Accuracy", null]]],
+                ["CIFAR-10", [["sc06-s1", "CIFAR-10", null]]]
+              ]
+            },
+            {
+              "claim_id": "sc06-findings-b",
+              "source": "strategy_C",
+              "version_id": "tension-v1",
+              "field": "findings",
+              "subject": "Accuracy",
+              "attribute": "change",
+              "value": "Accuracy did not improve on CIFAR-10 in the second run.",
+              "qualifiers": [["metric", "accuracy"], ["dataset", "CIFAR-10"]],
+              "polarity": "explicit_negative",
+              "verdict": "fully_supported",
+              "citations": ["sc06-s2"],
+              "possible_conflicts": ["sc06-findings-a"],
+              "clause_support": [
+                ["Accuracy did not improve on CIFAR-10 in the second run.", [["sc06-s2", "Accuracy did not improve on CIFAR-10 in the second run.", null]]],
+                ["accuracy", [["sc06-s2", "Accuracy", null]]],
+                ["CIFAR-10", [["sc06-s2", "CIFAR-10", null]]]
+              ]
+            }
+          ],
+          "profile": {
+            "version_id": "tension-v1",
+            "evidence_source": "full_text",
+            "status": "partial",
+            "fields": {
+              "findings": {
+                "extraction": "supported",
+                "field_state": "stated",
+                "evidence_level": "verified",
+                "support_verdict": "fully_supported",
+                "claim_id": "sc06-findings-a"
+              }
+            }
+          },
+          "screening": null
+        }
+      ],
+      "expected": {
+        "tiers": {"sc06-findings-a": ["unverified", ["possible_conflicts"]], "sc06-findings-b": ["unverified", ["possible_conflicts"]]},
+        "rows": [
+          {
+            "study_id": "tension",
+            "display_version_id": "tension-v1",
+            "versions": [["tension-v1", ["acquired", "scored"]]],
+            "cells": {
+              "findings": {"status": "insufficient_evidence", "reason": "claim_not_fully_verified", "audit_claim_ids": ["sc06-findings-a", "sc06-findings-b"]}
+            }
+          }
+        ],
+        "edges": [],
+        "support_counts": [],
+        "conflicts": [],
+        "handoff_discrepancies": [],
+        "unknown_summary": {
+          "unreported": 0,
+          "insufficient_evidence": 6,
+          "unavailable": 0,
+          "metadata_only_studies": 0,
+          "failed_studies": 0,
+          "not_handoff_validated_versions": 0
+        }
+      }
+    },
+    {
+      "id": "sc07-citation-integrity",
+      "covers": ["tampered citation is audit_only", "missing stored record is audit_only", "valid sibling claim survives", "handoff discrepancy recorded"],
+      "loaders": ["engine2_seed"],
+      "studies": [
+        {
+          "study_id": "integrity",
+          "title": "Integrity",
+          "scored_version_id": "integrity-v1",
+          "versions": [{"version_id": "integrity-v1", "kind": "published", "peer_reviewed": true}],
+          "acquired": {
+            "version_id": "integrity-v1",
+            "document_id": "integrity-pdf",
+            "availability": "full_text",
+            "parsing": "parsed",
+            "pages": ["The model uses depthwise separable convolutions.", "Experiments use the COCO dataset.", "Throughput is reported in frames per second."]
+          },
+          "passages": [{"id": "sc07-s1", "kind": "analysis_slice", "document_id": "integrity-pdf", "page": 1, "start": 0, "quote": "The model uses depthwise separable convolutions."}, {"id": "sc07-s3", "kind": "analysis_slice", "document_id": "integrity-pdf", "page": 3, "start": 0, "quote": "Throughput is reported in frames per second."}],
+          "unstored_citations": [{"id": "sc07-s2", "kind": "analysis_slice", "document_id": "integrity-pdf", "page": 2, "start": 0, "quote": "Experiments use the COCO dataset.", "note": "The claim cites this record, but it is not stored in engine2_strategy_slices or passages."}],
+          "tampered_citations": [{"claim_id": "sc07-methods", "stored_id": "sc07-s1", "as_cited": {"page": 1, "start": 1, "quote": "he model uses depthwise separable convolutions."}, "note": "The claim's citation is shifted by one character from the stored slice, so resolve_hit fails."}],
+          "claims": [
+            {
+              "claim_id": "sc07-methods",
+              "source": "strategy_C",
+              "version_id": "integrity-v1",
+              "field": "methods",
+              "subject": "The model",
+              "attribute": "architecture",
+              "value": "The model uses depthwise separable convolutions.",
+              "qualifiers": [["method", "depthwise separable convolutions"]],
+              "polarity": "positive",
+              "verdict": "fully_supported",
+              "citations": ["sc07-s1"],
+              "possible_conflicts": [],
+              "clause_support": [
+                ["The model uses depthwise separable convolutions.", [["sc07-s1", "he model uses depthwise separable convolutions.", null]]],
+                ["depthwise separable convolutions", [["sc07-s1", "depthwise separable convolutions", null]]]
+              ]
+            },
+            {
+              "claim_id": "sc07-datasets",
+              "source": "strategy_C",
+              "version_id": "integrity-v1",
+              "field": "datasets",
+              "subject": "Experiments",
+              "attribute": "dataset",
+              "value": "Experiments use the COCO dataset.",
+              "qualifiers": [["dataset", "COCO"]],
+              "polarity": "positive",
+              "verdict": "fully_supported",
+              "citations": ["sc07-s2"],
+              "possible_conflicts": [],
+              "clause_support": [["Experiments use the COCO dataset.", [["sc07-s2", "Experiments use the COCO dataset.", null]]], ["COCO", [["sc07-s2", "COCO", null]]]]
+            },
+            {
+              "claim_id": "sc07-metrics",
+              "source": "strategy_C",
+              "version_id": "integrity-v1",
+              "field": "metrics",
+              "subject": "Throughput",
+              "attribute": "unit",
+              "value": "Throughput is reported in frames per second.",
+              "qualifiers": [["metric", "throughput"]],
+              "polarity": "positive",
+              "verdict": "fully_supported",
+              "citations": ["sc07-s3"],
+              "possible_conflicts": [],
+              "clause_support": [
+                ["Throughput is reported in frames per second.", [["sc07-s3", "Throughput is reported in frames per second.", null]]],
+                ["throughput", [["sc07-s3", "Throughput", null]]]
+              ]
+            }
+          ],
+          "profile": {
+            "version_id": "integrity-v1",
+            "evidence_source": "full_text",
+            "status": "partial",
+            "fields": {
+              "methods": {
+                "extraction": "supported",
+                "field_state": "stated",
+                "evidence_level": "verified",
+                "support_verdict": "fully_supported",
+                "claim_id": "sc07-methods"
+              },
+              "datasets": {
+                "extraction": "supported",
+                "field_state": "stated",
+                "evidence_level": "verified",
+                "support_verdict": "fully_supported",
+                "claim_id": "sc07-datasets"
+              },
+              "metrics": {
+                "extraction": "supported",
+                "field_state": "stated",
+                "evidence_level": "verified",
+                "support_verdict": "fully_supported",
+                "claim_id": "sc07-metrics"
+              }
+            }
+          },
+          "screening": null
+        }
+      ],
+      "expected": {
+        "tiers": {"sc07-methods": ["audit_only", ["citation_unresolved"]], "sc07-datasets": ["audit_only", ["citation_missing_record"]], "sc07-metrics": ["verified", []]},
+        "rows": [
+          {
+            "study_id": "integrity",
+            "display_version_id": "integrity-v1",
+            "versions": [["integrity-v1", ["acquired", "scored"]]],
+            "cells": {
+              "methods": {"status": "insufficient_evidence", "reason": "claim_not_fully_verified", "audit_claim_ids": ["sc07-methods"]},
+              "datasets": {"status": "insufficient_evidence", "reason": "claim_not_fully_verified", "audit_claim_ids": ["sc07-datasets"]},
+              "metrics": {
+                "status": "supported",
+                "version_id": "integrity-v1",
+                "claims": [["sc07-metrics", "integrity-v1", "supported", true, null]],
+                "evidence_ids": ["sc07-s3"]
+              }
+            }
+          }
+        ],
+        "edges": [["MEASURES", "study:integrity", "claim:sc07-metrics", "sc07-metrics", "supported", "integrity-v1", ["sc07-s3"]], ["MEASURES", "study:integrity", "metric:throughput", "sc07-metrics", "supported", "integrity-v1", ["sc07-s3"]]],
+        "support_counts": [["metric", "throughput", ["integrity"], []]],
+        "conflicts": [],
+        "handoff_discrepancies": [["integrity", "integrity-v1", "datasets", ["citation_missing_record"]], ["integrity", "integrity-v1", "methods", ["citation_unresolved"]]],
+        "gap_checks": [{"study_id": "integrity", "version_id": "integrity-v1", "fields": ["methods"], "kind": "hypothesis", "strength": "rejected", "validator": "paper_handoff", "reason": "handoff_discrepancy:methods"}, {"study_id": "integrity", "version_id": "integrity-v1", "fields": ["datasets", "metrics"], "kind": "hypothesis", "strength": "rejected", "validator": "paper_handoff", "reason": "handoff_discrepancy:datasets"}, {"study_id": "integrity", "version_id": "integrity-v1", "fields": ["metrics"], "kind": "hypothesis", "strength": "verified_basis", "validator": "paper_handoff"}],
+        "gap_checks_note": "R14: Engine 2 alone would return verified_basis for methods and datasets, because its filter does not re-resolve citations. A field with a handoff discrepancy is rejected.",
+        "handoff_note": "Engine 2's filter (field_profiles.py:138-141) checks the verdict, clause support, possible conflicts and each citation's study and document, but not whether the citation still resolves against the stored record. It therefore counts all three claims as verified; the gate accepts one.",
+        "unknown_summary": {
+          "unreported": 0,
+          "insufficient_evidence": 5,
+          "unavailable": 0,
+          "metadata_only_studies": 0,
+          "failed_studies": 0,
+          "not_handoff_validated_versions": 0
+        }
+      }
+    },
+    {
+      "id": "sc08-on-demand-results",
+      "covers": [
+        "verified on-demand result gives a claim edge only",
+        "evidence_found_unverified and unresolved are unverified",
+        "wrong index_config_key is audit_only",
+        "verified_basis gap check"
+      ],
+      "loaders": ["engine2_seed"],
+      "studies": [
+        {
+          "study_id": "ondemand",
+          "title": "On demand",
+          "scored_version_id": "ondemand-v1",
+          "versions": [{"version_id": "ondemand-v1", "kind": "published", "peer_reviewed": true}],
+          "acquired": {
+            "version_id": "ondemand-v1",
+            "document_id": "ondemand-pdf",
+            "availability": "full_text",
+            "parsing": "parsed",
+            "pages": ["The model was evaluated on a Raspberry Pi 4.", "Inference took 41 ms per image on the device."]
+          },
+          "index": {"config_key": "pinned-key", "status": "indexed"},
+          "passages": [{"id": "sc08-sl1", "kind": "analysis_slice", "document_id": "ondemand-pdf", "page": 1, "start": 0, "quote": "The model was evaluated on a Raspberry Pi 4."}, {"id": "sc08-sl2", "kind": "analysis_slice", "document_id": "ondemand-pdf", "page": 2, "start": 0, "quote": "Inference took 41 ms per image on the device."}, {"id": "sc08-ip1", "kind": "index_passage", "config_key": "pinned-key", "document_id": "ondemand-pdf", "page": 1, "start": 0, "quote": "The model was evaluated on a Raspberry Pi 4."}, {"id": "sc08-ip2", "kind": "index_passage", "config_key": "pinned-key", "document_id": "ondemand-pdf", "page": 2, "start": 0, "quote": "Inference took 41 ms per image on the device."}],
+          "claims": [],
+          "on_demand": [
+            {
+              "request_id": "sc08-od-verified",
+              "version_id": "ondemand-v1",
+              "field": "findings",
+              "status": "verified",
+              "verdict": "fully_supported",
+              "claim": "Inference took 41 ms per image on the device.",
+              "citations": ["sc08-ip2"],
+              "index_config_key": "pinned-key",
+              "clause_support": [["Inference took 41 ms per image on the device.", [["sc08-ip2", "Inference took 41 ms per image on the device.", null]]]]
+            },
+            {
+              "request_id": "sc08-od-unverified",
+              "version_id": "ondemand-v1",
+              "field": "limitations",
+              "status": "evidence_found_unverified",
+              "verdict": "partially_supported",
+              "claim": "The device was evaluated without thermal throttling.",
+              "citations": ["sc08-ip1"],
+              "uncovered_parts": ["without thermal throttling"],
+              "index_config_key": "pinned-key",
+              "clause_support": []
+            },
+            {
+              "request_id": "sc08-od-unresolved",
+              "version_id": "ondemand-v1",
+              "field": "problem",
+              "status": "unresolved",
+              "verdict": null,
+              "claim": null,
+              "citations": [],
+              "reason": "no_relevant_passage",
+              "index_config_key": "pinned-key",
+              "clause_support": []
+            },
+            {
+              "request_id": "sc08-od-wrongkey",
+              "version_id": "ondemand-v1",
+              "field": "methods",
+              "status": "verified",
+              "verdict": "fully_supported",
+              "claim": "The model was evaluated on a Raspberry Pi 4.",
+              "citations": ["sc08-ip1"],
+              "index_config_key": "other-key",
+              "clause_support": [["The model was evaluated on a Raspberry Pi 4.", [["sc08-ip1", "The model was evaluated on a Raspberry Pi 4.", null]]]]
+            }
+          ],
+          "profile": {
+            "version_id": "ondemand-v1",
+            "evidence_source": "full_text",
+            "status": "partial",
+            "fields": {
+              "findings": {
+                "extraction": "unreported",
+                "field_state": "not_found_in_full_text",
+                "evidence_level": "full_text",
+                "reason": "unreported_in_examined_source",
+                "examined": ["sc08-sl1", "sc08-sl2"]
+              }
+            }
+          },
+          "screening": null
+        }
+      ],
+      "expected": {
+        "tiers": {"sc08-od-verified": ["verified", []], "sc08-od-unverified": ["unverified", ["missing_clause_support", "on_demand_evidence_found_unverified", "verdict_partially_supported"]], "sc08-od-unresolved": ["unverified", ["missing_citations", "missing_clause_support", "on_demand_unresolved", "verdict_missing"]], "sc08-od-wrongkey": ["audit_only", ["wrong_index_config"]]},
+        "rows": [
+          {
+            "study_id": "ondemand",
+            "display_version_id": "ondemand-v1",
+            "versions": [["ondemand-v1", ["acquired", "scored"]]],
+            "cells": {
+              "findings": {
+                "status": "supported",
+                "version_id": "ondemand-v1",
+                "claims": [["sc08-od-verified", "ondemand-v1", "supported", true, null]],
+                "evidence_ids": ["sc08-ip2"]
+              },
+              "limitations": {"status": "insufficient_evidence", "reason": "outside_scenario_scope", "audit_claim_ids": ["sc08-od-unverified"]},
+              "problem": {"status": "insufficient_evidence", "reason": "outside_scenario_scope", "audit_claim_ids": ["sc08-od-unresolved"]},
+              "methods": {"status": "insufficient_evidence", "reason": "outside_scenario_scope", "audit_claim_ids": ["sc08-od-wrongkey"]}
+            }
+          }
+        ],
+        "rows_note": "A verified on-demand result outranks the profile's 'not found in full text' state (row 1 of the status mapping). A factual cell carries no examined_passage_ids; the profile state stays in Engine 2's records.",
+        "edges": [["REPORTS_FINDING", "study:ondemand", "claim:sc08-od-verified", "sc08-od-verified", "supported", "ondemand-v1", ["sc08-ip2"]]],
+        "edges_note": "On-demand results give claim-node edges only, never entity edges.",
+        "support_counts": [],
+        "conflicts": [],
+        "gap_checks": [{"study_id": "ondemand", "version_id": "ondemand-v1", "fields": ["findings"], "kind": "hypothesis", "strength": "verified_basis", "validator": "paper_handoff"}],
+        "handoff_discrepancies": [],
+        "unknown_summary": {
+          "unreported": 0,
+          "insufficient_evidence": 5,
+          "unavailable": 0,
+          "metadata_only_studies": 0,
+          "failed_studies": 0,
+          "not_handoff_validated_versions": 0
+        }
+      }
+    },
+    {
+      "id": "sc09-challenged-negative",
+      "covers": [
+        "explicit negative challenged by a verified on-demand result",
+        "challenged negative gives no entity edge or count",
+        "scoped absence and universal absence are rejected"
+      ],
+      "loaders": ["engine2_seed"],
+      "studies": [
+        {
+          "study_id": "energy",
+          "title": "Energy",
+          "scored_version_id": "energy-v1",
+          "versions": [{"version_id": "energy-v1", "kind": "published", "peer_reviewed": true}],
+          "acquired": {
+            "version_id": "energy-v1",
+            "document_id": "energy-pdf",
+            "availability": "full_text",
+            "parsing": "parsed",
+            "pages": ["The authors did not measure energy consumption.", "Energy consumption was 3.2 J per inference in the appendix."]
+          },
+          "index": {"config_key": "pinned-key", "status": "indexed"},
+          "passages": [{"id": "sc09-s1", "kind": "analysis_slice", "document_id": "energy-pdf", "page": 1, "start": 0, "quote": "The authors did not measure energy consumption."}, {"id": "sc09-ip2", "kind": "index_passage", "config_key": "pinned-key", "document_id": "energy-pdf", "page": 2, "start": 0, "quote": "Energy consumption was 3.2 J per inference in the appendix."}],
+          "claims": [
+            {
+              "claim_id": "sc09-metrics-negative",
+              "source": "strategy_C",
+              "version_id": "energy-v1",
+              "field": "metrics",
+              "subject": "The authors",
+              "attribute": "energy measurement",
+              "value": "The authors did not measure energy consumption.",
+              "qualifiers": [["metric", "energy consumption"]],
+              "polarity": "explicit_negative",
+              "verdict": "fully_supported",
+              "citations": ["sc09-s1"],
+              "possible_conflicts": [],
+              "clause_support": [
+                ["The authors did not measure energy consumption.", [["sc09-s1", "The authors did not measure energy consumption.", null]]],
+                ["energy consumption", [["sc09-s1", "energy consumption", null]]]
+              ]
+            }
+          ],
+          "on_demand": [
+            {
+              "request_id": "sc09-od-energy",
+              "version_id": "energy-v1",
+              "field": "metrics",
+              "status": "verified",
+              "verdict": "fully_supported",
+              "claim": "Energy consumption was 3.2 J per inference.",
+              "citations": ["sc09-ip2"],
+              "index_config_key": "pinned-key",
+              "clause_support": [["Energy consumption was 3.2 J per inference.", [["sc09-ip2", "Energy consumption was 3.2 J per inference", null]]]]
+            }
+          ],
+          "profile": {
+            "version_id": "energy-v1",
+            "evidence_source": "full_text",
+            "status": "partial",
+            "fields": {
+              "metrics": {
+                "extraction": "explicit_negative",
+                "field_state": "stated",
+                "evidence_level": "verified",
+                "support_verdict": "fully_supported",
+                "claim_id": "sc09-metrics-negative"
+              }
+            }
+          },
+          "screening": null
+        }
+      ],
+      "expected": {
+        "tiers": {"sc09-metrics-negative": ["verified", []], "sc09-od-energy": ["verified", []]},
+        "rows": [
+          {
+            "study_id": "energy",
+            "display_version_id": "energy-v1",
+            "versions": [["energy-v1", ["acquired", "scored"]]],
+            "cells": {
+              "metrics": {
+                "status": "supported",
+                "version_id": "energy-v1",
+                "claims": [["sc09-od-energy", "energy-v1", "supported", true, null], ["sc09-metrics-negative", "energy-v1", "explicit_negative", false, null]],
+                "evidence_ids": ["sc09-ip2", "sc09-s1"],
+                "challenged": true
+              }
+            }
+          }
+        ],
+        "rows_note": "R2: a verified on-demand result in the same field and version that differs from the negative challenges it (field_profiles.py:160-162). A challenged negative is never primary, so the cell is supported and challenged=true, and the negative stays as a non-primary claim. This matches Engine 2, which promotes the field and drops the negative.",
+        "edges": [["MEASURES", "study:energy", "claim:sc09-metrics-negative", "sc09-metrics-negative", "explicit_negative", "energy-v1", ["sc09-s1"]], ["MEASURES", "study:energy", "claim:sc09-od-energy", "sc09-od-energy", "supported", "energy-v1", ["sc09-ip2"]]],
+        "edges_note": "R2: the challenged negative gives its claim edge only. No metric:energy consumption entity edge and no support count.",
+        "support_counts": [],
+        "conflicts": [],
+        "gap_checks": [{"study_id": "energy", "version_id": "energy-v1", "fields": ["metrics"], "kind": "scoped_absence", "strength": "rejected", "validator": "paper_handoff", "reason_contains": "verified explicit negative"}, {"study_id": "energy", "version_id": "energy-v1", "fields": ["metrics"], "kind": "universal_absence", "strength": "rejected", "validator": "paper_handoff", "reason_contains": "universal absence"}, {"study_id": "energy", "version_id": "energy-v1", "fields": ["metrics"], "kind": "hypothesis", "strength": "verified_basis", "validator": "paper_handoff"}],
+        "handoff_discrepancies": [],
+        "unknown_summary": {
+          "unreported": 0,
+          "insufficient_evidence": 5,
+          "unavailable": 0,
+          "metadata_only_studies": 0,
+          "failed_studies": 0,
+          "not_handoff_validated_versions": 0
+        }
+      }
+    },
+    {
+      "id": "sc10-unavailable-sources",
+      "covers": ["metadata-only study", "failed parse without abstract", "partial parse"],
+      "loaders": ["direct"],
+      "studies": [
+        {
+          "study_id": "metaonly",
+          "title": "Metadata only",
+          "scored_version_id": "metaonly-v1",
+          "versions": [{"version_id": "metaonly-v1", "kind": "unknown", "peer_reviewed": null, "roles": ["acquired", "scored"], "document": {"document_id": "metaonly-doc", "availability": "metadata_only", "parsing": "not_attempted"}}],
+          "passages": [],
+          "claims": [],
+          "profiles": [],
+          "screening": null
+        },
+        {
+          "study_id": "failedparse",
+          "title": "Failed parse",
+          "scored_version_id": "failedparse-v1",
+          "versions": [{"version_id": "failedparse-v1", "kind": "published", "peer_reviewed": true, "roles": ["acquired", "scored"], "document": {"document_id": "failedparse-pdf", "availability": "full_text", "parsing": "failed"}}],
+          "passages": [],
+          "claims": [],
+          "profiles": [],
+          "screening": null
+        },
+        {
+          "study_id": "partialparse",
+          "title": "Partial parse",
+          "scored_version_id": "partialparse-v1",
+          "versions": [{"version_id": "partialparse-v1", "kind": "published", "peer_reviewed": true, "roles": ["acquired", "scored"], "document": {"document_id": "partialparse-pdf", "availability": "full_text", "parsing": "partial", "representation_id": "partialparse-rep", "pages": ["Latency was measured on a Jetson Nano."]}}],
+          "passages": [{"id": "sc10-s1", "kind": "analysis_slice", "document_id": "partialparse-pdf", "page": 1, "start": 0, "quote": "Latency was measured on a Jetson Nano."}],
+          "claims": [
+            {
+              "claim_id": "sc10-metrics",
+              "source": "strategy_C",
+              "version_id": "partialparse-v1",
+              "field": "metrics",
+              "subject": "Latency",
+              "attribute": "measurement",
+              "value": "Latency was measured on a Jetson Nano.",
+              "qualifiers": [["metric", "latency"], ["condition", "Jetson Nano"]],
+              "polarity": "positive",
+              "verdict": "fully_supported",
+              "citations": ["sc10-s1"],
+              "possible_conflicts": [],
+              "clause_support": [
+                ["Latency was measured on a Jetson Nano.", [["sc10-s1", "Latency was measured on a Jetson Nano.", null]]],
+                ["latency", [["sc10-s1", "Latency", null]]],
+                ["Jetson Nano", [["sc10-s1", "Jetson Nano", null]]]
+              ]
+            }
+          ],
+          "profiles": [
+            {
+              "version_id": "partialparse-v1",
+              "evidence_source": "partial_full_text",
+              "status": "partial",
+              "unevaluated_pages": [2],
+              "fields": {
+                "metrics": {
+                  "extraction": "supported",
+                  "field_state": "stated",
+                  "evidence_level": "verified",
+                  "support_verdict": "fully_supported",
+                  "claim_id": "sc10-metrics"
+                },
+                "problem": {"extraction": "insufficient_evidence", "field_state": "source_limited", "evidence_level": "none", "reason": "unevaluated_pages"},
+                "methods": {"extraction": "insufficient_evidence", "field_state": "source_limited", "evidence_level": "none", "reason": "unevaluated_pages"},
+                "datasets": {"extraction": "insufficient_evidence", "field_state": "source_limited", "evidence_level": "none", "reason": "unevaluated_pages"},
+                "findings": {"extraction": "insufficient_evidence", "field_state": "source_limited", "evidence_level": "none", "reason": "unevaluated_pages"},
+                "limitations": {"extraction": "insufficient_evidence", "field_state": "source_limited", "evidence_level": "none", "reason": "unevaluated_pages"}
+              }
+            }
+          ],
+          "screening": null
+        }
+      ],
+      "expected": {
+        "tiers": {"sc10-metrics": ["verified", []]},
+        "rows": [
+          {
+            "study_id": "failedparse",
+            "display_version_id": "failedparse-v1",
+            "versions": [["failedparse-v1", ["acquired", "scored"]]],
+            "all_cells": {"status": "unavailable", "reason": "parsing_failed"}
+          },
+          {
+            "study_id": "metaonly",
+            "display_version_id": "metaonly-v1",
+            "versions": [["metaonly-v1", ["acquired", "scored"]]],
+            "all_cells": {"status": "unavailable", "reason": "metadata_only"}
+          },
+          {
+            "study_id": "partialparse",
+            "display_version_id": "partialparse-v1",
+            "versions": [["partialparse-v1", ["acquired", "scored"]]],
+            "cells": {
+              "metrics": {
+                "status": "supported",
+                "version_id": "partialparse-v1",
+                "claims": [["sc10-metrics", "partialparse-v1", "supported", true, null]],
+                "evidence_ids": ["sc10-s1"]
+              },
+              "problem": {"status": "insufficient_evidence", "reason": "unevaluated_pages"},
+              "methods": {"status": "insufficient_evidence", "reason": "unevaluated_pages"},
+              "datasets": {"status": "insufficient_evidence", "reason": "unevaluated_pages"},
+              "findings": {"status": "insufficient_evidence", "reason": "unevaluated_pages"},
+              "limitations": {"status": "insufficient_evidence", "reason": "unevaluated_pages"}
+            }
+          }
+        ],
+        "edges": [["MEASURES", "study:partialparse", "claim:sc10-metrics", "sc10-metrics", "supported", "partialparse-v1", ["sc10-s1"]], ["MEASURES", "study:partialparse", "metric:latency", "sc10-metrics", "supported", "partialparse-v1", ["sc10-s1"]]],
+        "support_counts": [["metric", "latency", ["partialparse"], []]],
+        "conflicts": [],
+        "unknown_summary": {
+          "unreported": 0,
+          "insufficient_evidence": 5,
+          "unavailable": 12,
+          "metadata_only_studies": 1,
+          "failed_studies": 1,
+          "not_handoff_validated_versions": 0
+        }
+      }
+    },
+    {
+      "id": "sc11-abstract-only-unreported",
+      "covers": ["abstract-sourced profile field marked unreported keeps its examined passages", "problem support count"],
+      "loaders": ["engine2_seed", "direct"],
+      "studies": [
+        {
+          "study_id": "absonly",
+          "title": "Abstract only",
+          "scored_version_id": "absonly-v1",
+          "versions": [{"version_id": "absonly-v1", "kind": "published", "peer_reviewed": true}],
+          "acquired": {
+            "version_id": "absonly-v1",
+            "document_id": "absonly-abs",
+            "availability": "abstract_only",
+            "parsing": "not_attempted",
+            "abstract": "We propose a pruning schedule for edge devices."
+          },
+          "passages": [{"id": "sc11-a1", "kind": "index_passage", "config_key": "pinned-key", "document_id": "absonly-abs", "page": null, "start": 0, "quote": "We propose a pruning schedule for edge devices."}],
+          "claims": [
+            {
+              "claim_id": "sc11-problem",
+              "source": "strategy_C",
+              "version_id": "absonly-v1",
+              "field": "problem",
+              "subject": "The study",
+              "attribute": "contribution",
+              "value": "We propose a pruning schedule for edge devices.",
+              "qualifiers": [],
+              "polarity": "positive",
+              "verdict": "fully_supported",
+              "citations": ["sc11-a1"],
+              "possible_conflicts": [],
+              "clause_support": [["We propose a pruning schedule for edge devices.", [["sc11-a1", "We propose a pruning schedule for edge devices.", null]]]]
+            }
+          ],
+          "profile": {
+            "version_id": "absonly-v1",
+            "evidence_source": "abstract",
+            "status": "partial",
+            "fields": {
+              "problem": {
+                "extraction": "supported",
+                "field_state": "stated",
+                "evidence_level": "verified",
+                "support_verdict": "fully_supported",
+                "claim_id": "sc11-problem"
+              },
+              "methods": {
+                "extraction": "unreported",
+                "field_state": "not_stated_in_abstract",
+                "evidence_level": "abstract",
+                "reason": "unreported_in_examined_source",
+                "examined": ["sc11-a1"]
+              }
+            }
+          },
+          "screening": null
+        }
+      ],
+      "expected": {
+        "tiers": {"sc11-problem": ["verified", []]},
+        "rows": [
+          {
+            "study_id": "absonly",
+            "display_version_id": "absonly-v1",
+            "versions": [["absonly-v1", ["acquired", "scored"]]],
+            "cells": {
+              "problem": {
+                "status": "supported",
+                "version_id": "absonly-v1",
+                "claims": [["sc11-problem", "absonly-v1", "supported", true, null]],
+                "evidence_ids": ["sc11-a1"]
+              },
+              "methods": {"status": "unreported", "examined_passage_ids": ["sc11-a1"], "field_state": "not_stated_in_abstract", "evidence_level": "abstract"}
+            }
+          }
+        ],
+        "edges": [["ADDRESSES", "study:absonly", "claim:sc11-problem", "sc11-problem", "supported", "absonly-v1", ["sc11-a1"]]],
+        "support_counts": [["problem", "we propose a pruning schedule for edge devices", ["absonly"], []]],
+        "conflicts": [],
+        "unknown_summary": {
+          "unreported": 1,
+          "insufficient_evidence": 4,
+          "unavailable": 0,
+          "metadata_only_studies": 0,
+          "failed_studies": 0,
+          "not_handoff_validated_versions": 0
+        }
+      }
+    },
+    {
+      "id": "sc12-screening-only",
+      "covers": ["no profile; screening stated", "no profile; screening not_stated_in_abstract", "no profile; screening source_limited"],
+      "loaders": ["engine2_seed"],
+      "studies": [
+        {
+          "study_id": "screened",
+          "title": "Screened",
+          "scored_version_id": "screened-v1",
+          "versions": [{"version_id": "screened-v1", "kind": "published", "peer_reviewed": true, "abstract": "We study energy use of transformers on phones."}],
+          "acquired": {
+            "version_id": "screened-v1",
+            "document_id": "screened-abs",
+            "availability": "abstract_only",
+            "parsing": "not_attempted",
+            "abstract": "We study energy use of transformers on phones."
+          },
+          "passages": [],
+          "claims": [],
+          "profile": null,
+          "screening": {
+            "version_id": "screened-v1",
+            "status": "screened",
+            "fields": {
+              "problem": {"status": "stated", "value": "energy use of transformers on phones", "span": {"start": 9, "quote": "energy use of transformers on phones"}},
+              "methods": {"status": "not_stated_in_abstract"},
+              "datasets": {"status": "source_limited", "reason": "invalid_abstract_quote"},
+              "metrics": {"status": "not_stated_in_abstract"},
+              "findings": {"status": "not_stated_in_abstract"},
+              "limitations": {"status": "not_stated_in_abstract"}
+            }
+          }
+        }
+      ],
+      "expected": {
+        "tiers": {},
+        "rows": [
+          {
+            "study_id": "screened",
+            "display_version_id": "screened-v1",
+            "versions": [["screened-v1", ["acquired", "scored"]]],
+            "cells": {
+              "problem": {
+                "status": "insufficient_evidence",
+                "reason": "screening_observation_unverified",
+                "observations": [["screened-v1", 9, "energy use of transformers on phones"]]
+              },
+              "methods": {"status": "insufficient_evidence", "reason": "not_captured_in_abstract_screening"},
+              "datasets": {"status": "insufficient_evidence", "reason": "invalid_abstract_quote"},
+              "metrics": {"status": "insufficient_evidence", "reason": "not_captured_in_abstract_screening"},
+              "findings": {"status": "insufficient_evidence", "reason": "not_captured_in_abstract_screening"},
+              "limitations": {"status": "insufficient_evidence", "reason": "not_captured_in_abstract_screening"}
+            }
+          }
+        ],
+        "rows_note": "Without a profile, 'not stated in abstract' is not 'unreported': nobody examined the full text (status mapping row 7).",
+        "edges": [],
+        "support_counts": [],
+        "conflicts": [],
+        "unknown_summary": {
+          "unreported": 0,
+          "insufficient_evidence": 6,
+          "unavailable": 0,
+          "metadata_only_studies": 0,
+          "failed_studies": 0,
+          "not_handoff_validated_versions": 0
+        }
+      }
+    },
+    {
+      "id": "sc13-different-conditions",
+      "covers": ["different benchmark platforms give no conflict"],
+      "loaders": ["direct", "engine2_seed"],
+      "studies": [
+        {
+          "study_id": "jetsonbench",
+          "title": "Jetson bench",
+          "scored_version_id": "jetsonbench-v1",
+          "versions": [{"version_id": "jetsonbench-v1", "kind": "published", "peer_reviewed": true, "roles": ["acquired", "scored"], "document": {"document_id": "jetsonbench-pdf", "availability": "full_text", "parsing": "parsed", "pages": ["The study did not report latency on Jetson Nano."]}}],
+          "passages": [{"id": "sc13-j1", "kind": "analysis_slice", "document_id": "jetsonbench-pdf", "page": 1, "start": 0, "quote": "The study did not report latency on Jetson Nano."}],
+          "claims": [
+            {
+              "claim_id": "sc13-jetson",
+              "source": "strategy_C",
+              "version_id": "jetsonbench-v1",
+              "field": "metrics",
+              "subject": "The study",
+              "attribute": "latency reporting",
+              "value": "The study did not report latency on Jetson Nano.",
+              "qualifiers": [["metric", "latency"], ["condition", "Jetson Nano"]],
+              "polarity": "explicit_negative",
+              "verdict": "fully_supported",
+              "citations": ["sc13-j1"],
+              "possible_conflicts": [],
+              "clause_support": [
+                ["The study did not report latency on Jetson Nano.", [["sc13-j1", "The study did not report latency on Jetson Nano.", null]]],
+                ["latency", [["sc13-j1", "latency", null]]],
+                ["Jetson Nano", [["sc13-j1", "Jetson Nano", null]]]
+              ]
+            }
+          ],
+          "profiles": [
+            {
+              "version_id": "jetsonbench-v1",
+              "evidence_source": "full_text",
+              "status": "partial",
+              "fields": {
+                "metrics": {
+                  "extraction": "explicit_negative",
+                  "field_state": "stated",
+                  "evidence_level": "verified",
+                  "support_verdict": "fully_supported",
+                  "claim_id": "sc13-jetson"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "study_id": "pibench",
+          "title": "Pi bench",
+          "scored_version_id": "pibench-v1",
+          "versions": [{"version_id": "pibench-v1", "kind": "published", "peer_reviewed": true, "roles": ["acquired", "scored"], "document": {"document_id": "pibench-pdf", "availability": "full_text", "parsing": "parsed", "pages": ["The study measured latency on a Raspberry Pi 4."]}}],
+          "passages": [{"id": "sc13-p1", "kind": "analysis_slice", "document_id": "pibench-pdf", "page": 1, "start": 0, "quote": "The study measured latency on a Raspberry Pi 4."}],
+          "claims": [
+            {
+              "claim_id": "sc13-pi",
+              "source": "strategy_C",
+              "version_id": "pibench-v1",
+              "field": "metrics",
+              "subject": "The study",
+              "attribute": "latency measurement",
+              "value": "The study measured latency on a Raspberry Pi 4.",
+              "qualifiers": [["metric", "latency"], ["condition", "Raspberry Pi 4"]],
+              "polarity": "positive",
+              "verdict": "fully_supported",
+              "citations": ["sc13-p1"],
+              "possible_conflicts": [],
+              "clause_support": [
+                ["The study measured latency on a Raspberry Pi 4.", [["sc13-p1", "The study measured latency on a Raspberry Pi 4.", null]]],
+                ["latency", [["sc13-p1", "latency", null]]],
+                ["Raspberry Pi 4", [["sc13-p1", "Raspberry Pi 4", null]]]
+              ]
+            }
+          ],
+          "profiles": [
+            {
+              "version_id": "pibench-v1",
+              "evidence_source": "full_text",
+              "status": "partial",
+              "fields": {
+                "metrics": {
+                  "extraction": "supported",
+                  "field_state": "stated",
+                  "evidence_level": "verified",
+                  "support_verdict": "fully_supported",
+                  "claim_id": "sc13-pi"
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "tiers": {"sc13-jetson": ["verified", []], "sc13-pi": ["verified", []]},
+        "rows": [
+          {
+            "study_id": "jetsonbench",
+            "display_version_id": "jetsonbench-v1",
+            "versions": [["jetsonbench-v1", ["acquired", "scored"]]],
+            "cells": {
+              "metrics": {
+                "status": "explicit_negative",
+                "version_id": "jetsonbench-v1",
+                "claims": [["sc13-jetson", "jetsonbench-v1", "explicit_negative", true, null]],
+                "evidence_ids": ["sc13-j1"]
+              }
+            }
+          },
+          {
+            "study_id": "pibench",
+            "display_version_id": "pibench-v1",
+            "versions": [["pibench-v1", ["acquired", "scored"]]],
+            "cells": {
+              "metrics": {
+                "status": "supported",
+                "version_id": "pibench-v1",
+                "claims": [["sc13-pi", "pibench-v1", "supported", true, null]],
+                "evidence_ids": ["sc13-p1"]
+              }
+            }
+          }
+        ],
+        "edges": [["MEASURES", "study:jetsonbench", "claim:sc13-jetson", "sc13-jetson", "explicit_negative", "jetsonbench-v1", ["sc13-j1"]], ["MEASURES", "study:jetsonbench", "metric:latency", "sc13-jetson", "explicit_negative", "jetsonbench-v1", ["sc13-j1"]], ["MEASURES", "study:pibench", "claim:sc13-pi", "sc13-pi", "supported", "pibench-v1", ["sc13-p1"]], ["MEASURES", "study:pibench", "metric:latency", "sc13-pi", "supported", "pibench-v1", ["sc13-p1"]]],
+        "support_counts": [["metric", "latency", ["pibench"], ["jetsonbench"]]],
+        "conflicts": [],
+        "conflicts_note": "The negative names the condition Jetson Nano and the positive does not share it.",
+        "unknown_summary": {
+          "unreported": 0,
+          "insufficient_evidence": 10,
+          "unavailable": 0,
+          "metadata_only_studies": 0,
+          "failed_studies": 0,
+          "not_handoff_validated_versions": 0
+        }
+      }
+    },
+    {
+      "id": "sc14-different-datasets",
+      "covers": ["different datasets give no conflict", "explicit-negative metrics claim gives no dataset entity edge"],
+      "loaders": ["direct"],
+      "studies": [
+        {
+          "study_id": "cocobench",
+          "title": "COCO bench",
+          "scored_version_id": "cocobench-v1",
+          "versions": [{"version_id": "cocobench-v1", "kind": "published", "peer_reviewed": true, "roles": ["acquired", "scored"], "document": {"document_id": "cocobench-pdf", "availability": "full_text", "parsing": "parsed", "pages": ["The study did not report latency on COCO."]}}],
+          "passages": [{"id": "sc14-c1", "kind": "analysis_slice", "document_id": "cocobench-pdf", "page": 1, "start": 0, "quote": "The study did not report latency on COCO."}],
+          "claims": [
+            {
+              "claim_id": "sc14-coco",
+              "source": "strategy_C",
+              "version_id": "cocobench-v1",
+              "field": "metrics",
+              "subject": "The study",
+              "attribute": "latency reporting",
+              "value": "The study did not report latency on COCO.",
+              "qualifiers": [["metric", "latency"], ["dataset", "COCO"]],
+              "polarity": "explicit_negative",
+              "verdict": "fully_supported",
+              "citations": ["sc14-c1"],
+              "possible_conflicts": [],
+              "clause_support": [
+                ["The study did not report latency on COCO.", [["sc14-c1", "The study did not report latency on COCO.", null]]],
+                ["latency", [["sc14-c1", "latency", null]]],
+                ["COCO", [["sc14-c1", "COCO", null]]]
+              ]
+            }
+          ],
+          "profiles": [
+            {
+              "version_id": "cocobench-v1",
+              "evidence_source": "full_text",
+              "status": "partial",
+              "fields": {
+                "metrics": {
+                  "extraction": "explicit_negative",
+                  "field_state": "stated",
+                  "evidence_level": "verified",
+                  "support_verdict": "fully_supported",
+                  "claim_id": "sc14-coco"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "study_id": "imnbench",
+          "title": "ImageNet bench",
+          "scored_version_id": "imnbench-v1",
+          "versions": [{"version_id": "imnbench-v1", "kind": "published", "peer_reviewed": true, "roles": ["acquired", "scored"], "document": {"document_id": "imnbench-pdf", "availability": "full_text", "parsing": "parsed", "pages": ["The study measured latency on ImageNet."]}}],
+          "passages": [{"id": "sc14-i1", "kind": "analysis_slice", "document_id": "imnbench-pdf", "page": 1, "start": 0, "quote": "The study measured latency on ImageNet."}],
+          "claims": [
+            {
+              "claim_id": "sc14-imagenet",
+              "source": "strategy_C",
+              "version_id": "imnbench-v1",
+              "field": "metrics",
+              "subject": "The study",
+              "attribute": "latency measurement",
+              "value": "The study measured latency on ImageNet.",
+              "qualifiers": [["metric", "latency"], ["dataset", "ImageNet"]],
+              "polarity": "positive",
+              "verdict": "fully_supported",
+              "citations": ["sc14-i1"],
+              "possible_conflicts": [],
+              "clause_support": [
+                ["The study measured latency on ImageNet.", [["sc14-i1", "The study measured latency on ImageNet.", null]]],
+                ["latency", [["sc14-i1", "latency", null]]],
+                ["ImageNet", [["sc14-i1", "ImageNet", null]]]
+              ]
+            }
+          ],
+          "profiles": [
+            {
+              "version_id": "imnbench-v1",
+              "evidence_source": "full_text",
+              "status": "partial",
+              "fields": {
+                "metrics": {
+                  "extraction": "supported",
+                  "field_state": "stated",
+                  "evidence_level": "verified",
+                  "support_verdict": "fully_supported",
+                  "claim_id": "sc14-imagenet"
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "tiers": {"sc14-coco": ["verified", []], "sc14-imagenet": ["verified", []]},
+        "rows": [
+          {
+            "study_id": "cocobench",
+            "display_version_id": "cocobench-v1",
+            "versions": [["cocobench-v1", ["acquired", "scored"]]],
+            "cells": {
+              "metrics": {
+                "status": "explicit_negative",
+                "version_id": "cocobench-v1",
+                "claims": [["sc14-coco", "cocobench-v1", "explicit_negative", true, null]],
+                "evidence_ids": ["sc14-c1"]
+              }
+            }
+          },
+          {
+            "study_id": "imnbench",
+            "display_version_id": "imnbench-v1",
+            "versions": [["imnbench-v1", ["acquired", "scored"]]],
+            "cells": {
+              "metrics": {
+                "status": "supported",
+                "version_id": "imnbench-v1",
+                "claims": [["sc14-imagenet", "imnbench-v1", "supported", true, null]],
+                "evidence_ids": ["sc14-i1"]
+              }
+            }
+          }
+        ],
+        "edges": [["MEASURES", "study:cocobench", "claim:sc14-coco", "sc14-coco", "explicit_negative", "cocobench-v1", ["sc14-c1"]], ["MEASURES", "study:cocobench", "metric:latency", "sc14-coco", "explicit_negative", "cocobench-v1", ["sc14-c1"]], ["MEASURES", "study:imnbench", "claim:sc14-imagenet", "sc14-imagenet", "supported", "imnbench-v1", ["sc14-i1"]], ["MEASURES", "study:imnbench", "metric:latency", "sc14-imagenet", "supported", "imnbench-v1", ["sc14-i1"]], ["EVALUATED_ON", "study:imnbench", "dataset:imagenet", "sc14-imagenet", "supported", "imnbench-v1", ["sc14-i1"]]],
+        "edges_note": "The negative 'did not report latency on COCO' is a metrics claim, so it gives no explicit_negative edge to dataset:coco (field-match rule).",
+        "support_counts": [["dataset", "imagenet", ["imnbench"], []], ["metric", "latency", ["imnbench"], ["cocobench"]]],
+        "conflicts": [],
+        "conflicts_note": "Both claims name a dataset and the dataset sets do not intersect.",
+        "unknown_summary": {
+          "unreported": 0,
+          "insufficient_evidence": 10,
+          "unavailable": 0,
+          "metadata_only_studies": 0,
+          "failed_studies": 0,
+          "not_handoff_validated_versions": 0
+        }
+      }
+    },
+    {
+      "id": "sc15-incomplete-context",
+      "covers": ["coverage contrast emitted with incomplete context"],
+      "loaders": ["direct"],
+      "studies": [
+        {
+          "study_id": "nocond",
+          "title": "No condition",
+          "scored_version_id": "nocond-v1",
+          "versions": [{"version_id": "nocond-v1", "kind": "published", "peer_reviewed": true, "roles": ["acquired", "scored"], "document": {"document_id": "nocond-pdf", "availability": "full_text", "parsing": "parsed", "pages": ["The study did not report latency."]}}],
+          "passages": [{"id": "sc15-n1", "kind": "analysis_slice", "document_id": "nocond-pdf", "page": 1, "start": 0, "quote": "The study did not report latency."}],
+          "claims": [
+            {
+              "claim_id": "sc15-negative",
+              "source": "strategy_C",
+              "version_id": "nocond-v1",
+              "field": "metrics",
+              "subject": "The study",
+              "attribute": "latency reporting",
+              "value": "The study did not report latency.",
+              "qualifiers": [["metric", "latency"]],
+              "polarity": "explicit_negative",
+              "verdict": "fully_supported",
+              "citations": ["sc15-n1"],
+              "possible_conflicts": [],
+              "clause_support": [
+                ["The study did not report latency.", [["sc15-n1", "The study did not report latency.", null]]],
+                ["latency", [["sc15-n1", "latency", null]]]
+              ]
+            }
+          ],
+          "profiles": [
+            {
+              "version_id": "nocond-v1",
+              "evidence_source": "full_text",
+              "status": "partial",
+              "fields": {
+                "metrics": {
+                  "extraction": "explicit_negative",
+                  "field_state": "stated",
+                  "evidence_level": "verified",
+                  "support_verdict": "fully_supported",
+                  "claim_id": "sc15-negative"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "study_id": "withcond",
+          "title": "With condition",
+          "scored_version_id": "withcond-v1",
+          "versions": [{"version_id": "withcond-v1", "kind": "published", "peer_reviewed": true, "roles": ["acquired", "scored"], "document": {"document_id": "withcond-pdf", "availability": "full_text", "parsing": "parsed", "pages": ["The study measured latency on a Raspberry Pi 4."]}}],
+          "passages": [{"id": "sc15-w1", "kind": "analysis_slice", "document_id": "withcond-pdf", "page": 1, "start": 0, "quote": "The study measured latency on a Raspberry Pi 4."}],
+          "claims": [
+            {
+              "claim_id": "sc15-positive",
+              "source": "strategy_C",
+              "version_id": "withcond-v1",
+              "field": "metrics",
+              "subject": "The study",
+              "attribute": "latency measurement",
+              "value": "The study measured latency on a Raspberry Pi 4.",
+              "qualifiers": [["metric", "latency"], ["condition", "Raspberry Pi 4"]],
+              "polarity": "positive",
+              "verdict": "fully_supported",
+              "citations": ["sc15-w1"],
+              "possible_conflicts": [],
+              "clause_support": [
+                ["The study measured latency on a Raspberry Pi 4.", [["sc15-w1", "The study measured latency on a Raspberry Pi 4.", null]]],
+                ["latency", [["sc15-w1", "latency", null]]],
+                ["Raspberry Pi 4", [["sc15-w1", "Raspberry Pi 4", null]]]
+              ]
+            }
+          ],
+          "profiles": [
+            {
+              "version_id": "withcond-v1",
+              "evidence_source": "full_text",
+              "status": "partial",
+              "fields": {
+                "metrics": {
+                  "extraction": "supported",
+                  "field_state": "stated",
+                  "evidence_level": "verified",
+                  "support_verdict": "fully_supported",
+                  "claim_id": "sc15-positive"
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "tiers": {"sc15-negative": ["verified", []], "sc15-positive": ["verified", []]},
+        "rows": [
+          {
+            "study_id": "nocond",
+            "display_version_id": "nocond-v1",
+            "versions": [["nocond-v1", ["acquired", "scored"]]],
+            "cells": {
+              "metrics": {
+                "status": "explicit_negative",
+                "version_id": "nocond-v1",
+                "claims": [["sc15-negative", "nocond-v1", "explicit_negative", true, null]],
+                "evidence_ids": ["sc15-n1"]
+              }
+            }
+          },
+          {
+            "study_id": "withcond",
+            "display_version_id": "withcond-v1",
+            "versions": [["withcond-v1", ["acquired", "scored"]]],
+            "cells": {
+              "metrics": {
+                "status": "supported",
+                "version_id": "withcond-v1",
+                "claims": [["sc15-positive", "withcond-v1", "supported", true, null]],
+                "evidence_ids": ["sc15-w1"]
+              }
+            }
+          }
+        ],
+        "edges": [["MEASURES", "study:nocond", "claim:sc15-negative", "sc15-negative", "explicit_negative", "nocond-v1", ["sc15-n1"]], ["MEASURES", "study:nocond", "metric:latency", "sc15-negative", "explicit_negative", "nocond-v1", ["sc15-n1"]], ["MEASURES", "study:withcond", "claim:sc15-positive", "sc15-positive", "supported", "withcond-v1", ["sc15-w1"]], ["MEASURES", "study:withcond", "metric:latency", "sc15-positive", "supported", "withcond-v1", ["sc15-w1"]]],
+        "support_counts": [["metric", "latency", ["withcond"], ["nocond"]]],
+        "conflicts": [
+          {
+            "kind": "coverage_contrast",
+            "dimension": "metric",
+            "normalized_context": ["metric:latency"],
+            "study_a": "nocond",
+            "version_a": "nocond-v1",
+            "claim_a": "sc15-negative",
+            "evidence_a": ["sc15-n1"],
+            "study_b": "withcond",
+            "version_b": "withcond-v1",
+            "claim_b": "sc15-positive",
+            "evidence_b": ["sc15-w1"],
+            "contradiction_asserted": false,
+            "requires_review": false,
+            "context_complete": false
+          }
+        ],
+        "conflicts_note": "The negative names no condition, so the condition test does not apply. context_complete is false because only one side names a condition.",
+        "unknown_summary": {
+          "unreported": 0,
+          "insufficient_evidence": 10,
+          "unavailable": 0,
+          "metadata_only_studies": 0,
+          "failed_studies": 0,
+          "not_handoff_validated_versions": 0
+        }
+      }
+    },
+    {
+      "id": "sc16-finding-polarity-opposition",
+      "covers": ["opposite-polarity findings across studies", "requires_review"],
+      "loaders": ["direct"],
+      "studies": [
+        {
+          "study_id": "quantpos",
+          "title": "Quantization helps",
+          "scored_version_id": "quantpos-v1",
+          "versions": [{"version_id": "quantpos-v1", "kind": "published", "peer_reviewed": true, "roles": ["acquired", "scored"], "document": {"document_id": "quantpos-pdf", "availability": "full_text", "parsing": "parsed", "pages": ["Quantization reduced latency on a Raspberry Pi 4."]}}],
+          "passages": [{"id": "sc16-p1", "kind": "analysis_slice", "document_id": "quantpos-pdf", "page": 1, "start": 0, "quote": "Quantization reduced latency on a Raspberry Pi 4."}],
+          "claims": [
+            {
+              "claim_id": "sc16-positive",
+              "source": "strategy_C",
+              "version_id": "quantpos-v1",
+              "field": "findings",
+              "subject": "Quantization",
+              "attribute": "latency effect",
+              "value": "Quantization reduced latency on a Raspberry Pi 4.",
+              "qualifiers": [["metric", "latency"], ["condition", "Raspberry Pi 4"]],
+              "polarity": "positive",
+              "verdict": "fully_supported",
+              "citations": ["sc16-p1"],
+              "possible_conflicts": [],
+              "clause_support": [
+                ["Quantization reduced latency on a Raspberry Pi 4.", [["sc16-p1", "Quantization reduced latency on a Raspberry Pi 4.", null]]],
+                ["latency", [["sc16-p1", "latency", null]]],
+                ["Raspberry Pi 4", [["sc16-p1", "Raspberry Pi 4", null]]]
+              ]
+            }
+          ],
+          "profiles": [
+            {
+              "version_id": "quantpos-v1",
+              "evidence_source": "full_text",
+              "status": "partial",
+              "fields": {
+                "findings": {
+                  "extraction": "supported",
+                  "field_state": "stated",
+                  "evidence_level": "verified",
+                  "support_verdict": "fully_supported",
+                  "claim_id": "sc16-positive"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "study_id": "quantneg",
+          "title": "Quantization does not help",
+          "scored_version_id": "quantneg-v1",
+          "versions": [{"version_id": "quantneg-v1", "kind": "published", "peer_reviewed": true, "roles": ["acquired", "scored"], "document": {"document_id": "quantneg-pdf", "availability": "full_text", "parsing": "parsed", "pages": ["Quantization did not reduce latency on a Raspberry Pi 4."]}}],
+          "passages": [{"id": "sc16-n1", "kind": "analysis_slice", "document_id": "quantneg-pdf", "page": 1, "start": 0, "quote": "Quantization did not reduce latency on a Raspberry Pi 4."}],
+          "claims": [
+            {
+              "claim_id": "sc16-negative",
+              "source": "strategy_C",
+              "version_id": "quantneg-v1",
+              "field": "findings",
+              "subject": "Quantization",
+              "attribute": "latency effect",
+              "value": "Quantization did not reduce latency on a Raspberry Pi 4.",
+              "qualifiers": [["metric", "latency"], ["condition", "Raspberry Pi 4"]],
+              "polarity": "explicit_negative",
+              "verdict": "fully_supported",
+              "citations": ["sc16-n1"],
+              "possible_conflicts": [],
+              "clause_support": [
+                [
+                  "Quantization did not reduce latency on a Raspberry Pi 4.",
+                  [["sc16-n1", "Quantization did not reduce latency on a Raspberry Pi 4.", null]]
+                ],
+                ["latency", [["sc16-n1", "latency", null]]],
+                ["Raspberry Pi 4", [["sc16-n1", "Raspberry Pi 4", null]]]
+              ]
+            }
+          ],
+          "profiles": [
+            {
+              "version_id": "quantneg-v1",
+              "evidence_source": "full_text",
+              "status": "partial",
+              "fields": {
+                "findings": {
+                  "extraction": "explicit_negative",
+                  "field_state": "stated",
+                  "evidence_level": "verified",
+                  "support_verdict": "fully_supported",
+                  "claim_id": "sc16-negative"
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "tiers": {"sc16-positive": ["verified", []], "sc16-negative": ["verified", []]},
+        "rows": [
+          {
+            "study_id": "quantneg",
+            "display_version_id": "quantneg-v1",
+            "versions": [["quantneg-v1", ["acquired", "scored"]]],
+            "cells": {
+              "findings": {
+                "status": "explicit_negative",
+                "version_id": "quantneg-v1",
+                "claims": [["sc16-negative", "quantneg-v1", "explicit_negative", true, null]],
+                "evidence_ids": ["sc16-n1"]
+              }
+            }
+          },
+          {
+            "study_id": "quantpos",
+            "display_version_id": "quantpos-v1",
+            "versions": [["quantpos-v1", ["acquired", "scored"]]],
+            "cells": {
+              "findings": {
+                "status": "supported",
+                "version_id": "quantpos-v1",
+                "claims": [["sc16-positive", "quantpos-v1", "supported", true, null]],
+                "evidence_ids": ["sc16-p1"]
+              }
+            }
+          }
+        ],
+        "edges": [["REPORTS_FINDING", "study:quantneg", "claim:sc16-negative", "sc16-negative", "explicit_negative", "quantneg-v1", ["sc16-n1"]], ["REPORTS_FINDING", "study:quantpos", "claim:sc16-positive", "sc16-positive", "supported", "quantpos-v1", ["sc16-p1"]], ["MEASURES", "study:quantpos", "metric:latency", "sc16-positive", "supported", "quantpos-v1", ["sc16-p1"]]],
+        "support_counts": [["metric", "latency", ["quantpos"], []]],
+        "conflicts": [
+          {
+            "kind": "finding_polarity_opposition",
+            "dimension": "metric",
+            "normalized_context": ["condition:raspberry pi 4", "metric:latency"],
+            "study_a": "quantneg",
+            "version_a": "quantneg-v1",
+            "claim_a": "sc16-negative",
+            "evidence_a": ["sc16-n1"],
+            "study_b": "quantpos",
+            "version_b": "quantpos-v1",
+            "claim_b": "sc16-positive",
+            "evidence_b": ["sc16-p1"],
+            "contradiction_asserted": false,
+            "requires_review": true,
+            "context_complete": true
+          }
+        ],
+        "unknown_summary": {
+          "unreported": 0,
+          "insufficient_evidence": 10,
+          "unavailable": 0,
+          "metadata_only_studies": 0,
+          "failed_studies": 0,
+          "not_handoff_validated_versions": 0
+        }
+      }
+    },
+    {
+      "id": "sc17-negative-finding-with-dataset",
+      "covers": ["explicit-negative finding with metric and dataset qualifiers gives no entity edge"],
+      "loaders": ["direct", "engine2_seed"],
+      "studies": [
+        {
+          "study_id": "noimprove",
+          "title": "No improvement",
+          "scored_version_id": "noimprove-v1",
+          "versions": [{"version_id": "noimprove-v1", "kind": "published", "peer_reviewed": true, "roles": ["acquired", "scored"], "document": {"document_id": "noimprove-pdf", "availability": "full_text", "parsing": "parsed", "pages": ["The method did not improve accuracy on ImageNet."]}}],
+          "passages": [{"id": "sc17-s1", "kind": "analysis_slice", "document_id": "noimprove-pdf", "page": 1, "start": 0, "quote": "The method did not improve accuracy on ImageNet."}],
+          "claims": [
+            {
+              "claim_id": "sc17-findings",
+              "source": "strategy_C",
+              "version_id": "noimprove-v1",
+              "field": "findings",
+              "subject": "The method",
+              "attribute": "accuracy effect",
+              "value": "The method did not improve accuracy on ImageNet.",
+              "qualifiers": [["metric", "accuracy"], ["dataset", "ImageNet"]],
+              "polarity": "explicit_negative",
+              "verdict": "fully_supported",
+              "citations": ["sc17-s1"],
+              "possible_conflicts": [],
+              "clause_support": [
+                ["The method did not improve accuracy on ImageNet.", [["sc17-s1", "The method did not improve accuracy on ImageNet.", null]]],
+                ["accuracy", [["sc17-s1", "accuracy", null]]],
+                ["ImageNet", [["sc17-s1", "ImageNet", null]]]
+              ]
+            }
+          ],
+          "profiles": [
+            {
+              "version_id": "noimprove-v1",
+              "evidence_source": "full_text",
+              "status": "partial",
+              "fields": {
+                "findings": {
+                  "extraction": "explicit_negative",
+                  "field_state": "stated",
+                  "evidence_level": "verified",
+                  "support_verdict": "fully_supported",
+                  "claim_id": "sc17-findings"
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "tiers": {"sc17-findings": ["verified", []]},
+        "rows": [
+          {
+            "study_id": "noimprove",
+            "display_version_id": "noimprove-v1",
+            "versions": [["noimprove-v1", ["acquired", "scored"]]],
+            "cells": {
+              "findings": {
+                "status": "explicit_negative",
+                "version_id": "noimprove-v1",
+                "claims": [["sc17-findings", "noimprove-v1", "explicit_negative", true, null]],
+                "evidence_ids": ["sc17-s1"]
+              }
+            }
+          }
+        ],
+        "edges": [["REPORTS_FINDING", "study:noimprove", "claim:sc17-findings", "sc17-findings", "explicit_negative", "noimprove-v1", ["sc17-s1"]]],
+        "edges_note": "'Did not improve accuracy on ImageNet' must not become 'not evaluated on ImageNet' or 'did not measure accuracy'.",
+        "support_counts": [],
+        "conflicts": [],
+        "unknown_summary": {
+          "unreported": 0,
+          "insufficient_evidence": 5,
+          "unavailable": 0,
+          "metadata_only_studies": 0,
+          "failed_studies": 0,
+          "not_handoff_validated_versions": 0
+        }
+      }
+    },
+    {
+      "id": "sc18-median-latency-recall-limit",
+      "covers": ["broader/narrower metric names are not merged in v1 (known conflict recall miss)"],
+      "loaders": ["direct"],
+      "studies": [
+        {
+          "study_id": "neglat",
+          "title": "Latency not reported",
+          "scored_version_id": "neglat-v1",
+          "versions": [{"version_id": "neglat-v1", "kind": "published", "peer_reviewed": true, "roles": ["acquired", "scored"], "document": {"document_id": "neglat-pdf", "availability": "full_text", "parsing": "parsed", "pages": ["The study did not report latency on a Raspberry Pi 4."]}}],
+          "passages": [{"id": "sc18-n1", "kind": "analysis_slice", "document_id": "neglat-pdf", "page": 1, "start": 0, "quote": "The study did not report latency on a Raspberry Pi 4."}],
+          "claims": [
+            {
+              "claim_id": "sc18-negative",
+              "source": "strategy_C",
+              "version_id": "neglat-v1",
+              "field": "metrics",
+              "subject": "The study",
+              "attribute": "latency reporting",
+              "value": "The study did not report latency on a Raspberry Pi 4.",
+              "qualifiers": [["metric", "latency"], ["condition", "Raspberry Pi 4"]],
+              "polarity": "explicit_negative",
+              "verdict": "fully_supported",
+              "citations": ["sc18-n1"],
+              "possible_conflicts": [],
+              "clause_support": [
+                ["The study did not report latency on a Raspberry Pi 4.", [["sc18-n1", "The study did not report latency on a Raspberry Pi 4.", null]]],
+                ["latency", [["sc18-n1", "latency", null]]],
+                ["Raspberry Pi 4", [["sc18-n1", "Raspberry Pi 4", null]]]
+              ]
+            }
+          ],
+          "profiles": [
+            {
+              "version_id": "neglat-v1",
+              "evidence_source": "full_text",
+              "status": "partial",
+              "fields": {
+                "metrics": {
+                  "extraction": "explicit_negative",
+                  "field_state": "stated",
+                  "evidence_level": "verified",
+                  "support_verdict": "fully_supported",
+                  "claim_id": "sc18-negative"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "study_id": "medlat",
+          "title": "Median latency",
+          "scored_version_id": "medlat-v1",
+          "versions": [{"version_id": "medlat-v1", "kind": "published", "peer_reviewed": true, "roles": ["acquired", "scored"], "document": {"document_id": "medlat-pdf", "availability": "full_text", "parsing": "parsed", "pages": ["The study measured median inference latency on a Raspberry Pi 4."]}}],
+          "passages": [{"id": "sc18-m1", "kind": "analysis_slice", "document_id": "medlat-pdf", "page": 1, "start": 0, "quote": "The study measured median inference latency on a Raspberry Pi 4."}],
+          "claims": [
+            {
+              "claim_id": "sc18-positive",
+              "source": "strategy_C",
+              "version_id": "medlat-v1",
+              "field": "metrics",
+              "subject": "The study",
+              "attribute": "latency measurement",
+              "value": "The study measured median inference latency on a Raspberry Pi 4.",
+              "qualifiers": [["metric", "median inference latency"], ["condition", "Raspberry Pi 4"]],
+              "polarity": "positive",
+              "verdict": "fully_supported",
+              "citations": ["sc18-m1"],
+              "possible_conflicts": [],
+              "clause_support": [
+                [
+                  "The study measured median inference latency on a Raspberry Pi 4.",
+                  [["sc18-m1", "The study measured median inference latency on a Raspberry Pi 4.", null]]
+                ],
+                ["median inference latency", [["sc18-m1", "median inference latency", null]]],
+                ["Raspberry Pi 4", [["sc18-m1", "Raspberry Pi 4", null]]]
+              ]
+            }
+          ],
+          "profiles": [
+            {
+              "version_id": "medlat-v1",
+              "evidence_source": "full_text",
+              "status": "partial",
+              "fields": {
+                "metrics": {
+                  "extraction": "supported",
+                  "field_state": "stated",
+                  "evidence_level": "verified",
+                  "support_verdict": "fully_supported",
+                  "claim_id": "sc18-positive"
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "tiers": {"sc18-negative": ["verified", []], "sc18-positive": ["verified", []]},
+        "rows": [
+          {
+            "study_id": "medlat",
+            "display_version_id": "medlat-v1",
+            "versions": [["medlat-v1", ["acquired", "scored"]]],
+            "cells": {
+              "metrics": {
+                "status": "supported",
+                "version_id": "medlat-v1",
+                "claims": [["sc18-positive", "medlat-v1", "supported", true, null]],
+                "evidence_ids": ["sc18-m1"]
+              }
+            }
+          },
+          {
+            "study_id": "neglat",
+            "display_version_id": "neglat-v1",
+            "versions": [["neglat-v1", ["acquired", "scored"]]],
+            "cells": {
+              "metrics": {
+                "status": "explicit_negative",
+                "version_id": "neglat-v1",
+                "claims": [["sc18-negative", "neglat-v1", "explicit_negative", true, null]],
+                "evidence_ids": ["sc18-n1"]
+              }
+            }
+          }
+        ],
+        "edges": [["MEASURES", "study:medlat", "claim:sc18-positive", "sc18-positive", "supported", "medlat-v1", ["sc18-m1"]], ["MEASURES", "study:medlat", "metric:median inference latency", "sc18-positive", "supported", "medlat-v1", ["sc18-m1"]], ["MEASURES", "study:neglat", "claim:sc18-negative", "sc18-negative", "explicit_negative", "neglat-v1", ["sc18-n1"]], ["MEASURES", "study:neglat", "metric:latency", "sc18-negative", "explicit_negative", "neglat-v1", ["sc18-n1"]]],
+        "support_counts": [["metric", "latency", [], ["neglat"]], ["metric", "median inference latency", ["medlat"], []]],
+        "conflicts": [],
+        "known_recall_misses": [{"kind": "coverage_contrast", "claim_a": "sc18-negative", "claim_b": "sc18-positive", "reason": "'median inference latency' is narrower than 'latency'; broader/narrower aliases are out of scope in v1."}],
+        "unknown_summary": {
+          "unreported": 0,
+          "insufficient_evidence": 10,
+          "unavailable": 0,
+          "metadata_only_studies": 0,
+          "failed_studies": 0,
+          "not_handoff_validated_versions": 0
+        }
+      }
+    },
+    {
+      "id": "sc19-shortlisted-outside-corpus",
+      "covers": ["a shortlisted study without a document in the corpus is not a row"],
+      "loaders": ["engine2_seed"],
+      "studies": [
+        {
+          "study_id": "inside",
+          "title": "Inside",
+          "scored_version_id": "inside-v1",
+          "versions": [{"version_id": "inside-v1", "kind": "published", "peer_reviewed": true}],
+          "acquired": {
+            "version_id": "inside-v1",
+            "document_id": "inside-pdf",
+            "availability": "full_text",
+            "parsing": "parsed",
+            "pages": ["The study measured throughput on a Jetson Nano."]
+          },
+          "passages": [{"id": "sc19-s1", "kind": "analysis_slice", "document_id": "inside-pdf", "page": 1, "start": 0, "quote": "The study measured throughput on a Jetson Nano."}],
+          "claims": [
+            {
+              "claim_id": "sc19-metrics",
+              "source": "strategy_C",
+              "version_id": "inside-v1",
+              "field": "metrics",
+              "subject": "The study",
+              "attribute": "throughput measurement",
+              "value": "The study measured throughput on a Jetson Nano.",
+              "qualifiers": [["metric", "throughput"], ["condition", "Jetson Nano"]],
+              "polarity": "positive",
+              "verdict": "fully_supported",
+              "citations": ["sc19-s1"],
+              "possible_conflicts": [],
+              "clause_support": [
+                ["The study measured throughput on a Jetson Nano.", [["sc19-s1", "The study measured throughput on a Jetson Nano.", null]]],
+                ["throughput", [["sc19-s1", "throughput", null]]],
+                ["Jetson Nano", [["sc19-s1", "Jetson Nano", null]]]
+              ]
+            }
+          ],
+          "profile": {
+            "version_id": "inside-v1",
+            "evidence_source": "full_text",
+            "status": "partial",
+            "fields": {
+              "metrics": {
+                "extraction": "supported",
+                "field_state": "stated",
+                "evidence_level": "verified",
+                "support_verdict": "fully_supported",
+                "claim_id": "sc19-metrics"
+              }
+            }
+          },
+          "screening": null
+        },
+        {
+          "study_id": "outside",
+          "title": "Outside",
+          "scored_version_id": "outside-v1",
+          "versions": [{"version_id": "outside-v1", "kind": "published", "peer_reviewed": true}],
+          "acquired": null,
+          "passages": [],
+          "claims": [],
+          "profile": null,
+          "screening": null,
+          "note": "Selected in discovery, but no source document was committed, so it is not in the corpus."
+        }
+      ],
+      "expected": {
+        "tiers": {"sc19-metrics": ["verified", []]},
+        "rows": [
+          {
+            "study_id": "inside",
+            "display_version_id": "inside-v1",
+            "versions": [["inside-v1", ["acquired", "scored"]]],
+            "cells": {
+              "metrics": {
+                "status": "supported",
+                "version_id": "inside-v1",
+                "claims": [["sc19-metrics", "inside-v1", "supported", true, null]],
+                "evidence_ids": ["sc19-s1"]
+              }
+            }
+          }
+        ],
+        "edges": [["MEASURES", "study:inside", "claim:sc19-metrics", "sc19-metrics", "supported", "inside-v1", ["sc19-s1"]], ["MEASURES", "study:inside", "metric:throughput", "sc19-metrics", "supported", "inside-v1", ["sc19-s1"]]],
+        "support_counts": [["metric", "throughput", ["inside"], []]],
+        "conflicts": [],
+        "diagnostics_include": ["shortlisted_outside_corpus:outside"],
+        "unknown_summary": {
+          "unreported": 0,
+          "insufficient_evidence": 5,
+          "unavailable": 0,
+          "metadata_only_studies": 0,
+          "failed_studies": 0,
+          "not_handoff_validated_versions": 0
+        }
+      }
+    },
+    {
+      "id": "sc20-ambiguous-match",
+      "covers": ["title-only ambiguous matches stay separate studies"],
+      "loaders": ["engine2_seed"],
+      "studies": [
+        {
+          "study_id": "amb-a",
+          "title": "Efficient edge inference",
+          "scored_version_id": "amb-a-v1",
+          "ambiguous_with": ["amb-b"],
+          "versions": [{"version_id": "amb-a-v1", "kind": "published", "peer_reviewed": true}],
+          "acquired": {
+            "version_id": "amb-a-v1",
+            "document_id": "amb-a-pdf",
+            "availability": "full_text",
+            "parsing": "parsed",
+            "pages": ["The study measured latency on a Jetson Nano."]
+          },
+          "passages": [{"id": "sc20-a1", "kind": "analysis_slice", "document_id": "amb-a-pdf", "page": 1, "start": 0, "quote": "The study measured latency on a Jetson Nano."}],
+          "claims": [
+            {
+              "claim_id": "sc20-a",
+              "source": "strategy_C",
+              "version_id": "amb-a-v1",
+              "field": "metrics",
+              "subject": "The study",
+              "attribute": "latency measurement",
+              "value": "The study measured latency on a Jetson Nano.",
+              "qualifiers": [["metric", "latency"], ["condition", "Jetson Nano"]],
+              "polarity": "positive",
+              "verdict": "fully_supported",
+              "citations": ["sc20-a1"],
+              "possible_conflicts": [],
+              "clause_support": [
+                ["The study measured latency on a Jetson Nano.", [["sc20-a1", "The study measured latency on a Jetson Nano.", null]]],
+                ["latency", [["sc20-a1", "latency", null]]],
+                ["Jetson Nano", [["sc20-a1", "Jetson Nano", null]]]
+              ]
+            }
+          ],
+          "profile": {
+            "version_id": "amb-a-v1",
+            "evidence_source": "full_text",
+            "status": "partial",
+            "fields": {
+              "metrics": {
+                "extraction": "supported",
+                "field_state": "stated",
+                "evidence_level": "verified",
+                "support_verdict": "fully_supported",
+                "claim_id": "sc20-a"
+              }
+            }
+          },
+          "screening": null
+        },
+        {
+          "study_id": "amb-b",
+          "title": "Efficient edge inference",
+          "scored_version_id": "amb-b-v1",
+          "ambiguous_with": ["amb-a"],
+          "versions": [{"version_id": "amb-b-v1", "kind": "published", "peer_reviewed": true}],
+          "acquired": {
+            "version_id": "amb-b-v1",
+            "document_id": "amb-b-pdf",
+            "availability": "full_text",
+            "parsing": "parsed",
+            "pages": ["The study measured latency on a Raspberry Pi 4."]
+          },
+          "passages": [{"id": "sc20-b1", "kind": "analysis_slice", "document_id": "amb-b-pdf", "page": 1, "start": 0, "quote": "The study measured latency on a Raspberry Pi 4."}],
+          "claims": [
+            {
+              "claim_id": "sc20-b",
+              "source": "strategy_C",
+              "version_id": "amb-b-v1",
+              "field": "metrics",
+              "subject": "The study",
+              "attribute": "latency measurement",
+              "value": "The study measured latency on a Raspberry Pi 4.",
+              "qualifiers": [["metric", "latency"], ["condition", "Raspberry Pi 4"]],
+              "polarity": "positive",
+              "verdict": "fully_supported",
+              "citations": ["sc20-b1"],
+              "possible_conflicts": [],
+              "clause_support": [
+                ["The study measured latency on a Raspberry Pi 4.", [["sc20-b1", "The study measured latency on a Raspberry Pi 4.", null]]],
+                ["latency", [["sc20-b1", "latency", null]]],
+                ["Raspberry Pi 4", [["sc20-b1", "Raspberry Pi 4", null]]]
+              ]
+            }
+          ],
+          "profile": {
+            "version_id": "amb-b-v1",
+            "evidence_source": "full_text",
+            "status": "partial",
+            "fields": {
+              "metrics": {
+                "extraction": "supported",
+                "field_state": "stated",
+                "evidence_level": "verified",
+                "support_verdict": "fully_supported",
+                "claim_id": "sc20-b"
+              }
+            }
+          },
+          "screening": null
+        }
+      ],
+      "expected": {
+        "tiers": {"sc20-a": ["verified", []], "sc20-b": ["verified", []]},
+        "rows": [
+          {
+            "study_id": "amb-a",
+            "display_version_id": "amb-a-v1",
+            "ambiguous_with": ["amb-b"],
+            "versions": [["amb-a-v1", ["acquired", "scored"]]],
+            "cells": {
+              "metrics": {"status": "supported", "version_id": "amb-a-v1", "claims": [["sc20-a", "amb-a-v1", "supported", true, null]], "evidence_ids": ["sc20-a1"]}
+            }
+          },
+          {
+            "study_id": "amb-b",
+            "display_version_id": "amb-b-v1",
+            "ambiguous_with": ["amb-a"],
+            "versions": [["amb-b-v1", ["acquired", "scored"]]],
+            "cells": {
+              "metrics": {"status": "supported", "version_id": "amb-b-v1", "claims": [["sc20-b", "amb-b-v1", "supported", true, null]], "evidence_ids": ["sc20-b1"]}
+            }
+          }
+        ],
+        "edges": [["MEASURES", "study:amb-a", "claim:sc20-a", "sc20-a", "supported", "amb-a-v1", ["sc20-a1"]], ["MEASURES", "study:amb-a", "metric:latency", "sc20-a", "supported", "amb-a-v1", ["sc20-a1"]], ["MEASURES", "study:amb-b", "claim:sc20-b", "sc20-b", "supported", "amb-b-v1", ["sc20-b1"]], ["MEASURES", "study:amb-b", "metric:latency", "sc20-b", "supported", "amb-b-v1", ["sc20-b1"]]],
+        "support_counts": [["metric", "latency", ["amb-a", "amb-b"], []]],
+        "support_counts_note": "Two studies, because Engine 3 never merges studies that Engine 1 kept apart.",
+        "conflicts": [],
+        "unknown_summary": {
+          "unreported": 0,
+          "insufficient_evidence": 10,
+          "unavailable": 0,
+          "metadata_only_studies": 0,
+          "failed_studies": 0,
+          "not_handoff_validated_versions": 0
+        }
+      }
+    },
+    {
+      "id": "sc21-alias-and-distinct-models",
+      "covers": [
+        "RC-02: Raspberry Pi 4B and Raspberry Pi 4 share a condition label",
+        "RC-02: ResNet-50 and ResNet-101 stay distinct",
+        "coverage contrast through an alias"
+      ],
+      "loaders": ["direct"],
+      "studies": [
+        {
+          "study_id": "pi4b",
+          "title": "Pi 4B study",
+          "scored_version_id": "pi4b-v1",
+          "versions": [{"version_id": "pi4b-v1", "kind": "published", "peer_reviewed": true, "roles": ["acquired", "scored"], "document": {"document_id": "pi4b-pdf", "availability": "full_text", "parsing": "parsed", "pages": ["The study did not report latency on a Raspberry Pi 4B.", "The study uses ResNet-50."]}}],
+          "passages": [{"id": "sc21-l1", "kind": "analysis_slice", "document_id": "pi4b-pdf", "page": 1, "start": 0, "quote": "The study did not report latency on a Raspberry Pi 4B."}, {"id": "sc21-l2", "kind": "analysis_slice", "document_id": "pi4b-pdf", "page": 2, "start": 0, "quote": "The study uses ResNet-50."}],
+          "claims": [
+            {
+              "claim_id": "sc21-pi4b-metrics",
+              "source": "strategy_C",
+              "version_id": "pi4b-v1",
+              "field": "metrics",
+              "subject": "The study",
+              "attribute": "latency reporting",
+              "value": "The study did not report latency on a Raspberry Pi 4B.",
+              "qualifiers": [["metric", "latency"], ["condition", "Raspberry Pi 4B"]],
+              "polarity": "explicit_negative",
+              "verdict": "fully_supported",
+              "citations": ["sc21-l1"],
+              "possible_conflicts": [],
+              "clause_support": [
+                ["The study did not report latency on a Raspberry Pi 4B.", [["sc21-l1", "The study did not report latency on a Raspberry Pi 4B.", null]]],
+                ["latency", [["sc21-l1", "latency", null]]],
+                ["Raspberry Pi 4B", [["sc21-l1", "Raspberry Pi 4B", null]]]
+              ]
+            },
+            {
+              "claim_id": "sc21-pi4b-methods",
+              "source": "strategy_C",
+              "version_id": "pi4b-v1",
+              "field": "methods",
+              "subject": "The study",
+              "attribute": "backbone",
+              "value": "The study uses ResNet-50.",
+              "qualifiers": [["method", "ResNet-50"]],
+              "polarity": "positive",
+              "verdict": "fully_supported",
+              "citations": ["sc21-l2"],
+              "possible_conflicts": [],
+              "clause_support": [["The study uses ResNet-50.", [["sc21-l2", "The study uses ResNet-50.", null]]], ["ResNet-50", [["sc21-l2", "ResNet-50", null]]]]
+            }
+          ],
+          "profiles": [
+            {
+              "version_id": "pi4b-v1",
+              "evidence_source": "full_text",
+              "status": "partial",
+              "fields": {
+                "metrics": {
+                  "extraction": "explicit_negative",
+                  "field_state": "stated",
+                  "evidence_level": "verified",
+                  "support_verdict": "fully_supported",
+                  "claim_id": "sc21-pi4b-metrics"
+                },
+                "methods": {
+                  "extraction": "supported",
+                  "field_state": "stated",
+                  "evidence_level": "verified",
+                  "support_verdict": "fully_supported",
+                  "claim_id": "sc21-pi4b-methods"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "study_id": "pi4",
+          "title": "Pi 4 study",
+          "scored_version_id": "pi4-v1",
+          "versions": [{"version_id": "pi4-v1", "kind": "published", "peer_reviewed": true, "roles": ["acquired", "scored"], "document": {"document_id": "pi4-pdf", "availability": "full_text", "parsing": "parsed", "pages": ["The study measured latency on a Raspberry Pi 4.", "The study uses ResNet-101."]}}],
+          "passages": [{"id": "sc21-m1", "kind": "analysis_slice", "document_id": "pi4-pdf", "page": 1, "start": 0, "quote": "The study measured latency on a Raspberry Pi 4."}, {"id": "sc21-m2", "kind": "analysis_slice", "document_id": "pi4-pdf", "page": 2, "start": 0, "quote": "The study uses ResNet-101."}],
+          "claims": [
+            {
+              "claim_id": "sc21-pi4-metrics",
+              "source": "strategy_C",
+              "version_id": "pi4-v1",
+              "field": "metrics",
+              "subject": "The study",
+              "attribute": "latency measurement",
+              "value": "The study measured latency on a Raspberry Pi 4.",
+              "qualifiers": [["metric", "latency"], ["condition", "Raspberry Pi 4"]],
+              "polarity": "positive",
+              "verdict": "fully_supported",
+              "citations": ["sc21-m1"],
+              "possible_conflicts": [],
+              "clause_support": [
+                ["The study measured latency on a Raspberry Pi 4.", [["sc21-m1", "The study measured latency on a Raspberry Pi 4.", null]]],
+                ["latency", [["sc21-m1", "latency", null]]],
+                ["Raspberry Pi 4", [["sc21-m1", "Raspberry Pi 4", null]]]
+              ]
+            },
+            {
+              "claim_id": "sc21-pi4-methods",
+              "source": "strategy_C",
+              "version_id": "pi4-v1",
+              "field": "methods",
+              "subject": "The study",
+              "attribute": "backbone",
+              "value": "The study uses ResNet-101.",
+              "qualifiers": [["method", "ResNet-101"]],
+              "polarity": "positive",
+              "verdict": "fully_supported",
+              "citations": ["sc21-m2"],
+              "possible_conflicts": [],
+              "clause_support": [["The study uses ResNet-101.", [["sc21-m2", "The study uses ResNet-101.", null]]], ["ResNet-101", [["sc21-m2", "ResNet-101", null]]]]
+            }
+          ],
+          "profiles": [
+            {
+              "version_id": "pi4-v1",
+              "evidence_source": "full_text",
+              "status": "partial",
+              "fields": {
+                "metrics": {
+                  "extraction": "supported",
+                  "field_state": "stated",
+                  "evidence_level": "verified",
+                  "support_verdict": "fully_supported",
+                  "claim_id": "sc21-pi4-metrics"
+                },
+                "methods": {
+                  "extraction": "supported",
+                  "field_state": "stated",
+                  "evidence_level": "verified",
+                  "support_verdict": "fully_supported",
+                  "claim_id": "sc21-pi4-methods"
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "tiers": {"sc21-pi4b-metrics": ["verified", []], "sc21-pi4b-methods": ["verified", []], "sc21-pi4-metrics": ["verified", []], "sc21-pi4-methods": ["verified", []]},
+        "labels": [{"anchor_claim_id": "sc21-pi4b-metrics", "dimension": "metric", "raw": "latency", "canonical": "latency", "rule": "deterministic", "alias_entry_id": null}, {"anchor_claim_id": "sc21-pi4b-metrics", "dimension": "condition", "raw": "Raspberry Pi 4B", "canonical": "raspberry pi 4", "rule": "alias_table", "alias_entry_id": "condition-raspberry-pi-4"}, {"anchor_claim_id": "sc21-pi4-metrics", "dimension": "metric", "raw": "latency", "canonical": "latency", "rule": "deterministic", "alias_entry_id": null}, {"anchor_claim_id": "sc21-pi4-metrics", "dimension": "condition", "raw": "Raspberry Pi 4", "canonical": "raspberry pi 4", "rule": "deterministic", "alias_entry_id": null}, {"anchor_claim_id": "sc21-pi4b-methods", "dimension": "method", "raw": "ResNet-50", "canonical": "resnet 50", "rule": "deterministic", "alias_entry_id": null}, {"anchor_claim_id": "sc21-pi4-methods", "dimension": "method", "raw": "ResNet-101", "canonical": "resnet 101", "rule": "deterministic", "alias_entry_id": null}],
+        "rows": [
+          {
+            "study_id": "pi4",
+            "display_version_id": "pi4-v1",
+            "versions": [["pi4-v1", ["acquired", "scored"]]],
+            "cells": {
+              "metrics": {
+                "status": "supported",
+                "version_id": "pi4-v1",
+                "claims": [["sc21-pi4-metrics", "pi4-v1", "supported", true, null]],
+                "evidence_ids": ["sc21-m1"]
+              },
+              "methods": {
+                "status": "supported",
+                "version_id": "pi4-v1",
+                "claims": [["sc21-pi4-methods", "pi4-v1", "supported", true, null]],
+                "evidence_ids": ["sc21-m2"]
+              }
+            }
+          },
+          {
+            "study_id": "pi4b",
+            "display_version_id": "pi4b-v1",
+            "versions": [["pi4b-v1", ["acquired", "scored"]]],
+            "cells": {
+              "metrics": {
+                "status": "explicit_negative",
+                "version_id": "pi4b-v1",
+                "claims": [["sc21-pi4b-metrics", "pi4b-v1", "explicit_negative", true, null]],
+                "evidence_ids": ["sc21-l1"]
+              },
+              "methods": {
+                "status": "supported",
+                "version_id": "pi4b-v1",
+                "claims": [["sc21-pi4b-methods", "pi4b-v1", "supported", true, null]],
+                "evidence_ids": ["sc21-l2"]
+              }
+            }
+          }
+        ],
+        "edges": [["MEASURES", "study:pi4b", "claim:sc21-pi4b-metrics", "sc21-pi4b-metrics", "explicit_negative", "pi4b-v1", ["sc21-l1"]], ["MEASURES", "study:pi4b", "metric:latency", "sc21-pi4b-metrics", "explicit_negative", "pi4b-v1", ["sc21-l1"]], ["USES_METHOD", "study:pi4b", "claim:sc21-pi4b-methods", "sc21-pi4b-methods", "supported", "pi4b-v1", ["sc21-l2"]], ["USES_METHOD", "study:pi4b", "method:resnet 50", "sc21-pi4b-methods", "supported", "pi4b-v1", ["sc21-l2"]], ["MEASURES", "study:pi4", "claim:sc21-pi4-metrics", "sc21-pi4-metrics", "supported", "pi4-v1", ["sc21-m1"]], ["MEASURES", "study:pi4", "metric:latency", "sc21-pi4-metrics", "supported", "pi4-v1", ["sc21-m1"]], ["USES_METHOD", "study:pi4", "claim:sc21-pi4-methods", "sc21-pi4-methods", "supported", "pi4-v1", ["sc21-m2"]], ["USES_METHOD", "study:pi4", "method:resnet 101", "sc21-pi4-methods", "supported", "pi4-v1", ["sc21-m2"]]],
+        "support_counts": [["method", "resnet 101", ["pi4"], []], ["method", "resnet 50", ["pi4b"], []], ["metric", "latency", ["pi4"], ["pi4b"]]],
+        "conflicts": [
+          {
+            "kind": "coverage_contrast",
+            "dimension": "metric",
+            "normalized_context": ["condition:raspberry pi 4", "metric:latency"],
+            "study_a": "pi4b",
+            "version_a": "pi4b-v1",
+            "claim_a": "sc21-pi4b-metrics",
+            "evidence_a": ["sc21-l1"],
+            "study_b": "pi4",
+            "version_b": "pi4-v1",
+            "claim_b": "sc21-pi4-metrics",
+            "evidence_b": ["sc21-m1"],
+            "contradiction_asserted": false,
+            "requires_review": false,
+            "context_complete": true
+          }
+        ],
+        "unknown_summary": {
+          "unreported": 0,
+          "insufficient_evidence": 8,
+          "unavailable": 0,
+          "metadata_only_studies": 0,
+          "failed_studies": 0,
+          "not_handoff_validated_versions": 0
+        }
+      }
+    },
+    {
+      "id": "sc22-unanchored-label",
+      "covers": ["a qualifier not literally present in its clause span gives no entity"],
+      "loaders": ["direct"],
+      "studies": [
+        {
+          "study_id": "unanchored",
+          "title": "Unanchored",
+          "scored_version_id": "unanchored-v1",
+          "versions": [{"version_id": "unanchored-v1", "kind": "published", "peer_reviewed": true, "roles": ["acquired", "scored"], "document": {"document_id": "unanchored-pdf", "availability": "full_text", "parsing": "parsed", "pages": ["The detector uses a MobileNet backbone."]}}],
+          "passages": [{"id": "sc22-s1", "kind": "analysis_slice", "document_id": "unanchored-pdf", "page": 1, "start": 0, "quote": "The detector uses a MobileNet backbone."}],
+          "claims": [
+            {
+              "claim_id": "sc22-methods",
+              "source": "strategy_C",
+              "version_id": "unanchored-v1",
+              "field": "methods",
+              "subject": "The detector",
+              "attribute": "backbone",
+              "value": "The detector uses a MobileNet backbone.",
+              "qualifiers": [["method", "MobileNetV3"]],
+              "polarity": "positive",
+              "verdict": "fully_supported",
+              "citations": ["sc22-s1"],
+              "possible_conflicts": [],
+              "clause_support": [
+                ["The detector uses a MobileNet backbone.", [["sc22-s1", "The detector uses a MobileNet backbone.", null]]],
+                ["MobileNetV3", [["sc22-s1", "MobileNet", null]]]
+              ]
+            }
+          ],
+          "profiles": [
+            {
+              "version_id": "unanchored-v1",
+              "evidence_source": "full_text",
+              "status": "partial",
+              "fields": {
+                "methods": {
+                  "extraction": "supported",
+                  "field_state": "stated",
+                  "evidence_level": "verified",
+                  "support_verdict": "fully_supported",
+                  "claim_id": "sc22-methods"
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "tiers": {"sc22-methods": ["verified", []]},
+        "labels": [],
+        "labels_note": "'MobileNetV3' is not a substring of the clause span 'MobileNet', so no label is produced even though Engine 2 verified the claim.",
+        "rows": [
+          {
+            "study_id": "unanchored",
+            "display_version_id": "unanchored-v1",
+            "versions": [["unanchored-v1", ["acquired", "scored"]]],
+            "cells": {
+              "methods": {
+                "status": "supported",
+                "version_id": "unanchored-v1",
+                "claims": [["sc22-methods", "unanchored-v1", "supported", true, null]],
+                "evidence_ids": ["sc22-s1"]
+              }
+            }
+          }
+        ],
+        "edges": [["USES_METHOD", "study:unanchored", "claim:sc22-methods", "sc22-methods", "supported", "unanchored-v1", ["sc22-s1"]]],
+        "support_counts": [],
+        "conflicts": [],
+        "diagnostics_include": ["unanchored_label:sc22-methods:method"],
+        "unknown_summary": {
+          "unreported": 0,
+          "insufficient_evidence": 5,
+          "unavailable": 0,
+          "metadata_only_studies": 0,
+          "failed_studies": 0,
+          "not_handoff_validated_versions": 0
+        }
+      }
+    },
+    {
+      "id": "sc23-scoped-negative-and-subject-only-method",
+      "covers": [
+        "a study with a positive and a condition-scoped negative for one metric is counted as supported only (R13)",
+        "same-version mixed polarity is not cross_version_tension",
+        "a method named only as a claim subject gives no entity (R1 recall cost)"
+      ],
+      "loaders": ["direct", "engine2_seed"],
+      "studies": [
+        {
+          "study_id": "mixedscope",
+          "title": "Mixed scope",
+          "scored_version_id": "mixedscope-v1",
+          "versions": [{"version_id": "mixedscope-v1", "kind": "published", "peer_reviewed": true, "roles": ["acquired", "scored"], "document": {"document_id": "mixedscope-pdf", "availability": "full_text", "parsing": "parsed", "pages": ["The study measured latency on a Raspberry Pi 4. The study did not report latency on a Jetson Nano.", "MobileNetV2 is used as the backbone."]}}],
+          "passages": [{"id": "sc23-s1", "kind": "analysis_slice", "document_id": "mixedscope-pdf", "page": 1, "start": 0, "quote": "The study measured latency on a Raspberry Pi 4."}, {"id": "sc23-s2", "kind": "analysis_slice", "document_id": "mixedscope-pdf", "page": 1, "start": 48, "quote": "The study did not report latency on a Jetson Nano."}, {"id": "sc23-s3", "kind": "analysis_slice", "document_id": "mixedscope-pdf", "page": 2, "start": 0, "quote": "MobileNetV2 is used as the backbone."}],
+          "claims": [
+            {
+              "claim_id": "sc23-pi",
+              "source": "strategy_C",
+              "version_id": "mixedscope-v1",
+              "field": "metrics",
+              "subject": "The study",
+              "attribute": "latency measurement",
+              "value": "The study measured latency on a Raspberry Pi 4.",
+              "qualifiers": [["metric", "latency"], ["condition", "Raspberry Pi 4"]],
+              "polarity": "positive",
+              "verdict": "fully_supported",
+              "citations": ["sc23-s1"],
+              "possible_conflicts": [],
+              "clause_support": [
+                ["The study measured latency on a Raspberry Pi 4.", [["sc23-s1", "The study measured latency on a Raspberry Pi 4.", null]]],
+                ["latency", [["sc23-s1", "latency", null]]],
+                ["Raspberry Pi 4", [["sc23-s1", "Raspberry Pi 4", null]]]
+              ]
+            },
+            {
+              "claim_id": "sc23-jetson",
+              "source": "strategy_C",
+              "version_id": "mixedscope-v1",
+              "field": "metrics",
+              "subject": "The study",
+              "attribute": "latency reporting",
+              "value": "The study did not report latency on a Jetson Nano.",
+              "qualifiers": [["metric", "latency"], ["condition", "Jetson Nano"]],
+              "polarity": "explicit_negative",
+              "verdict": "fully_supported",
+              "citations": ["sc23-s2"],
+              "possible_conflicts": [],
+              "clause_support": [
+                ["The study did not report latency on a Jetson Nano.", [["sc23-s2", "The study did not report latency on a Jetson Nano.", null]]],
+                ["latency", [["sc23-s2", "latency", null]]],
+                ["Jetson Nano", [["sc23-s2", "Jetson Nano", null]]]
+              ]
+            },
+            {
+              "claim_id": "sc23-backbone",
+              "source": "strategy_C",
+              "version_id": "mixedscope-v1",
+              "field": "methods",
+              "subject": "MobileNetV2",
+              "attribute": "role",
+              "value": "MobileNetV2 is used as the backbone.",
+              "qualifiers": [],
+              "polarity": "positive",
+              "verdict": "fully_supported",
+              "citations": ["sc23-s3"],
+              "possible_conflicts": [],
+              "clause_support": [["MobileNetV2 is used as the backbone.", [["sc23-s3", "MobileNetV2 is used as the backbone.", null]]]]
+            }
+          ],
+          "profiles": [
+            {
+              "version_id": "mixedscope-v1",
+              "evidence_source": "full_text",
+              "status": "partial",
+              "fields": {
+                "metrics": {
+                  "extraction": "supported",
+                  "field_state": "stated",
+                  "evidence_level": "verified",
+                  "support_verdict": "fully_supported",
+                  "claim_id": "sc23-pi"
+                },
+                "methods": {
+                  "extraction": "supported",
+                  "field_state": "stated",
+                  "evidence_level": "verified",
+                  "support_verdict": "fully_supported",
+                  "claim_id": "sc23-backbone"
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "tiers": {"sc23-pi": ["verified", []], "sc23-jetson": ["verified", []], "sc23-backbone": ["verified", []]},
+        "labels": [{"anchor_claim_id": "sc23-jetson", "dimension": "metric", "raw": "latency", "canonical": "latency", "rule": "deterministic", "alias_entry_id": null}, {"anchor_claim_id": "sc23-jetson", "dimension": "condition", "raw": "Jetson Nano", "canonical": "jetson nano", "rule": "deterministic", "alias_entry_id": null}, {"anchor_claim_id": "sc23-pi", "dimension": "metric", "raw": "latency", "canonical": "latency", "rule": "deterministic", "alias_entry_id": null}, {"anchor_claim_id": "sc23-pi", "dimension": "condition", "raw": "Raspberry Pi 4", "canonical": "raspberry pi 4", "rule": "deterministic", "alias_entry_id": null}],
+        "rows": [
+          {
+            "study_id": "mixedscope",
+            "display_version_id": "mixedscope-v1",
+            "versions": [["mixedscope-v1", ["acquired", "scored"]]],
+            "cells": {
+              "metrics": {
+                "status": "supported",
+                "version_id": "mixedscope-v1",
+                "claims": [["sc23-pi", "mixedscope-v1", "supported", true, null], ["sc23-jetson", "mixedscope-v1", "explicit_negative", false, null]],
+                "evidence_ids": ["sc23-s1", "sc23-s2"]
+              },
+              "methods": {
+                "status": "supported",
+                "version_id": "mixedscope-v1",
+                "claims": [["sc23-backbone", "mixedscope-v1", "supported", true, null]],
+                "evidence_ids": ["sc23-s3"]
+              }
+            }
+          }
+        ],
+        "rows_note": "The primary is Engine 2's chosen claim (sc23-pi). Opposite polarity within one version, under different conditions, is neither cross_version_tension nor challenged.",
+        "edges": [["MEASURES", "study:mixedscope", "claim:sc23-pi", "sc23-pi", "supported", "mixedscope-v1", ["sc23-s1"]], ["MEASURES", "study:mixedscope", "claim:sc23-jetson", "sc23-jetson", "explicit_negative", "mixedscope-v1", ["sc23-s2"]], ["MEASURES", "study:mixedscope", "metric:latency", "sc23-pi", "supported", "mixedscope-v1", ["sc23-s1"]], ["MEASURES", "study:mixedscope", "metric:latency", "sc23-jetson", "explicit_negative", "mixedscope-v1", ["sc23-s2"]], ["USES_METHOD", "study:mixedscope", "claim:sc23-backbone", "sc23-backbone", "supported", "mixedscope-v1", ["sc23-s3"]]],
+        "support_counts": [["metric", "latency", ["mixedscope"], []]],
+        "support_counts_note": "R13: the study has a supported latency edge, so it is not listed as an explicit-negative study for latency. Both edges stay in the graph.",
+        "conflicts": [],
+        "known_recall_misses": [{"kind": "entity_label", "claim": "sc23-backbone", "expected_label": "method:mobilenetv 2", "reason": "R1: claim subjects never become entities; Engine 2 recorded MobileNetV2 only as the subject."}],
+        "unknown_summary": {
+          "unreported": 0,
+          "insufficient_evidence": 4,
+          "unavailable": 0,
+          "metadata_only_studies": 0,
+          "failed_studies": 0,
+          "not_handoff_validated_versions": 0
+        }
+      }
+    }
+  ],
+  "gap_aggregation_cases": [{"id": "ga01", "checks": [["s1", "v1", "verified_basis"], ["s2", "v1", "verified_basis"]], "expected": "established"}, {"id": "ga02", "checks": [["s1", "v1", "verified_basis"]], "expected": "tentative", "note": "A gap resting on one study is tentative."}, {"id": "ga03", "checks": [["s1", "v1", "verified_basis"], ["s1", "v2", "verified_basis"]], "expected": "tentative", "note": "Two versions of one study count once."}, {"id": "ga04", "checks": [["s1", "v1", "verified_basis"], ["s2", "v1", "not_handoff_validated"]], "expected": "tentative"}, {"id": "ga05", "checks": [["s1", "v1", "verified_basis"], ["s2", "v1", "tentative"]], "expected": "tentative"}, {"id": "ga06", "checks": [["s1", "v1", "verified_basis"], ["s2", "v1", "verified_basis"], ["s3", "v1", "rejected"]], "expected": "tentative", "note": "A rejected contributor blocks 'established'."}, {"id": "ga07", "checks": [["s1", "v1", "rejected"]], "expected": "insufficient"}, {"id": "ga08", "checks": [], "expected": "insufficient"}, {"id": "ga09", "checks": [["s1", "v1", "verified_basis"], ["s2", "v1", "verified_basis"], ["s2", "v2", "not_handoff_validated"]], "expected": "tentative", "note": "Any not_handoff_validated contributor caps the result."}]
+}
