@@ -398,3 +398,30 @@ $env:PYTHONPATH = (Resolve-Path src).Path + ";" + (Resolve-Path tests).Path
 - **Live check (replay of run 12 on a copy, `.local/live-df12-dft8-2026-12-12`).** 14 s, **1 new Luna call** (the judgement); everything else replayed.
   - The counterexample's check (`fully_supported`, claim "The optimal EE policy has a threshold structure") was judged **`partly`**: "the threshold structure depends on confidence gain, not remaining stored battery energy".
   - The verdict is now `not_novel` at **abstract** tier, not verified. The literature gap (multiple early exits, `moderate`) is unchanged.
+
+### 2026-12-12 · DF-T9: stability and timing (5 ideas × 2 runs, owner approved)
+
+Live-provider demonstrations, not controlled experiments. The code was at `44b3378` (DF-T8 included). Each run used a new database `.local/live-dft9-<idea><round>-2026-12-12`, ideas from 2020 in English, with round a of all five ideas before round b. The commands were those of runs 4–12; the batch script and summary script are kept outside the repository.
+
+| Idea | Run | Total (discovery) | Fast-path calls (screen, decision, checks, gaps) | Verdict | Decisive evidence | Gaps |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 Battery-aware early-exit thresholds | 1a | 262 s (35) | 17 (3, 1, 4, 9) | `gap_tentative`, abstract | 2 checks `evidence_found_unverified`, 1 study without full text | 2 |
+| | 1b | 224 s (56) | 12 (3, 1, 0, 8) | `not_novel`, abstract | Counterexample rank 9, arXiv PDF available but not among the 6 tries | 1 |
+| 2 RAG over scientific papers | 2a | 191 s (31) | 11 (3, 1, 1, 6) | `not_novel`, abstract (PaperQA) | Check `uncited_claim_terms` (claim began "Yes. …") | 1 |
+| | 2b | 209 s (40) | 11 (3, 1, 1, 6) | `not_novel`, abstract (PaperQA) | Same | 1 |
+| 3 LLM unit tests, mutation score | 3a | 300 s (49) | 16 (3, 1, 4, 8) | `not_novel`, abstract | Check `fully_supported`, judged **`partly`** (no mutation score) | 1 |
+| | 3b | 308 s (43) | 15 (6, 1, 0, 8) | `gap_tentative`, abstract | Cited study rank 12, arXiv PDF available but not tried | 2 |
+| 4 GNN money laundering, Bitcoin | 4a | 215 s (34) | 12 (3, 1, 0, 8) | `not_novel`, abstract | Counterexample rank 14, no open PDF | 3 |
+| | 4b | 214 s (49) | 11 (3, 1, 0, 7) | `not_novel`, abstract | Counterexample rank 2, no open PDF | 3 |
+| 5 Federated DP chest X-ray | 5a | 217 s (51) | 11 (3, 1, 0, 7) | `not_novel`, abstract (Fedhealth-Privacy) | Tried, publisher refused the PDF | 1 |
+| | 5b | 232 s (56) | 12 (4, 1, 0, 7) | `not_novel`, abstract (Fedhealth-Privacy) | Same | 3 |
+
+- **Acceptance.** 10 of 10 runs completed with no stage failure. Total time from submission: min 191 s, median 224 s, max (and 95th percentile of 10) **308 s**, under the 6-minute target. The highest fast-path count was **17** calls, within 18. Full text was obtained for 3 of 3 studies in every run.
+- **Verdict stability.** Ideas 2, 4 and 5 gave the same verdict in both runs, and ideas 2 and 5 also the same counterexample. Ideas 1 and 3 flipped between `not_novel` and `gap_tentative`. Both are borderline: each hinges on a detail that abstracts rarely state (remaining battery energy; mutation score). Discovery returned different studies in each round, so the reasoner judged different abstracts.
+- **Literature gaps.** All 10 runs returned 1–3 supported gaps. The same gap recurred in both runs for ideas 1 (multiple early exits), 2 (PaperQA assumes retrieved papers are correct), 4 (edge direction in the transaction graph) and 5 (communication efficiency). They are more stable than the verdict.
+- **No verdict reached the verified tier.**
+  - In 6 of 10 runs the decisive study had no indexed full text. It ranked beyond the 3 full texts obtained in 2 runs (1b, 3b, both with an open arXiv PDF), had no open PDF in 2 runs (4a, 4b), and was refused by the publisher in 2 runs (5a, 5b).
+  - In 3 runs the check ran but did not confirm. In 2a and 2b Engine 2's verifier rejected a claim beginning "Yes." with terms not in the quote. In 3a DF-T8 correctly judged the claim `partly`.
+  - In 1a, two candidate checks stayed `evidence_found_unverified`.
+- **RD-12.** The arXiv lookup ran once per run and attached an arXiv version for every looked-up ID in all 10 runs. DF-T10 is not needed.
+- **Screening retries.** 3b used 6 screening calls and 5b used 4 (invalid replies retried within the bound).

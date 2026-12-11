@@ -67,7 +67,7 @@ The gateway accepted five concurrent calls with no rate-limit error. Concurrency
 
 Acceptance: a decision with literature gaps within 6 minutes at the 95th percentile, at most 18 Luna calls in the fast path, zero Engine 3 invariant violations, and every *not novel* verdict backed by a quoted counterexample.
 
-Measured so far: live run 12 took 251 s from submission to result (discovery 52 s, fast path 199 s) with 16 of 18 calls. It met every condition, but it is one sample on one idea. The 95th percentile has not been measured yet (DF-T9 in [tasks.md](tasks.md)).
+Measured (DF-T9, 2026-12-12): 10 live runs on 5 ideas, all completed. The 95th percentile was 308 s from submission to result, and the most fast-path calls any run used was 17. Every run returned literature gaps. No verdict reached the verified tier, mostly because the decisive study had no full text; see [verification.md](verification.md) and DF-T11.
 
 ## Unchanged
 
