@@ -86,5 +86,20 @@ $env:PYTHONPATH = (Resolve-Path src).Path + ";" + (Resolve-Path tests).Path
 
 **Remaining.**
 
-- The gap stage gets only what the decision leaves under the 15-call cap. When the decision's checks use 7 or 8 calls, there is no enrichment read, and abstracts alone rarely give a supported gap (run 9). Reserving calls for gaps is a budget decision for the owner.
+- (Resolved 2026-12-12, see below.) The gap stage got only what the decision left under the 15-call cap (run 9).
+- Engine 5 is not built.
+
+### 2026-12-12 · Gap call reserve and live runs 10–12
+
+The fast path now keeps 8 of 18 calls for this stage (decision checks capped at 6). Commands, tests and full details: [decision-first log](../platform/decision-first/verification.md).
+
+| Run | Gap calls | Limitation reads | Signals | Gaps | Why |
+| --- | --- | --- | --- | --- | --- |
+| 10 | 2 | 1 (`evidence_found_unverified`) | 0 | 0 (`empty`) | Only 1 full text: the arXiv lookup failed (fixed by the RD-12 backoff). |
+| 11 | 8 | 3 (2 verified) | 4 | **2** (`complete`) | Simulation-only evaluation with hardware measurements still needed; multiple early exits as future work. |
+| 12 | 9 | 3 (all verified) | 3 | **1** (`complete`, `moderate`) | Multiple early exits under a finite-battery policy. |
+
+**Remaining.**
+
+- Every live gap so far comes from author-reported limitations; no `conflict_driven` gap has appeared live.
 - Engine 5 is not built.

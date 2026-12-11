@@ -321,3 +321,38 @@ These are live-provider demonstrations, not controlled experiments. Each run use
 - **Deferred: fetching the decisive paper's PDF after the decision.** `source_documents` has one document per study (primary key session, job, study). Turning a committed abstract document into full text would change a committed corpus snapshot. This needs a shared SQLite migration and an owner decision. RD-12 already obtains these PDFs at acquisition time in runs 8 and 9.
 - **Open.** The gaps stage only uses calls the decision leaves under the 15-call cap. When the checks use 7 to 8 calls (run 9), no limitation read is possible.
 - **Offline suite.** 447 tests pass, 4 skipped.
+
+### 2026-12-12 · Gap call reserve, decision brief fit, live runs 10–12
+
+These are live-provider demonstrations, not controlled experiments. Same public idea as runs 5–9 ("Battery-aware early-exit neural networks that adapt their exit thresholds to the remaining battery energy of IoT devices", from 2020, English), each in a new database.
+
+- **Budget change (owner delegated the choice, 2026-12-11).** Fast-path cap 15 → **18** Luna calls; decision checks 8 → **6**, and never into **8 calls reserved for gaps** (`GAP_RESERVE`). Basis: Luna averaged 12.5 s per call in runs 8–9 (3–34 s, 39 calls); run 8 found 2 gaps with 8 gap calls, run 9 none with 2. Worst case adds about 40 s.
+- **Decision brief fit (DF-06).** When the request would exceed the context, quotes are cut at 250, then 150 characters; every item keeps its value and alias. A brief that fits keeps the 400 cut, so stored decisions replay unchanged.
+- **Commands.**
+
+```powershell
+$env:PYTHONPATH = (Resolve-Path src).Path + ";" + (Resolve-Path tests).Path
+.venv\Scripts\python -m unittest tests.test_decision_first_engine4 tests.test_gap_discovery
+.venv\Scripts\python -m unittest discover -s tests
+# per run: submit the idea (SubmitResearch), then
+.venv\Scripts\python -m research_gap.jobs.worker --database "$D/jobs.sqlite3" --discover --once
+.venv\Scripts\python -m research_gap.gaps --database "$D/jobs.sqlite3" --session-id <s> --job-id <j> --storage "$D/sources" --vector-path "$D/vectors" --through decide
+```
+
+- **Tests.** `test_checks_never_spend_the_calls_kept_for_gaps` (a budget of 3 gives the check 2 calls; a budget of 2 skips it as `verification_budget`, abstract tier); the runner test now expects `call_budget=7` and 14 gap calls after 3 screening and 1 decision call; `test_quotes_are_shortened_only_as_far_as_needed_to_fit_the_context`. 28 Engine 4 and gap tests pass; full suite 449 tests, 4 skipped, no failures.
+
+| Run | Database | Total | Luna calls (screen, decision, checks, gaps) | arXiv lookup | Full text | Verdict | Gaps |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 10 | `.local/live-df10-2026-12-11` | not recorded (timer failed); fast-path stages 107 s | 4, 1, 0, 2 | failed (timeout, then 429 twice) | 1 of 3 | `gap_tentative`, abstract | 0 (`empty`) |
+| 11 | `.local/live-df11-2026-12-11` | 212 s (discovery 57, fast path 155) | 3, **0**, 0, 8 | success, 12 records | 3 of 3 | `insufficient_evidence` (`reasoner:context_limit`) | **2** |
+| 12 | `.local/live-df12-2026-12-12`, session `ca705cbac3b54694b6a502d4a2b2daaa`, job `1e5d614a4bdd490d8496b66a2e51c602` | **251 s** (discovery 52, fast path 199) | 3, 1, 3, 9 (16 of 18) | success, 12 records | 3 of 3 | **`not_novel`, verified** | **1** |
+
+- **Run 10.** The study the decision cited had no full text, so both checks were skipped (`no_indexed_full_text`). The one limitation read (the single full-text study) came back `evidence_found_unverified`, so there was no signal. Led to the RD-12 backoff.
+- **Run 11.** Gaps: 3 limitation reads (2 verified, 1 `inference_unavailable`), 4 signals, 2 supported `author_reported` gaps (simulation-only evaluation, hardware measurements still needed; multiple early exits as future work). The decision was refused before dispatch: the brief (12 studies, 48 abstract items) measured 29,638 with 400-character quotes, and `.env` sets a 4,000-token output reserve, over 32,768 (a check at default settings had fit, at 32,138). With the 250 cut it measures 31,111 and fits (offline, same snapshot).
+- **Run 12 verdict.** Counterexample *Sustainable Edge Intelligence Through Energy-Aware Early Exiting* (arXiv 2305.14094; matched purpose, mechanism, evaluation). The full-text check (`fully_supported`, p. 1 and p. 5) confirms a finite battery in the model, a controller that chooses early exit or full computation at each slot, and a threshold-structured optimal policy. The brief fit at the 400 cut (42 items, 30,233), so the ladder was not exercised live.
+- **Run 12 gap** (`moderate`, `author_reported`, verified): the finite-battery early-exit policy is analysed with one early and one final exit, and the authors name multiple early exits as future work. Question: in a finite-battery IoT setting, how does a multi-exit policy whose thresholds adapt to remaining battery energy compare with a fixed-threshold policy in accuracy and correctly processed events?
+- **Observations.**
+  - The multiple-early-exits gap appeared in runs 8, 11 and 12 from the same verified future-work statement.
+  - The verdict varies across runs on the same idea (`gap_tentative` in runs 7–10, `not_novel` in run 12), with the screened abstracts and the model's reading of "remaining battery energy" versus "energy availability".
+  - A check is `verified` when its own claim is fully supported. In run 12 the claim ("the optimal EE policy has a threshold structure") is narrower than the check's question (does it adapt to remaining stored battery energy). The quotes do support a battery-dependent policy, but the check does not require the claim to answer the question.
+- **Offline suite.** 449 tests pass, 4 skipped.
