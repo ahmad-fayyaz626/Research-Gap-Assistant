@@ -21,7 +21,9 @@ Polarity = Literal["supported", "explicit_negative"]
 CellStatus = Literal["supported", "explicit_negative", "unreported", "insufficient_evidence", "unavailable"]
 FACTUAL_STATUSES: frozenset[str] = frozenset(("supported", "explicit_negative"))
 UNKNOWN_STATUSES: frozenset[str] = frozenset(("unreported", "insufficient_evidence", "unavailable"))
-EvidenceKind = Literal["analysis_slice", "index_passage", "abstract_span"]
+# `missing_record`: a citation whose stored record exists in neither evidence namespace. Its kind
+# cannot be known, so it is named as missing instead of guessed; it is never resolved.
+EvidenceKind = Literal["analysis_slice", "index_passage", "abstract_span", "missing_record"]
 ClaimOrigin = Literal["strategy_C", "on_demand"]
 VersionRole = Literal["scored", "acquired"]
 LabelDimension = Literal["method", "dataset", "metric", "condition"]
@@ -72,6 +74,8 @@ class CitedSpan(Contract):
             raise ValueError("a resolved citation must cover exactly its quoted characters")
         if self.kind == "abstract_span" and self.page is not None:
             raise ValueError("an abstract span has no page")
+        if self.kind == "missing_record" and self.resolved:
+            raise ValueError("a citation without a stored record cannot be resolved")
         if self.kind != "abstract_span" and self.document_id is None:
             raise ValueError("a stored citation requires its document")
         return self
@@ -166,8 +170,12 @@ class VersionInput(Contract):
     index_status: str | None = None
     profile_status: Literal["complete", "partial", "unavailable"] | None = None
     evidence_source: Literal["full_text", "partial_full_text", "abstract", "none"] | None = None
+    # Strategy C profile labels and extractions (acquired role, only when the profile identity is valid).
     field_states: dict[ResearchField, FieldEvidence] = Field(default_factory=dict)
     extractions: dict[ResearchField, Extraction] = Field(default_factory=dict)
+    # Abstract screening of this version (scored role). Kept apart from the profile labels.
+    screening_status: Literal["screened", "no_abstract", "unresolved"] | None = None
+    screening_states: dict[ResearchField, FieldEvidence] = Field(default_factory=dict)
     handoff: PaperHandoff | None = None
 
     @model_validator(mode="after")
@@ -180,6 +188,10 @@ class VersionInput(Contract):
                 raise ValueError("the paper handoff belongs to a different version")
         if "acquired" in self.roles and self.document_id is None:
             raise ValueError("an acquired version requires its document")
+        if "acquired" not in self.roles and (self.field_states or self.extractions or self.profile_status):
+            raise ValueError("only an acquired version carries a strategy C profile")
+        if "scored" not in self.roles and (self.screening_states or self.screening_status):
+            raise ValueError("only the scored version carries abstract screening")
         return self
 
 
@@ -197,8 +209,9 @@ class StudyInput(Contract):
         _unique((item.claim_id for item in self.claims), "claim")
         _sorted_unique(self.ambiguous_with, "ambiguous_with")
         roles = [role for item in self.versions for role in item.roles]
-        if roles.count("scored") > 1 or roles.count("acquired") > 1:
-            raise ValueError("a study has at most one scored and one acquired version")
+        # R12: several acquired versions are allowed (synthetic fixtures); only one can be scored.
+        if roles.count("scored") > 1:
+            raise ValueError("a study has at most one scored version")
         for item in (*self.claims, *self.observations):
             if item.study_id != self.study_id or item.version_id not in version_ids:
                 raise ValueError("a claim or observation belongs to a different study or version")
@@ -313,8 +326,11 @@ class MatrixCell(Contract):
             ids = {item.claim_id for item in self.claims}
             if any(item.duplicate_of is not None and item.duplicate_of not in ids for item in self.claims):
                 raise ValueError("a duplicate must point to a claim in the same cell")
-            if self.challenged and self.status != "explicit_negative":
-                raise ValueError("only an explicit negative can be challenged")
+            # R2: a challenged negative is never primary. The challenging result leads a supported
+            # cell, and the negative stays as a non-primary claim.
+            if self.challenged and (self.status != "supported" or not any(
+                    not item.primary and item.polarity == "explicit_negative" for item in self.claims)):
+                raise ValueError("a challenged cell is supported and keeps its challenged negative as non-primary")
             return self
         # RC-04: unknown is never negative and never carries a fact.
         if (self.claims or self.evidence_ids or self.original_values or self.normalized_labels
@@ -442,8 +458,12 @@ class GapCheck(Contract):
 
     @model_validator(mode="after")
     def check_route(self) -> Self:
-        if (self.strength == "not_handoff_validated") != (self.validator is None):
+        # R15: a non-scored version has no validator. Engine 3 can still reject it, but it can
+        # never reach verified_basis or tentative without the paper handoff.
+        if self.strength == "not_handoff_validated" and self.validator is not None:
             raise ValueError("only a version without a paper handoff is not handoff validated")
+        if self.strength in {"verified_basis", "tentative"} and self.validator != "paper_handoff":
+            raise ValueError("a verified or tentative basis requires the paper handoff validator")
         if self.strength in {"rejected", "not_handoff_validated"} and not self.reason:
             raise ValueError("a rejected or unvalidated check must state its reason")
         return self
@@ -479,10 +499,17 @@ class ComparisonUsage(Contract):
 
 
 class HandoffDiscrepancy(Contract):
+    """R11: Engine 2 counts a `(field, value)` as verified but the gate verifies no claim with it."""
+
     study_id: Text
     version_id: Text
     field: ResearchField
-    reason: Text
+    reasons: tuple[Text, ...] = Field(min_length=1)
+
+    @model_validator(mode="after")
+    def check_reasons(self) -> Self:
+        _sorted_unique(self.reasons, "reasons")
+        return self
 
 
 class ComparisonSnapshot(Contract):
@@ -520,6 +547,8 @@ class ComparisonSnapshot(Contract):
         _sorted_unique(tuple(item.edge_id for item in self.edges), "edges")
         _sorted_unique(tuple(item.conflict_id for item in self.conflicts), "conflicts")
         _sorted_unique(tuple((item.dimension, item.key) for item in self.support_counts), "support_counts")
+        _sorted_unique(tuple((item.study_id, item.version_id, item.field) for item in self.handoff_discrepancies),
+                       "handoff_discrepancies")
         studies = {row.study_id for row in self.matrix.rows}
         nodes = {item.node_id for item in self.nodes}
         for edge in self.edges:

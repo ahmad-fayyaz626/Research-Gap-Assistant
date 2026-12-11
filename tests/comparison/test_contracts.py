@@ -5,8 +5,9 @@ from unittest import TestCase
 from pydantic import ValidationError
 
 from research_gap.comparison.contracts import (CellClaim, ConflictPair, ComparisonMatrix, ComparisonUsage,
-                                               GapCheck, GraphEdge, MatrixCell, MatrixRow, NormalizedLabel,
-                                               ScreeningObservation, VersionInput)
+                                               GapCheck, GraphEdge, HandoffDiscrepancy, MatrixCell, MatrixRow,
+                                               NormalizedLabel,
+                                               ScreeningObservation, StudyInput, VersionInput)
 from research_gap.understanding.contracts import FIELDS, FieldEvidence
 from research_gap.understanding.field_profiles import PaperHandoff
 
@@ -83,6 +84,13 @@ class ClaimGateContractTests(TestCase):
             span(end=10 + len(QUOTE) + 1)
         self.assertEqual(span(end=11, resolved=False).end, 11)
 
+    def test_citation_without_a_stored_record_is_never_resolved(self):
+        self.assertFalse(span(kind="missing_record", resolved=False).resolved)
+        with self.assertRaisesRegex(ValidationError, "without a stored record"):
+            span(kind="missing_record")
+        with self.assertRaises(ValidationError):
+            claim(citations=(span(kind="missing_record", resolved=False),))
+
     def test_screening_observation_is_abstract_only(self):
         abstract = span(kind="abstract_span")
         observation = ScreeningObservation(study_id="study-a", version_id="study-a-v1", field="metrics",
@@ -137,11 +145,16 @@ class MatrixCellTests(TestCase):
             with self.subTest(status=status), self.assertRaisesRegex(ValidationError, "reason"):
                 MatrixCell(study_id="s", field="metrics", status=status)
 
-    def test_only_explicit_negatives_can_be_challenged(self):
-        negative = factual_cell(polarity="explicit_negative").model_copy(update={"challenged": True})
-        self.assertTrue(MatrixCell.model_validate(negative.model_dump()).challenged)
-        with self.assertRaisesRegex(ValidationError, "challenged"):
-            MatrixCell.model_validate(factual_cell().model_dump() | {"challenged": True})
+    def test_challenged_negative_is_never_primary(self):
+        # R2 (sc09): the verified on-demand result leads; the negative stays as a non-primary claim.
+        primary = cell_claim("od", evidence=("ev-od",))
+        negative = cell_claim("neg", polarity="explicit_negative", evidence=("ev-neg",), primary=False)
+        cell = factual_cell(claims=(primary, negative))
+        self.assertTrue(MatrixCell.model_validate(cell.model_dump() | {"challenged": True}).challenged)
+        lone_negative = factual_cell(polarity="explicit_negative")
+        for name, base in (("negative primary", lone_negative), ("no negative", factual_cell())):
+            with self.subTest(name), self.assertRaisesRegex(ValidationError, "challenged"):
+                MatrixCell.model_validate(base.model_dump() | {"challenged": True})
 
 
 class MatrixRowTests(TestCase):
@@ -212,6 +225,13 @@ class LabelAndGapTests(TestCase):
         with self.assertRaisesRegex(ValidationError, "reason"):
             GapCheck(study_id="s", version_id="v", fields=("metrics",), kind="universal_absence",
                      strength="rejected", validator="paper_handoff")
+        # R15: Engine 3 rejects on a non-scored version without a validator.
+        self.assertIsNone(GapCheck(study_id="s", version_id="v2", fields=("metrics",), kind="universal_absence",
+                                   strength="rejected",
+                                   reason="paper fields cannot establish universal absence").validator)
+        for strength in ("verified_basis", "tentative"):
+            with self.subTest(strength=strength), self.assertRaisesRegex(ValidationError, "paper handoff validator"):
+                GapCheck(study_id="s", version_id="v2", fields=("metrics",), kind="hypothesis", strength=strength)
 
     def test_only_scored_version_carries_handoff(self):
         handoff = PaperHandoff(study_id="s", version_id="v1", acquired_version_id="v2", version_mismatch=True,
@@ -225,6 +245,38 @@ class LabelAndGapTests(TestCase):
             VersionInput(version_id="v1", roles=("acquired",), kind="preprint", document_id="d", handoff=handoff)
         with self.assertRaisesRegex(ValidationError, "different version"):
             VersionInput(version_id="v2", roles=("scored",), kind="preprint", handoff=handoff)
+
+
+class VersionInputTests(TestCase):
+    def test_profile_and_screening_states_stay_with_their_roles(self):
+        state = {"metrics": FieldEvidence(status="stated", evidence_level="abstract")}
+        both = VersionInput(version_id="v1", roles=("acquired", "scored"), kind="published", document_id="d",
+                            field_states=state, screening_states=state, screening_status="screened")
+        self.assertEqual(both.screening_status, "screened")
+        with self.assertRaisesRegex(ValidationError, "only an acquired version"):
+            VersionInput(version_id="v1", roles=("scored",), kind="preprint", field_states=state)
+        with self.assertRaisesRegex(ValidationError, "only the scored version"):
+            VersionInput(version_id="v2", roles=("acquired",), kind="published", document_id="d",
+                         screening_states=state)
+
+
+class HandoffDiscrepancyContractTests(TestCase):
+    def test_reasons_are_required_sorted_and_unique(self):
+        base = dict(study_id="s", version_id="v", field="methods")
+        self.assertEqual(HandoffDiscrepancy(**base, reasons=("a", "b")).reasons, ("a", "b"))
+        for reasons in ((), ("b", "a"), ("a", "a")):
+            with self.subTest(reasons=reasons), self.assertRaises(ValidationError):
+                HandoffDiscrepancy(**base, reasons=reasons)
+
+
+class StudyInputTests(TestCase):
+    def test_several_acquired_versions_but_one_scored(self):
+        # R12: synthetic fixtures may acquire more than one version of a study.
+        scored = VersionInput(version_id="v1", roles=("acquired", "scored"), kind="preprint", document_id="d1")
+        other = VersionInput(version_id="v2", roles=("acquired",), kind="published", document_id="d2")
+        self.assertEqual(len(StudyInput(study_id="s", versions=(scored, other)).versions), 2)
+        with self.assertRaisesRegex(ValidationError, "one scored"):
+            StudyInput(study_id="s", versions=(scored, other.model_copy(update={"roles": ("scored",)})))
 
 
 class SnapshotTests(TestCase):

@@ -141,6 +141,9 @@ def load_comparison_input(repo: AcquisitionRepository, *, corpus_id: str,
 - **On-demand citations:** look up in passages only. The result must have `index_config_key == pinned`, and `study_id`/`version_id` must equal the acquired source. This mirrors `_verified_requests` (`field_profiles.py:180-202`).
 - **Abstract screening spans:** use `resolve_abstract_span(repo, study_id, span)` and the derived ID `stable_key("abstract-span", study_id, version_id, abstract_sha256, start, end)`. These are never factual.
 - **Missing metadata:** if a corpus study is not in `discovery.selected`, take kind and peer review from `AcquisitionOutcome.paper_version`, set `title=None`, and add the diagnostic `title_unavailable`.
+- **One integrity code per citation (RC-T01b):** `scope_mismatch` when the citation's study or document differs from the source; else `citation_missing_record` when no stored record exists (kind `missing_record`); else `citation_unresolved` when `resolve_hit` fails. A claim's `tier_reasons` collect every citation's code.
+- **Diagnostics (sorted):** `shortlisted_outside_corpus:<study>`, `title_unavailable:<study>`, `profile_identity_mismatch:<study>`, `index_status_identity_mismatch:<study>`, `abstract_span_unresolved:<study>:<field>` (the observation is dropped).
+- **Handoff discrepancies (R11)** are computed per study by `claim_gate.handoff_discrepancies`, which re-applies Engine 2's filter to the gated claims. Each records every gate reason code, sorted.
 
 ### 5.4 Input digest
 
@@ -157,10 +160,10 @@ Every contract subclasses `research_gap.contracts.Contract` (frozen, `extra="for
 
 | Contract | Fields | Validators |
 |---|---|---|
-| `CitedSpan` | `evidence_id`, `kind: analysis_slice\|index_passage\|abstract_span`, `study_id`, `version_id`, `document_id`, `page: int\|None`, `start`, `end`, `quote`, `representation_id`, `region_id`, `resolved: bool` | `start < end`; `len(quote) == end - start` |
+| `CitedSpan` | `evidence_id`, `kind: analysis_slice\|index_passage\|abstract_span\|missing_record`, `study_id`, `version_id`, `document_id`, `page: int\|None`, `start`, `end`, `quote`, `representation_id`, `region_id`, `resolved: bool` | if resolved: `start < end` and `len(quote) == end - start`; `missing_record` (no stored record in either namespace, so its kind is unknown) is never resolved |
 | `ClaimRecord` | `claim_id`, `origin: strategy_C\|on_demand`, `study_id`, `version_id`, `document_id`, `field: ResearchField`, `value` (verbatim), `subject`, `attribute`, `qualifiers: tuple[Qualifier, ...]`, `polarity: supported\|explicit_negative\|None`, `verdict`, `clause_support: tuple[ClauseSupport, ...]`, `citations: tuple[CitedSpan, ...]`, `possible_conflicts`, `analysis_corpus_id`, `tier: verified\|unverified\|audit_only`, `tier_reasons: tuple[str, ...]` | `tier="verified"` requires every gate check in §7.1, all citations `resolved`, and a non-`None` polarity for `strategy_C` |
 | `ScreeningObservation` | `study_id`, `version_id`, `field`, `value`, `span: CitedSpan` | `span.kind == "abstract_span"` |
-| `VersionInput` | `version_id`, `roles`, `kind: preprint\|published\|unknown`, `peer_reviewed`, `title`, `availability`, `parsing`, `index_status`, `profile_status`, `field_states: dict[ResearchField, FieldEvidence]`, `extractions: dict[ResearchField, Extraction]`, `handoff: PaperHandoff\|None` | `handoff` is set only when `"scored" in roles` |
+| `VersionInput` | `version_id`, `roles`, `kind: preprint\|published\|unknown`, `peer_reviewed`, `title`, `document_id`, `availability`, `parsing`, `source_reason`, `index_status`, `profile_status`, `evidence_source`, `field_states` and `extractions` (strategy C profile), `screening_status` and `screening_states` (abstract screening), `handoff: PaperHandoff\|None` | `handoff`, `screening_*` only when `"scored" in roles`; profile fields only when `"acquired" in roles` and the profile identity is valid |
 | `StudyInput` | `study_id`, `versions`, `ambiguous_with`, `claims`, `observations` | unique `version_id`; at most one `scored` version, while several `acquired` versions are allowed for synthetic fixtures (R12) |
 | `ComparisonInput` | `session_id`, `job_id`, `corpus_id`, `document_ids`, `index_config_key`, `studies`, `input_digest`, `diagnostics` | unique `study_id` |
 | `NormalizedLabel` | `label_id`, `raw`, `canonical`, `dimension: method\|dataset\|metric\|condition`, `rule: deterministic\|alias_table\|model_proposed`, `alias_entry_id`, `anchor_claim_id`, `anchor_evidence_id` | `raw` and `canonical` are non-empty |

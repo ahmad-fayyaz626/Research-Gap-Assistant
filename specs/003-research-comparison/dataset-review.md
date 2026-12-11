@@ -73,9 +73,20 @@ The checker is a script in the session scratchpad; it is not engine code and is 
 - R1 loses entities that Engine 2 recorded only as subjects (`sc23`).
 - Explicit-negative counts carry no context of their own; consumers read it from the claim (R13).
 
-## Follow-on work in RC-T01b code
+## Follow-on work in RC-T01b code (done 2026-12-11)
 
-- Relax `StudyInput` to allow several `acquired` versions (R12).
-- Allow `challenged=True` on a `supported` cell whose non-primary claim is the challenged negative (R2).
-- Allow `GapCheck(strength="rejected", validator=None)` for non-scored versions (R15).
-- `seed.py` must write each profile field's `Extraction.value` equal to its claim's value, because Engine 2 matches on `(field, value)`.
+- Relax `StudyInput` to allow several `acquired` versions (R12). **Done.**
+- Allow `challenged=True` on a `supported` cell whose non-primary claim is the challenged negative (R2). **Done**; a challenged cell must be `supported` and keep a non-primary explicit negative.
+- Allow `GapCheck(strength="rejected", validator=None)` for non-scored versions (R15). **Done**; `verified_basis` and `tentative` still require `validator="paper_handoff"`.
+- `seed.py` must write each profile field's `Extraction.value` equal to its claim's value, because Engine 2 matches on `(field, value)`. **Done.**
+
+## Seeding conventions found in RC-T01b (no dataset change)
+
+Seeding the scenarios through Engine 2's write paths showed that two kinds of dataset identifier cannot be stored verbatim. Both are handled by mechanical, one-to-one mappings in `tests/comparison/seed.py`. The frozen files and their hashes are unchanged, and every expected value is compared after the same mapping.
+
+| Dataset value | Stored as | Why |
+|---|---|---|
+| Version ID `v` (for example `energy-v1`) | `openalex:v` (`seed.engine2_version`) | Engine 2 derives a version ID from its discovery record as `<source>:<work_id>` (`discovery/contracts.py`, `Record.version_id`), so no Engine 2 database can hold `energy-v1`. |
+| Index key label (`pinned-key`, `other-key`) | `ChunkConfig(embedding_identity="engine3-seed:<label>").key` (`seed.index_key`) | An index configuration key is a hash of a `ChunkConfig` (`rag/contracts.py`). |
+
+Study, document, claim, request and passage IDs are stored verbatim. With these mappings, all 14 Engine 2-shaped scenarios give exactly the frozen tiers, tier reasons and handoff discrepancies (see the [run log](verification.md#run-log)). This re-verifies, against the running Engine 2 code, the Engine 2 behavior the expected outputs encode.

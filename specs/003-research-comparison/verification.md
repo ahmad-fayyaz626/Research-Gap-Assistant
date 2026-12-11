@@ -1,6 +1,6 @@
 # Engine 3 — verification and handoff
 
-**Status:** RC-T00 (documentation) and RC-T01a (contracts and schema) are complete; see the run log.
+**Status:** RC-T00 (documentation), RC-T01a (contracts and schema) and RC-T01b (frozen datasets, Engine 2 adapter, claim gate and seed) are complete; see the run log.
 
 The [final plan](final_plan.md) defines the accuracy evaluation (§9) and the definition of done (§12). This page records the checks, the gates, and every run.
 
@@ -182,6 +182,74 @@ Record each sign-off with name and date before merge. They do not block implemen
   It also re-serialized both files without formatting. The 4 values were restored by a script that first asserted each corrupted value, and both files were re-formatted. The checker then passed, and the restored data matches the intended edits. Nothing outside those two files was touched. Planted-error tests now copy into a separate directory first.
 - **Status:** all three datasets are `frozen`. Nothing is committed.
 
+### 2026-12-11 · Commits and checkout safety
+
+- **Commits on `feature/engine-3`:** `f7e0681` (RC-T01a code and tests), `a6794da` (frozen datasets and specs), `f016516` (`.gitattributes`). Nothing has been pushed.
+- **Finding:** with `core.autocrlf=true`, a fresh Windows checkout would have rewritten the frozen datasets to CRLF and changed their hashes. `.gitattributes` now pins only the three Engine 3 dataset files to `eol=lf`.
+- **Check:** the committed blobs contain no carriage returns, and their SHA-256 hashes equal the frozen hashes. A fresh `git -c core.autocrlf=true clone` also reproduces all three frozen hashes.
+
+### 2026-12-11 · RC-T01b · Adapter, claim gate and seed
+
+- **Revision:** `f016516` plus uncommitted Engine 3 changes:
+  - `src/research_gap/comparison/{contracts,claim_gate,engine2_adapter}.py`;
+  - `tests/comparison/{seed,test_contracts,test_claim_gate,test_engine2_adapter}.py`.
+
+  No Engine 2 or shared file changed (`git status`).
+- **Engine 3 tests:**
+  ```powershell
+  $env:PYTHONPATH = (Resolve-Path src).Path
+  .venv\Scripts\python -m unittest discover -s tests/comparison -t tests -v
+  ```
+  Result: `Ran 83 tests`, `OK`.
+- **Full offline suite:**
+  ```powershell
+  $env:PYTHONPATH = (Resolve-Path src).Path
+  .venv\Scripts\python -m unittest discover -s tests -v
+  ```
+  Result: `Ran 215 tests`, `FAILED (errors=2, skipped=4)`. The 2 errors are the same environmental `ssl.SSLError` in `discovery.test_omniroute` as the baseline. Every other test passed, including all Engine 3 tests.
+- **Frozen-scenario acceptance:** all 14 `engine2_seed` scenarios are written through Engine 2's own write paths:
+  - the discovery journal;
+  - `AcquisitionRepository.commit`;
+  - `PassageIndex.index`, with only the chunker replaced;
+  - `StrategyStore` profiles, slices, plans and screening.
+
+  The real adapter reads them back. They give exactly the frozen tiers and tier reasons, and the frozen handoff discrepancies (`sc07`: `datasets` `citation_missing_record`, `methods` `citation_unresolved`). The first run already matched. The seed maps version IDs to `openalex:<id>` and index labels to `ChunkConfig` keys ([dataset-review.md](dataset-review.md#seeding-conventions-found-in-rc-t01b-no-dataset-change)).
+- **Covered:**
+  - **Gate:** each quality code alone (`unverified`) and each integrity code alone (`audit_only`). Combined failures list every code, sorted, and integrity wins. A resolution result must be consistent with its citation's resolved flag. On-demand covers verified, unverified, unresolved, wrong key and wrong version. R2 challenge and its four non-challenge cases are covered.
+  - **R11 discrepancies:** recorded when only the gate rejects. Not recorded when both sides agree, when Engine 2 skips a mismatched profile, or for a non-scored version.
+  - **Adapter:**
+    - slice and index-passage citations resolve, including an abstract index passage;
+    - a one-character shift is `citation_unresolved` and a missing record is `missing_record`;
+    - a wrong index key and a profile identity mismatch go to `audit_only` (profile states are dropped, with a diagnostic);
+    - an unknown corpus raises, and a corpus document without a source raises;
+    - membership follows the requested snapshot (an earlier snapshot excludes a later document);
+    - a shortlisted study outside the corpus is a diagnostic;
+    - a version mismatch gives two `VersionInput`s, and Engine 2's handoff values for `sc01` and `sc04` come through;
+    - screening observation IDs and states come through, and ambiguous matches pass through;
+    - title fallback uses `paper_version`;
+    - the input digest is stable across loads and across a separate process (`PYTHONHASHSEED=random`), and changes with the index key and with a new on-demand result.
+  - **No writes:**
+    - row counts and the file hash are unchanged;
+    - the adapter also succeeds through a read-only (`mode=ro`) SQLite connection, which rejects any write statement, including a no-op `INSERT OR IGNORE`;
+    - the test proves the connection rejects `summary()`.
+- **Fault injection** (in-memory `mock.patch`; no file edited): every planted fault made tests fail:
+  - `resolve_hit` always true: 3;
+  - legacy verdict accepted: 5;
+  - `possible_conflicts` ignored: 3;
+  - integrity codes treated as quality: 10;
+  - adapter calls `summary()`: 1;
+  - screening spans never resolve: 2.
+- **Contract changes:**
+  - R12, R2 and R15 relaxations;
+  - `CitedSpan.kind="missing_record"`, which is never resolved;
+  - `VersionInput` keeps `screening_*` apart from the profile's `field_states`/`extractions`, each restricted to its role;
+  - `HandoffDiscrepancy.reasons` is a sorted tuple.
+
+  These are recorded in [final_plan.md](final_plan.md) §5.3 and §6.
+- **Remaining limitations:**
+  - The seed cannot store partial parsing (it needs a coverage representation) or several acquired versions per study. Those scenarios (`sc02`, `sc03`, `sc10`) use the direct loader, which arrives with the evaluation harness.
+  - The adapter has not yet been run on a real completed Engine 2 database. That is the real-data audit (§9.2, step 4).
+
 ## Reproduce
 
 ```powershell
@@ -194,7 +262,7 @@ python -m research_gap.comparison_evaluation --suite fixtures --output evaluatio
 
 - [ ] Tested commit, commands, and pass/fail counts recorded in the run log.
 - [ ] Migration verified on a fresh database and on a copy of an existing Engine 2 database.
-- [ ] Adapter no-write test passes (RC-V07).
+- [x] Adapter no-write test passes (RC-V07): row counts and file hash unchanged, and the adapter also runs through a read-only connection (2026-12-11 run log).
 - [ ] Layers 1–3 meet every merge gate.
 - [ ] Real-data audit recorded with zero Engine 3 faithfulness errors, or its absence recorded as a limitation.
 - [ ] All sign-offs above recorded.
