@@ -1,0 +1,316 @@
+{
+  "harness_revision": "engine3-evaluation-v1",
+  "suite": "fixtures",
+  "commit": "7aa5232126490304da651260d431e51ce193a827",
+  "working_tree_clean": false,
+  "datasets": {
+    "edge-latency-comparison-v1": {
+      "sha256": "ef785f50d319a8cdc9d9d8d622b344e3c421d1b176d2ef45e3b593af936ed9bb",
+      "frozen": {
+        "date": "2026-12-11",
+        "review": "specs/003-research-comparison/dataset-review.md",
+        "reviewer": "Claude (the authoring agent), reviewing under authority delegated by the Engine 3 owner. Not an independent human review.",
+        "change_policy": "Any change to records or expected outputs requires a new dataset ID."
+      }
+    },
+    "engine3-scenarios-v1": {
+      "sha256": "5a8335ac32fbba31380fb2d4384312b2f08d0e7a0d4e03cf717f86e5d5f46d36",
+      "frozen": {
+        "date": "2026-12-11",
+        "review": "specs/003-research-comparison/dataset-review.md",
+        "reviewer": "Claude (the authoring agent), reviewing under authority delegated by the Engine 3 owner. Not an independent human review.",
+        "change_policy": "Any change to records or expected outputs requires a new dataset ID."
+      }
+    },
+    "engine3-normalization-labels-v1": {
+      "sha256": "fce9accc4139583638ff6595e7850ed330c0c257de1e5e5d4c332253247e7086",
+      "frozen": {
+        "date": "2026-12-11",
+        "review": "specs/003-research-comparison/dataset-review.md",
+        "reviewer": "Claude (the authoring agent), reviewing under authority delegated by the Engine 3 owner. Not an independent human review.",
+        "change_policy": "Any change to pairs, labels or expected outputs requires a new dataset ID."
+      }
+    }
+  },
+  "config_digest": "530236a20f8778a773758f792699d2285bd61c338477e905a21015ebd89c2871",
+  "normalizer": "disabled",
+  "cases": {
+    "total": 31,
+    "edge_latency_corpora": 2,
+    "scenarios": 23,
+    "direct": 17,
+    "engine2_seed": 14
+  },
+  "gates": {
+    "INV-01..INV-10 on every case": {
+      "required": "0 violations",
+      "actual": 0,
+      "passed": true
+    },
+    "replay determinism": {
+      "required": "identical",
+      "actual": [],
+      "passed": true
+    },
+    "snapshot immutability": {
+      "required": "unchanged",
+      "actual": {
+        "edge_latency_each_corpus_has_sequence_1": true,
+        "edge_latency_starting_unchanged_after_expanded": true,
+        "edge_latency_replay_returns_stored_with_zero_writes": true,
+        "edge_latency_config_change_is_sequence_2": true,
+        "edge_latency_starting_unchanged_after_config_change": true,
+        "update_is_blocked": true,
+        "engine2_smaller_corpus_unchanged_after_growth": true,
+        "engine2_input_change_is_sequence_2": true,
+        "engine2_first_snapshot_unchanged_after_input_change": true
+      },
+      "passed": true
+    },
+    "commit round trip": {
+      "required": "stored equals assembled",
+      "actual": [],
+      "passed": true
+    },
+    "matrix status accuracy": {
+      "required": 1.0,
+      "actual": 1.0,
+      "passed": true
+    },
+    "matrix cell exact accuracy": {
+      "required": 1.0,
+      "actual": 1.0,
+      "passed": true
+    },
+    "edge precision": {
+      "required": 1.0,
+      "actual": 1.0,
+      "passed": true
+    },
+    "edge recall": {
+      "required": 1.0,
+      "actual": 1.0,
+      "passed": true
+    },
+    "nodes, support counts and conflicts exact": {
+      "required": "exact",
+      "actual": [],
+      "passed": true
+    },
+    "gap checks and aggregation exact": {
+      "required": "exact",
+      "actual": {
+        "checks": "14/14",
+        "aggregation_wrong": []
+      },
+      "passed": true
+    },
+    "unknown summary, tiers, handoff discrepancies, labels and diagnostics exact": {
+      "required": "exact",
+      "actual": [],
+      "passed": true
+    },
+    "normalization merge precision (false merges = 0)": {
+      "required": 1.0,
+      "actual": 1.0,
+      "passed": true
+    },
+    "normalization merge recall on alias-covered pairs": {
+      "required": 1.0,
+      "actual": 1.0,
+      "passed": true
+    },
+    "alias guard cases": {
+      "required": "all as labelled",
+      "actual": [],
+      "passed": true
+    },
+    "entity anchoring precision": {
+      "required": 1.0,
+      "actual": 1.0,
+      "passed": true
+    },
+    "conflict precision": {
+      "required": 1.0,
+      "actual": 1.0,
+      "passed": true
+    },
+    "status mapping confusion matrix": {
+      "required": "diagonal only",
+      "actual": {},
+      "passed": true
+    }
+  },
+  "all_gates_passed": true,
+  "metrics": {
+    "layer_1_faithfulness": {
+      "invariant_violations": {},
+      "cases_checked": 31,
+      "replay_determinism": {
+        "cases": 31,
+        "builds_per_case": "2 in process (seeded: build, replay, build on a copy) + 1 per subprocess, PYTHONHASHSEED in ['1', '2']",
+        "parent_pythonhashseed": "random",
+        "differing_cases": [],
+        "replays_that_wrote": 0,
+        "identical": true
+      },
+      "snapshot_immutability": {
+        "checks": {
+          "edge_latency_each_corpus_has_sequence_1": true,
+          "edge_latency_starting_unchanged_after_expanded": true,
+          "edge_latency_replay_returns_stored_with_zero_writes": true,
+          "edge_latency_config_change_is_sequence_2": true,
+          "edge_latency_starting_unchanged_after_config_change": true,
+          "update_is_blocked": true,
+          "engine2_smaller_corpus_unchanged_after_growth": true,
+          "engine2_input_change_is_sequence_2": true,
+          "engine2_first_snapshot_unchanged_after_input_change": true
+        },
+        "unchanged": true
+      },
+      "commit_round_trip": {
+        "cases": 14,
+        "failed": []
+      }
+    },
+    "layer_2_golden_accuracy": {
+      "matrix_cells": 264,
+      "matrix_status_accuracy": 1.0,
+      "matrix_cell_exact_accuracy": 1.0,
+      "matrix_misses": {},
+      "rows_mismatched": [],
+      "edges": {
+        "emitted": 87,
+        "expected": 87,
+        "true_positives": 87,
+        "precision": 1.0,
+        "recall": 1.0,
+        "misses": {}
+      },
+      "nodes_mismatched": [],
+      "support_counts_mismatched": [],
+      "conflicts_mismatched": [],
+      "unknown_summary_mismatched": [],
+      "claim_tiers_mismatched": [],
+      "handoff_discrepancies_mismatched": [],
+      "labels_mismatched": [],
+      "diagnostics_missing": {},
+      "gap_checks": {
+        "checked": 14,
+        "exact": 14,
+        "strengths": {
+          "not_handoff_validated": 2,
+          "rejected": 8,
+          "tentative": 1,
+          "verified_basis": 3
+        }
+      },
+      "gap_aggregation": {
+        "checked": 9,
+        "wrong": []
+      },
+      "claim_tier_distribution": {
+        "audit_only": 3,
+        "unverified": 9,
+        "verified": 48
+      }
+    },
+    "layer_3_component_accuracy": {
+      "normalization": {
+        "pairs": 77,
+        "same_true": 32,
+        "same_false": 45,
+        "merges": 23,
+        "false_merges": [],
+        "merge_precision": 1.0,
+        "merge_recall": 0.71875,
+        "alias_covered_pairs": 3,
+        "merge_recall_alias_covered": 1.0,
+        "known_under_merges": [
+          "p22",
+          "p23",
+          "p24",
+          "p25",
+          "p26",
+          "p27",
+          "p28",
+          "p29",
+          "p30"
+        ],
+        "v1_expectation_disagreements": [],
+        "guard_cases": 7,
+        "guard_case_failures": []
+      },
+      "entity_anchoring": {
+        "cases_with_complete_label_lists": 6,
+        "emitted": 28,
+        "expected": 28,
+        "precision": 1.0,
+        "recall": 1.0,
+        "missed": {},
+        "known_recall_misses": [
+          {
+            "case": "sc23-scoped-negative-and-subject-only-method/direct",
+            "kind": "entity_label",
+            "claim": "sc23-backbone",
+            "expected_label": "method:mobilenetv 2",
+            "reason": "R1: claim subjects never become entities; Engine 2 recorded MobileNetV2 only as the subject."
+          },
+          {
+            "case": "sc23-scoped-negative-and-subject-only-method/engine2_seed",
+            "kind": "entity_label",
+            "claim": "sc23-backbone",
+            "expected_label": "method:mobilenetv 2",
+            "reason": "R1: claim subjects never become entities; Engine 2 recorded MobileNetV2 only as the subject."
+          }
+        ],
+        "labels_not_literally_anchored": {}
+      },
+      "conflicts": {
+        "emitted": 4,
+        "expected": 4,
+        "precision": 1.0,
+        "recall_against_v1_expectations": 1.0,
+        "ground_truth_pairs": 5,
+        "recall_against_ground_truth": 0.8,
+        "misses": [
+          {
+            "case": "sc18-median-latency-recall-limit/direct",
+            "kind": "coverage_contrast",
+            "claims": [
+              "sc18-negative",
+              "sc18-positive"
+            ]
+          }
+        ]
+      },
+      "status_mapping": {
+        "confusion_expected_to_emitted": {
+          "explicit_negative -> explicit_negative": 12,
+          "insufficient_evidence -> insufficient_evidence": 207,
+          "supported -> supported": 29,
+          "unavailable -> unavailable": 12,
+          "unreported -> unreported": 4
+        },
+        "off_diagonal": {},
+        "engine2_state_to_engine3_status": {
+          "abstract_only/extraction=-/label=-/screening=not_stated_in_abstract => insufficient_evidence": 4,
+          "abstract_only/extraction=-/label=-/screening=source_limited => insufficient_evidence": 1,
+          "abstract_only/extraction=-/label=-/screening=stated => insufficient_evidence": 1,
+          "abstract_only/extraction=insufficient_evidence/label=source_limited/screening=- => insufficient_evidence": 16,
+          "abstract_only/extraction=unreported/label=not_stated_in_abstract/screening=- => unreported": 4,
+          "full_text/extraction=-/label=-/screening=- => unavailable": 6,
+          "full_text/extraction=insufficient_evidence/label=source_limited/screening=- => insufficient_evidence": 154,
+          "full_text/extraction=insufficient_evidence/label=source_limited/screening=- + full_text/extraction=insufficient_evidence/label=source_limited/screening=- => insufficient_evidence": 19,
+          "full_text/extraction=insufficient_evidence/label=source_limited/screening=- + no_source/extraction=-/label=-/screening=not_stated_in_abstract => insufficient_evidence": 5,
+          "full_text/extraction=supported/label=stated/screening=- => insufficient_evidence": 7,
+          "metadata_only/extraction=-/label=-/screening=- => unavailable": 6,
+          "verified_claim => explicit_negative": 12,
+          "verified_claim => supported": 29
+        }
+      }
+    }
+  },
+  "scope_note": "Layers 1-3 on frozen synthetic fixtures. 'Verified' means verified by Engine 2's model verifier as recorded in the fixtures; no live provider was called. Layer 4 (real-data audit) is reported separately.",
+  "runtime_seconds": 18.76
+}

@@ -1,6 +1,6 @@
 # Engine 3 — verification and handoff
 
-**Status:** RC-T00 (documentation), RC-T01a (contracts and schema), RC-T01b (frozen datasets, Engine 2 adapter, claim gate and seed) RC-T02 (normalizer; merge precision 1.000) RC-T03 (matrix; golden matrix exact) RC-T04 (graph and counts; golden edges and counts exact), RC-T05 (conflicts; golden conflicts exact) and RC-T06 (engine, gap checks, invariants, replay, CLI; golden gap checks exact) are complete; see the run log.
+**Status:** RC-T00 (documentation), RC-T01a (contracts and schema), RC-T01b (frozen datasets, Engine 2 adapter, claim gate and seed) RC-T02 (normalizer; merge precision 1.000) RC-T03 (matrix; golden matrix exact) RC-T04 (graph and counts; golden edges and counts exact), RC-T05 (conflicts; golden conflicts exact), RC-T06 (engine, gap checks, invariants, replay, CLI; golden gap checks exact) and RC-T07 layers 1–3 (evaluation harness; all 17 merge gates pass) are complete; see the run log. The layer 4 real-data audit has not been run: it needs a completed live Engine 1/2 job.
 
 The [final plan](final_plan.md) defines the accuracy evaluation (§9) and the definition of done (§12). This page records the checks, the gates, and every run.
 
@@ -504,6 +504,57 @@ Record each sign-off with name and date before merge. They do not block implemen
   - The edge-latency corpora exist only as direct inputs, not as an Engine 2 database, so they are assembled and validated but not committed; commits are tested on the 14 seeded scenarios.
   - The CLI acceptance run used a seeded database, not a real Engine 1/2 job. The real-data audit (RC-T07) needs OmniRoute set up and a completed job; neither exists yet.
 
+### 2026-12-11 · RC-T07 · Evaluation harness (layers 1–3)
+
+- **Revision:** `7aa5232` (RC-T06, committed) plus uncommitted RC-T07 files: new `src/research_gap/comparison_evaluation.py`, `tests/comparison/test_evaluation.py`, `evaluation/results/engine3-fixture-evaluation.json`. No Engine 2 or shared file changed. The results file records `commit: 7aa5232` and `working_tree_clean: false` because it was produced before these files were committed; regenerate it after committing to tie it to the final commit.
+- **Harness command** (the normal entry point):
+  ```powershell
+  $env:PYTHONPATH = (Resolve-Path src).Path
+  .venv\Scripts\python -m research_gap.comparison_evaluation --suite fixtures --output evaluation/results/engine3-fixture-evaluation.json
+  ```
+  Result: exit 0, `"passed": true`, `"failed_gates": []`, 17 of 17 gates passed, runtime 18.8 s. `config_digest` `530236a20f87…`; dataset SHA-256s `ef785f50d319…` (edge-latency-comparison-v1), `5a8335ac32fb…` (engine3-scenarios-v1), `fce9accc4139…` (engine3-normalization-labels-v1).
+- **What it scores:** 31 inputs (both edge-latency corpora, the 17 direct scenario runs and the 14 Engine 2-seeded runs read back by the real adapter). It expands the expected outputs from the dataset conventions with its own code, not the unit tests' comparators, so it is a second, independent reading of the frozen expectations.
+- **Layer 1 (faithfulness):**
+  - INV-01 to INV-10: 0 violations on 31 inputs. The harness assembles with the built-in gate disabled and counts violations itself, so a violation is reported rather than raised.
+  - Replay determinism: identical `payload_sha256` for all 31 inputs across two builds in the parent process (random hash seed) and one build in each of two subprocesses (`PYTHONHASHSEED` 1 and 2). Seeded inputs are built on byte-identical copies of the same database, and the in-process replay wrote nothing.
+  - Snapshot immutability, 9 checks, all true:
+    - edge-latency follows its dataset's `replay_and_evolution` statements: each corpus gets sequence 1; `starting-v1` is unchanged after `expanded-v2`; replay returns the stored snapshot with zero writes; an alias-table change gives sequence 2 and leaves sequence 1 unchanged. The direct input was given a scratch job's scope and committed through the real `ComparisonRepository`, which closes the RC-T06 limitation that edge-latency was never committed;
+    - an `UPDATE` is refused ("immutable");
+    - through the full engine: the `sc13` one-document corpus is unchanged after the corpus grows; a later `sc08` on-demand result gives sequence 2 and the first snapshot is unchanged.
+  - Commit round trip: for all 14 seeded inputs, the committed snapshot reads back equal to the assembled one, apart from `sequence`.
+- **Layer 2 (golden accuracy), all exact:**
+  - matrix status accuracy 1.000 and full-cell exact accuracy 1.000 over 264 cells;
+  - edges 87/87, precision 1.000, recall 1.000;
+  - nodes, support counts and conflicts exact;
+  - gap checks 14/14 and gap aggregation 9/9 (ga01–ga09);
+  - unknown summaries, claim tiers (48 verified, 9 unverified, 3 audit-only), handoff discrepancies, complete label lists and `diagnostics_include` all exact.
+- **Layer 3 (component accuracy):**
+  - Normalization, 77 labelled pairs: 23 merges, 0 false merges, precision 1.000. Recall is 0.719 overall and 1.000 on the 3 alias-covered pairs. The 9 known under-merges (p22–p30) are listed, every pair matches its `v1_expected`, and all 7 guard cases behave as labelled.
+  - Entity anchoring, the 6 inputs with complete label lists: 28/28, precision 1.000, recall 1.000. Every emitted label in all 31 inputs also passes an independent literal whole-phrase check against its anchor quote. Known miss listed: `sc23` MobileNetV2, a subject-only method (R1).
+  - Conflicts: 4 emitted, 4 expected, precision 1.000. Recall is 1.000 against the v1 expectations and 0.8 against ground truth (5 pairs). The one miss is listed: `sc18` "median inference latency" vs "latency", the recorded v1 limit.
+  - Status mapping: the expected-to-emitted confusion matrix is diagonal only (207 `insufficient_evidence`, 29 `supported`, 12 `explicit_negative`, 12 `unavailable`, 4 `unreported`). The breakdown by Engine 2 source state is in the results file.
+- **Harness tests** (`test_evaluation.py`, 23 tests):
+  - Metrics match hand computation on small cases: precision 2/3 and recall 1/2 on `{a,b,c}` vs `{b,c,d,e}`; on edge-latency `expanded-v2`, 18 of 18 cells, swapping one expected edge gives exactly (n−1)/n precision and recall, and one changed expected status gives 17/18 with a single off-diagonal entry.
+  - Planted defects lower the right metric: a missing conflict, a dropped support count (reported as INV-05), an extra label, a false normalization merge, and a wrong aggregation rule.
+  - The whole suite passes every gate through its CLI, and the committed results equal a fresh run on every stable field.
+  - Existing output is never overwritten.
+  - The real-data audit runs on a backup copy and leaves the source byte-identical with no comparison tables; it lists every edge with its evidence for review; it refuses output outside `.local/`; it rejects a scope that does not match the database.
+- **Engine defects caught by the harness** (scratch script, each defect applied to the module source in memory and every case rebuilt and scored): 10 of 10 caught.
+  - 6 failed a harness gate: cross-version tension inverted, row 9 reason changed, `context_complete` loosened, conflict anchor polarity inverted, explicit-negative edge field rule inverted, one verified study establishing a gap.
+  - 4 were stopped earlier by contract validators before scoring: `unreported` mapped to insufficient without a reason, polarity opposition not flagged for review, condition labels made into entity edges, and the legacy `supported` verdict accepted.
+  - After the source was restored, no gate failed.
+- **Engine 3 tests:** `Ran 264 tests`, `OK`.
+- **Full offline suite:** `Ran 396 tests`, `FAILED (errors=2, skipped=4)`. The 2 errors are the same two `discovery.test_omniroute` subtests that failed in the RC-T06 baseline (`ssl.SSLError`). This run happened after OmniRoute and its key were set up; their error text was not re-inspected in this run.
+- **Layer 4 (real-data audit): not run.**
+  - OmniRoute 3.8.55 is now installed (npm, Node 22.24.0), the ChatGPT plan is connected, `OMNIROUTE_API_KEY` is set, and `/v1/models` lists `chatgpt/gpt-6-luna`. `RG_OMNIROUTE_MODELS` and `RG_ENGINE2_SETTINGS` both name only that route.
+  - No live Engine 1/2 job has been run yet, so no completed database exists to audit.
+  - The key itself can list all 488 gateway models. The code enforces the single Luna route, but restricting the key in the dashboard is recommended.
+  - The audit command is ready:
+    ```powershell
+    .venv\Scripts\python -m research_gap.comparison_evaluation --suite real-audit --database .local/jobs.sqlite --session-id <S> --job-id <J> --corpus-id <C> --output .local/engine3-real-audit.json
+    ```
+    It builds on a backup copy, so the source database is never written.
+
 ## Reproduce
 
 ```powershell
@@ -515,9 +566,9 @@ python -m research_gap.comparison_evaluation --suite fixtures --output evaluatio
 ## Record before merging
 
 - [ ] Tested commit, commands, and pass/fail counts recorded in the run log.
-- [ ] Migration verified on a fresh database and on a copy of an existing Engine 2 database.
+- [x] Migration verified on a fresh database and on a copy of an existing Engine 2 database (RC-T01a run log).
 - [x] Adapter no-write test passes (RC-V07): row counts and file hash unchanged, and the adapter also runs through a read-only connection (2026-12-11 run log).
-- [ ] Layers 1–3 meet every merge gate.
+- [x] Layers 1–3 meet every merge gate (RC-T07 run log; `evaluation/results/engine3-fixture-evaluation.json`, 17 of 17 gates).
 - [ ] Real-data audit recorded with zero Engine 3 faithfulness errors, or its absence recorded as a limitation.
 - [ ] All sign-offs above recorded.
 - [ ] Independent human review of the frozen datasets' label judgements and scenario intent recorded, or its absence recorded as a limitation (the 2026-12-11 freeze was a self-review by the authoring agent).
