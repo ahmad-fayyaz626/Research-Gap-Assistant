@@ -1,6 +1,6 @@
 # 004 — Gap Discovery
 
-**Status:** Proposed for team review. **Amended 2026-12-11:** the first implementation is decision-first. It returns one verdict for the idea (*not novel* with a quoted counterexample, up to three *gap candidates*, or *insufficient evidence*) and requests targeted on-demand verification of the decisive studies. **Amended again 2026-12-11 (owner):** the five-candidate synthesis below is implemented and runs on every fast-path job after the verdict, whatever the verdict ([DF-09](../platform/decision-first/spec.md)). A *not novel* verdict no longer suppresses gaps. [Decision-first specification](../platform/decision-first/spec.md)
+**Status:** Implemented on the decision-first fast path (2026-12-11; call reserve 2026-12-12). GD-01 to GD-07 pass offline (`tests/test_gap_discovery.py`), and live runs 8, 11 and 12 returned supported gaps. The [plan](plan.md) records how the code deviates from the original design: the shared ledger instead of new tables, a bounded limitations read instead of free retrieval, and token counts instead of cost. **Amended 2026-12-11:** the first implementation is decision-first. It returns one verdict for the idea (*not novel* with a quoted counterexample, up to three *gap candidates*, or *insufficient evidence*) and requests targeted on-demand verification of the decisive studies. **Amended again 2026-12-11 (owner):** the five-candidate synthesis below is implemented and runs on every fast-path job after the verdict, whatever the verdict ([DF-09](../platform/decision-first/spec.md)). A *not novel* verdict no longer suppresses gaps. [Decision-first specification](../platform/decision-first/spec.md)
 
 ## Start here
 
@@ -33,6 +33,8 @@ This feature delivers the candidate-generation half of Milestone 6 in the [roadm
 - Up to **5** `CandidateGapBundle` items pairing a `CandidateRevision` (from [contracts.py](../../src/research_gap/contracts.py): `id`, `gap_id`, `previous_revision_id=None`, `corpus_id`, `claim`, `rationale`, `question`, `evidence_ids`) with `GapMetadata` (`basis_kind`, `attribution`, `qualitative_strength`, `examined_study_ids`, `scope_notes`, `model_identity`).
 - Explicit attribution labels separating `author_reported` limitations directly stated in cited papers from `analyst_inference` cross-study syntheses.
 - Diagnostic records (`rejected_proposals`, fallback usage flag, stage status `complete | partial | empty | failed`) and model consumption (`model_calls`, `model_tokens`, `elapsed_seconds`, `estimated_cost`).
+
+**As built.** `GapDiscoveryResult` also carries `snapshot_id`, the extracted `signals` and the limitation reads (`enrichment`). It records `input_tokens` and `output_tokens` instead of `model_tokens`. It has no `estimated_cost`, because the included Luna route has no per-call price. `CandidateRevision.evidence_ids` are Engine 3 evidence IDs, not raw `Passage` IDs. For verified signals they are the claim citations in `ComparisonInput` (`CitedSpan.evidence_id`). For abstract signals they are the spans of `abstract_stated` cells (`observation.span.evidence_id`). Each carries the study, version, page or abstract location, offsets and the exact quote. The fast path stores the result inside `DecisionResult.gaps`.
 
 ## Functional requirements
 

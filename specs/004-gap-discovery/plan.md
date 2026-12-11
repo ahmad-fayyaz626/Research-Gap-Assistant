@@ -1,90 +1,75 @@
 # Engine 4 — Gap Discovery implementation plan
 
-**Status:** Implemented 2026-12-11 for the fast path, with the deviations below. The text after this list is the original plan.
-
-**As built.**
-
-- `gaps/signals.py` extracts the signals (GD-T02).
-- `gaps/literature.py` holds the synthesis, the two validation steps, ranking, fallback and persistence (GD-T03 to GD-T05).
-- `gaps/contracts.py` holds `GapSignal`, `GapMetadata`, `CandidateGapBundle` and `GapDiscoveryResult`. The shared `contracts.py` is unchanged; `CandidateRevision` is reused from it.
-- `gaps/reasoner.py::structured_call` makes the reserved, replayable model calls.
-- The runner calls `discover_gaps` after the verdict (DF-09).
-
-**Deviations from the original plan.**
-
-- **Persistence.** Calls and the committed result use the existing Engine 2 SQLite ledger (`StrategyStore`, strategy `gap_discovery`; result keyed by idea and snapshot). The planned `gap_runs`, `gap_candidates` and `gap_attempts` tables were not added. This avoids a shared schema migration and keeps the same write-ahead, budget and replay guarantees.
-- **Step 2 (claim support).** Step 2 is one model call that judges every surviving proposal against its cited quotes. The Engine 2 clause checker was not reused, because rationales are short syntheses, not quotable claims.
-- **Optional enrichment (step 2 of the plan).** Built as a bounded limitations read, not a free retrieval. Before the signals are extracted, `enrich_limitations` asks Engine 2's on-demand reader (corpus-scoped retrieval, claim and clause verification) one question, "the authors' stated limitations or future work", for screened studies that have indexed full text and no verified limitation yet. The counterexample study goes first, then the others by rank. It only spends calls above the 2 kept for synthesis and support, and needs at least 2 to start. If any read ran, the Engine 3 snapshot is rebuilt so that verified answers become signals. Reason: in live runs 6 and 7, abstracts alone gave at most 2 thin limitation signals.
-- **Signal quotes.** A signal's quote is kept up to 1,500 characters (not 400). The support call also receives each signal's statement, evidence tier and study titles, and is told that a verified-tier statement counts as stated. Reason: in live run 7 the 400-character cut dropped the sentence that supported a correct proposal.
-- **Call reserve (fast path).** The runner keeps 8 of its 18 Luna calls for this stage: 2 for synthesis and support and up to 6 for limitation reads (2–3 papers at 2–3 calls each). The decision's checks are capped at 6 and stop short of the reserve. Reason: live run 9's checks used 7 of 15 calls, so no paper could be read and no gap survived; run 8 had 8 calls and found 2 supported gaps. Luna averaged 12.5 s per call, so the worst case adds about 40 s against the old cap.
-- **Missing-evaluation signals.** These come only from a study's own verified explicit-negative claim, corroborated by another study's evidence in the same field. Because the authors state the absence themselves, the signal is `author_reported` (the frozen `gap-v1` example).
+**Status:** Implemented 2026-12-11 on the decision-first fast path, with the call reserve added 2026-12-12. This plan describes the code as built. Where it departs from the original design, the reason is under *Deviations*.
 
 ## Delivery boundary
 
-Engine 4 bridges [Engine 3's comparison snapshot](../003-research-comparison/spec.md) to [Engine 5's verification loop](../005-evidence-verification/spec.md). Keep candidate generation deterministic around grounded signals from Engine 3 and corpus-scoped passage checks from [RAG](../002-research-understanding/rag/spec.md), reserving model calls in SQLite before dispatch. Offline tests substitute stubbed structured model outputs over frozen snapshots without live LLMs.
+Engine 4 bridges [Engine 3's comparison snapshot](../003-research-comparison/spec.md) to [Engine 5's verification loop](../005-evidence-verification/spec.md). It has two parts, both in `src/research_gap/gaps/`:
 
-## Libraries and proposed layout
+1. **Decision** (DF-06, DF-07 in the [decision-first spec](../platform/decision-first/spec.md)): one verdict for the idea (*not novel*, *gap candidates* or *insufficient evidence*) with targeted full-text checks. See the [decision-first plan](../platform/decision-first/plan.md).
+2. **Literature gaps** (GD-01 to GD-07, this spec): run after the verdict, whatever it is. It returns up to 5 grounded `CandidateRevision`s for Engine 5.
 
-| Dependency | Use |
+Model calls are reserved in SQLite before dispatch. Offline tests use stubbed structured model outputs over frozen snapshots.
+
+## Files
+
+| File | Contents |
 | --- | --- |
-| Python standard library | Deterministic signal ranking, stable `gap_id`/`revision_id` generation, `json`, `sqlite3` transactions, and test clocks. |
-| Pydantic | Validate `CandidateRevision` (reused from `src/research_gap/contracts.py`), `GapSignal`, `GapMetadata`, and `GapDiscoveryResult`. |
-| NetworkX (via Engine 3) | Inspect graph structure (`REPORTS_LIMITATION`, coverage disparities backed by explicit nodes) cleanly. |
-| Replaceable LLM interface | Schema-validated structured gap synthesis and support checking behind `GapReasoner` protocol. |
-| `unittest` | Run signal-extraction, unknown-cell rejection, citation-support validation, 5-cap, fallback, and replay tests. |
+| `gaps/contracts.py` | `GapSignal`, `GapProposalReply`, `GapSynthesisReply`, `GapSupportItem`, `GapSupportReply`, `GapMetadata`, `CandidateGapBundle`, `GapDiscoveryResult`; `MAX_GAPS = 5`; `SIGNAL_FALLBACK`. The shared `CandidateRevision` is reused unchanged. |
+| `gaps/signals.py` | `extract_signals(snapshot, data)` (GD-T02). |
+| `gaps/literature.py` | `enrich_limitations`, `discover_gaps`, `fallback_bundles`, the synthesis and support instructions, step-1 validation, strength, ranking and storage (GD-T03 to GD-T05). |
+| `gaps/reasoner.py` | `structured_call`: reserved, replayable, bounded-retry model calls. |
+| `gaps/validator.py` | `UNIVERSAL_WORDING`, shared with the decision validator. |
+| `gaps/runner.py` | Calls `discover_gaps` after the verdict with the remaining calls (DF-09). |
 
-```text
-src/research_gap/
-  gaps/
-    __init__.py
-    contracts.py                       GapSignal, GapMetadata, CandidateGapBundle, GapDiscoveryResult
-    signals.py                         extract grounded limitation/missing-eval/conflict signals; block unknown-only signals
-    reasoner.py                        GapReasoner protocol, structured model prompt/schema, deterministic signal fallback
-    validator.py                       corpus scope check, unknown-cell check, claim-rationale support check, 5-candidate cap
-    repository.py                      SQLite gap_runs, gap_candidates, and write-ahead gap_attempts tables
-    engine.py                          orchestrates signal extraction -> optional RAG context -> reasoner -> validate -> commit
-tests/gaps/
-  fixtures/                            unknown-only snapshots, multi-signal snapshots, off-corpus citation scenarios
-  test_contracts.py                    CandidateRevision and GapMetadata validation invariants
-  test_signals.py                      limitation/conflict extraction and strict rejection of unreported/empty-cell gaps
-  test_validator.py                    corpus scope, session isolation, irrelevant-quote rejection, 5-cap ordering
-  test_reasoner.py                     structured schema validation, prompt-injection resilience, signal fallback
-  test_gaps_engine.py                  end-to-end starting-v1 -> candidate generation, budget exhaustion, crash replay
-```
-
-## Data contracts
+## Data contracts (as built)
 
 | Contract | Fields and invariants |
 | --- | --- |
-| `GapSignal` | `signal_id`, `kind` (`author_reported_limitation`, `missing_evaluation`, `conflicting_findings`), `attribution` (`author_reported`, `analyst_inference`), `summary`, `study_ids`, `evidence_ids` (`min_length=1`). |
-| `GapMetadata` | `revision_id`, `gap_id`, `basis_kind`, `attribution`, `qualitative_strength` (`tentative`, `moderate`, `conflict_driven`), `scope_notes`, `examined_study_ids`, `signal_ids`, and `model_identity`. |
-| `CandidateGapBundle` | Pairs `revision: CandidateRevision` (with `previous_revision_id=None`, non-empty `evidence_ids`, scoped `claim`/`rationale`/`question`) with `metadata: GapMetadata`. |
-| `GapDiscoveryResult` | `session_id`, `job_id`, `corpus_id`, `candidates` (`max_length=5`), `rejected_proposals`, `status` (`complete`, `partial`, `empty`, `failed`), `model`, `model_calls`, `model_tokens`, `unresolved_calls`, `elapsed_seconds`, `estimated_cost`. |
+| `GapSignal` | `signal_id` (`S1`, `S2`, …), `kind` (`author_reported_limitation`, `missing_evaluation`, `conflicting_findings`), `attribution`, `summary`, `field`, `basis_study_ids` (the studies whose own evidence states the gap; at least 1), `context_study_ids` (corroborating only), `evidence_ids` (at least 1), `quotes`, `tier` (`verified`, `abstract`), `key`. |
+| `GapMetadata` | `revision_id`, `gap_id`, `basis_kind`, `attribution`, `qualitative_strength` (`tentative`, `moderate`, `conflict_driven`), `evidence_tier`, `scope_notes`, `examined_study_ids`, `signal_ids`, `support` (the support call's reason), `model_identity` (`signal_fallback` for fallback candidates). |
+| `CandidateGapBundle` | `revision: CandidateRevision` with `previous_revision_id=None`, plus `metadata`; IDs must match. `gap_id` and `revision.id` are stable keys of the corpus, evidence and wording, so a replay produces the same IDs. |
+| `GapDiscoveryResult` | `session_id`, `job_id`, `corpus_id`, `snapshot_id`, `candidates` (at most 5), `signals`, `rejected_proposals`, `enrichment`, `status` (`complete`, `partial`, `empty`, `failed`), `fallback_used`, `model`, `model_calls`, `input_tokens`, `output_tokens`, `elapsed_seconds`. The validator ties `status`, candidates, corpus and the fallback flag together. |
 
-## Execution and persistence
+## Execution
 
-1. **Extract deterministic grounded signals.** Scan `ComparisonSnapshot` for (a) `REPORTS_LIMITATION` graph edges grouped by normalized limitation, (b) `ConflictPair`s, and (c) explicit coverage gaps where comparable studies with positive `supported` extractions on `method`/`dataset` contrast with explicit scope exclusions—explicitly excluding `unreported`, `insufficient_evidence`, and `unavailable` cells from generating any signal.
-2. **Enrich with corpus-scoped RAG context (bounded).** When a signal benefits from broader context, call `PassageRetriever.retrieve(corpus_id=snapshot.corpus_id)` within a strict per-run lookup limit, verifying every returned passage belongs to `corpus_id`.
-3. **Propose scoped candidates via `GapReasoner`.** Reserve model call + token budget in `gap_attempts` (write-ahead SQLite transaction) before calling the configured model. Supply the research `idea`, normalized signals, and quoted passage snippets wrapped as untrusted data. Request up to `5` structured proposals with `claim`, `rationale`, `question`, `attribution`, and cited `evidence_ids`. Settle actual token usage immediately after response.
-4. **Validate and cap proposals.** Reject any proposal whose `evidence_ids` contain IDs absent from `corpus_id`, belong to another `session_id`, originate exclusively from unknown fields, or fail claim-rationale support validation (using the shared replaceable support checker). Sort surviving bundles deterministically (`conflict_driven` / multi-study `moderate` before single-study `tentative`, tie-breaking by stable signal ID) and cap at `5`.
-5. **Commit atomically by `(job_id, corpus_id)`.** Store `gap_runs` and `gap_candidates` in one SQLite transaction. On restart, reuse committed candidates and settled `gap_attempts` without re-invoking the model or duplicating IDs.
+1. **Bounded limitations read.** This step runs only when the runner passes `investigate` and `rebuild`, and at least 4 calls are left. For each study in order (the counterexample first, then by rank) that has indexed full text and no verified limitation, Engine 2's on-demand reader is asked one question: the authors' stated limitations or future work. Each request needs at least 2 calls (read and verify). 2 calls are always kept for steps 3–4. If any read ran, the Engine 3 snapshot is rebuilt, so verified answers become signals.
+2. **Signals.** `extract_signals` produces only grounded signals (see the module docstring). Unknown cells and `metadata_only` studies never produce one. If there is no signal, the result is `empty` and no call is made.
+3. **Synthesis.** One call receives the idea, the verdict context (the closest existing study for *not novel*) and the signals with quotes, all wrapped as data. It returns at most 5 proposals citing signal IDs.
+4. **Step 1, deterministic.** A proposal is rejected for an unknown signal, worldwide-absence wording or a duplicate. A borrowed `author_reported` label is downgraded to `analyst_inference`, and the change is recorded.
+5. **Step 2, support.** One call judges each surviving proposal against its cited signals' statements and quotes. Only `supported` survives; `not_supported` and `contradicted` are recorded in `rejected_proposals`.
+6. **Strength and order.** A proposal is `conflict_driven` if it cites a conflict signal. It is `moderate` if two or more distinct basis studies state the gap themselves, otherwise `tentative`. The order is by strength, then by the first signal number, capped at 5.
+7. **Fallback.** If the model cannot be called (call cap or failure after bounded retries) and signals exist, labelled `signal_fallback` candidates are built from the signals' own text, with status `partial`. Otherwise the status is `failed`.
+8. **Storage.** The result is committed once in `StrategyStore` (strategy `gap_discovery`, document `@gaps`, key of idea and snapshot). A replay returns it with zero calls.
+
+## Deviations from the original plan
+
+- **Persistence.** Calls and the committed result use the existing Engine 2 SQLite ledger instead of new `gap_runs`, `gap_candidates` and `gap_attempts` tables. This avoids a shared schema migration and keeps the same write-ahead, budget and replay guarantees.
+- **Step 2 (claim support).** One model call judges every surviving proposal. The Engine 2 clause checker was not reused, because rationales are short syntheses, not quotable claims.
+- **Enrichment.** It is a bounded limitations read through the on-demand reader, not free `PassageRetriever` retrieval. In live runs 6 and 7, abstracts alone gave at most 2 thin limitation signals.
+- **Signal quotes.** Quotes are kept up to 1,500 characters, not 400. The support call also receives each signal's statement, tier and study titles, and is told that a verified-tier statement counts as stated. In live run 7, the 400-character cut dropped the supporting sentence.
+- **Call reserve (fast path).** The runner keeps 8 of its 18 Luna calls for this stage. The decision's checks are capped at 6 and stop short of the reserve. In live run 9, the checks used 7 of 15 calls, so no paper could be read. Run 8 had 8 calls and found 2 supported gaps. Luna averaged 12.5 s per call.
+- **Missing-evaluation signals.** These come only from a study's own verified explicit-negative claim, corroborated by another study's evidence in the same field, so they are `author_reported` (the frozen `gap-v1` example).
+- **Cost.** No `estimated_cost`, because the included Luna route has no per-call price. Tokens are recorded.
 
 ## Failure handling
 
 | Condition | Observable behaviour |
 | --- | --- |
-| Zero grounded signals in snapshot | Return `GapDiscoveryResult(candidates=(), status="empty")` without calling the reasoner LLM. |
-| Model proposes ungrounded/off-corpus/injected gap | Reject proposal in `validator.py`, record safe reason in `rejected_proposals`, and preserve valid siblings. |
-| Model unavailable or token budget exhausted | Retry within remaining budget; if unresolved and grounded signals exist, emit labelled `signal_fallback` candidates (`<= 5`), else `status="failed"`. |
-| Worker interruption mid-call | Unsettled `gap_attempts` row stays visible (`unresolved_calls` tracked); bounded retry uses remaining budget or falls back cleanly. |
+| Zero grounded signals | `status="empty"`, no synthesis call. |
+| Ungrounded, off-corpus, duplicate or worldwide-novelty proposal | Rejected with a reason in `rejected_proposals`; valid siblings survive. |
+| Model unavailable or call cap reached | Labelled `signal_fallback` candidates (`partial`) when fallback is allowed and signals exist, otherwise `failed`. |
+| Worker interruption mid-call | The reservation stays charged. The bounded retry uses the remaining budget. A replay returns committed candidates with the same IDs. |
+| Snapshot of another session or job | `ValueError` before any call. |
 
-Treat retrieved passages and model JSON strictly as untrusted data. Never log raw private research ideas or passage bodies in routine logs; document that the configured model receives the research objective, normalized comparison signals, and selected verified passage quotes.
+The model receives the research idea, signal summaries, study titles and verified or abstract quotes. Raw ideas and passage text are not written to routine logs.
 
 ## Testing and verification
 
-Use frozen snapshots from Engine 3 testing: an unknown-only matrix (must yield `0` candidates), `edge-latency-v1`'s `starting-v1` (must emit a scoped `author_reported` candidate), an 8-signal snapshot (must cap at `5`), off-corpus and unsupported citation injection cases, and crash replay mid-model-call.
+`tests/test_gap_discovery.py` covers the acceptance cases in [spec.md](spec.md). `tests/test_decision_first_engine4.py` covers the runner's budget split.
 
 ```powershell
-$env:PYTHONPATH = (Resolve-Path src).Path
-python -m unittest discover -s tests/gaps -v
+$env:PYTHONPATH = (Resolve-Path src).Path + ";" + (Resolve-Path tests).Path
+.venv\Scripts\python -m unittest tests.test_gap_discovery tests.test_decision_first_engine4 -v
+.venv\Scripts\python -m unittest discover -s tests
 ```

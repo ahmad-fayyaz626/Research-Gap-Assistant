@@ -1,6 +1,6 @@
 # Document Processing — implementation plan
 
-**Status:** Proposed for team review. Implementation has not started.
+**Status:** Implemented (initial shortlist acquisition and the adaptive amendment). This is the original plan; for the code as built and its limits see [tasks.md](tasks.md), [verification.md](verification.md) and the [adaptive processing plan](adaptive-processing-plan.md).
 
 ## Delivery boundary
 

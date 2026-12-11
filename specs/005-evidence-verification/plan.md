@@ -1,6 +1,23 @@
 # Engine 5 — Evidence Verification implementation plan
 
-**Status:** Proposed for team review. Implementation has not started.
+**Status:** Not started. Read the [decision-first amendment](spec.md#decision-first-amendment-approved-2026-12-12) first.
+
+## Building on the fast path
+
+Reuse these existing functions instead of writing new pipeline code:
+
+| Need | Existing code |
+| --- | --- |
+| Load the candidates | Replay `run_fast_path` (zero calls), or read `StrategyStore(repo, "gap_discovery", …)` document `@gaps` |
+| Search providers | `discovery/providers.py` adapters and the `discovery/workflow.py` journal (provider budget, spacing, RD-12 lookup) |
+| Screen new abstracts | `understanding/preliminary.run_preliminary_profiles(..., sentence_references=True)`, extended to accept an explicit study list |
+| Acquire new studies | New `AcquisitionService` entry point for critic studies that calls `repository.admit(..., limit=45)` (see the spec's implementer facts) |
+| Index | `rag/store.PassageIndex.index` |
+| Check a claim in full text | `gaps/decide.run_checks` with the runner's `investigate` (Engine 2 on-demand reader), at least 2 calls per check |
+| Rebuild matrix and graph | `ComparisonEngine.run(repo, corpus_id, index_config_key)` and `load_comparison_input` |
+| Reserved, replayable model calls | `gaps/reasoner.structured_call` with a new strategy name (for example `verification`) |
+
+The ledger, replay and pacing guarantees then come for free. A `verification_*` table is only needed if `Decision` chains cannot be stored as strategy plans. Any new table is a shared SQLite migration, so test it on a fresh database and on a copy of a live database.
 
 ## Delivery boundary
 

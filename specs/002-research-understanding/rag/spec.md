@@ -1,6 +1,6 @@
 # 002b — Passage Indexing and Retrieval (Local RAG)
 
-**Status:** Proposed for team review.
+**Status:** Implemented. See [verification.md](verification.md) for results and the [hybrid retrieval plan](hybrid-retrieval-plan.md) for the locked default policy.
 
 ## Start here
 

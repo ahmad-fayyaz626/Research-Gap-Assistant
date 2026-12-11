@@ -1,6 +1,15 @@
 # P1 — Workflow Orchestration
 
-**Status:** Proposed for team review.
+**Status:** Not started. The decision-first amendment below was approved by the owner on 2026-12-12.
+
+## Decision-first amendment (approved 2026-12-12)
+
+Engines 2–4 already run as one replay-safe chain: `research_gap.gaps.runner.run_fast_path` (see [decision-first](../decision-first/spec.md)). A worker that wraps that chain delivers the `full` mode, so there is no need to rebuild the stages from scratch.
+
+- **Stages.** In `full` mode the stages are `discovery`, `screen`, `acquire`, `index`, `compare`, `decide`, `gaps`, an opt-in `verification` (Engine 5, EV-A) and `reporting`. The fast path's `progress(stage, detail)` callback is the natural place to commit each `StageRecord`.
+- **Resume (WO-02).** Every fast-path stage already replays committed work with zero model calls. Resuming after a crash can therefore call `run_fast_path` again. A per-stage skip is an optimisation, not a correctness need.
+- **One ledger (WO-04).** Luna calls are already reserved before dispatch in the Engine 2 strategy ledger, and discovery calls in the discovery journal. The run-wide `budget_ledger` should aggregate those records for limits and reporting. It should not reserve the same call a second time, which would double-charge it. The fast path's limits are 18 Luna calls after discovery, with 8 reserved for gaps.
+- **Opt-in comprehensive reading.** Comprehensive reading (`verify`) is not a `full`-mode stage (DF-A).
 
 ## Start here
 

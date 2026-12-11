@@ -1,6 +1,10 @@
 # P3 — Frontend (Research Dashboard)
 
-**Status:** Proposed for team review.
+**Status:** Not started. The decision-first amendment below was approved by the owner on 2026-12-12.
+
+## Decision-first amendment (approved 2026-12-12)
+
+The first view after a run shows the verdict, its tier and the quoted counterexample or gap candidates. An abstract-tier verdict carries a visible "abstract evidence, not verified in full text" label. The literature gaps (up to 5) come next, each with its research question, attribution, qualitative strength and scope notes. The matrix, graph and study list follow below. While the job runs, progress shows the fast-path stages (`screen`, `acquire`, `index`, `compare`, `decide`, `gaps`).
 
 ## Start here
 
@@ -50,7 +54,7 @@ Exercise these cases using component/integration tests against mocked API respon
 | --- | --- |
 | Intake, disclosure & reload (`FE-01`, `FE-02`) | Pre-submit banner displays configured model/provider disclosure; invalid date ranges block submission before network calls; submitting shows live polling and survives browser reload via `(session_id, job_id)` URL params. |
 | Clarification round-trip (`FE-02`) | Receiving `status="awaiting_clarification"` renders the question inline; submitting the answer posts to `/clarification` and resumes polling until `completed`. |
-| Partial coverage honesty (`FE-03`) | A run with `Semantic Scholar: failed` and `1` failed PDF displays a visible partial-coverage notice and separates `attempted_studies` from `analyzed_studies`, `abstract_only_studies`, and `failed_studies`. |
+| Partial coverage honesty (`FE-03`) | A run with `CORE: failed` and `1` failed PDF displays a visible partial-coverage notice and separates `attempted_studies` from `analyzed_studies`, `abstract_only_studies`, and `failed_studies`. |
 | End-to-end demo citation trace (`FE-04`, `FE-05`, `FE-06`) | Clicking a candidate gap (`gap-v1`) -> inspecting its `reject` verdict on `expanded-v2` -> clicking the conflicting passage (`known-counterexample`) opens `PassageDrawer` showing `followup-v1`, `page 1`, offsets `0..87`, and verbatim quote. |
 | Untrusted input & XSS guard (`FE-08`) | Seeded paper titles/quotes containing `<script>alert(1)</script>`, `<img onerror=...>`, and `javascript:alert(1)` external links render harmlessly as plain text with zero script execution or clickable `javascript:` anchors. |
 

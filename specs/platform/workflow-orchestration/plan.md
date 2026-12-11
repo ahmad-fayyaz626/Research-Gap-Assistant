@@ -1,6 +1,6 @@
 # Workflow Orchestration — implementation plan
 
-**Status:** Proposed for team review. Implementation has not started.
+**Status:** Not started. Read the [decision-first amendment](spec.md#decision-first-amendment-approved-2026-12-12) first. Under it, the `understanding`, `comparison` and `gap_discovery` nodes below become a single call to `run_fast_path`, which reports the stages `screen` to `gaps`. `BudgetLedger` then aggregates the existing discovery journal and Engine 2 strategy ledger instead of re-reserving their calls.
 
 ## Delivery boundary
 

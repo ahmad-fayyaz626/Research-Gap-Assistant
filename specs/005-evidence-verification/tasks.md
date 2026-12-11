@@ -1,6 +1,12 @@
 # Engine 5 — implementation tasks
 
-**Status:** Proposed. Implementation has not started.
+**Status:** Not started.
+
+**Before EV-T01.**
+
+- **EV-T00 · Measure.** The [decision-first amendment](spec.md#decision-first-amendment-approved-2026-12-12) (EV-A to EV-F) was approved on 2026-12-12. One live probe on a finished fast-path job then measures the calls and time of one critic round, and the values in EV-C are fixed from it.
+- **Storage.** EV-T01's SQLite tables are optional: start with the shared strategy ledger, as Engine 4 did (see the [plan](plan.md#building-on-the-fast-path)).
+- **Entry points.** EV-T04 needs the new acquisition entry point for critic studies, and a screening call that accepts an explicit study list.
 
 Tasks are listed in dependency order.
 

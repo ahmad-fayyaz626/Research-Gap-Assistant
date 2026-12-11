@@ -1,6 +1,6 @@
 # Passage Indexing and Retrieval — implementation plan
 
-**Status:** Proposed for team review. Implementation has not started.
+**Status:** Implemented with persistent ChromaDB and the locked hybrid retrieval policy. This is the original plan; for the code as built see [tasks.md](tasks.md), [verification.md](verification.md) and the [hybrid retrieval plan](hybrid-retrieval-plan.md).
 
 ## Delivery boundary
 

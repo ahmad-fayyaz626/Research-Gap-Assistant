@@ -18,7 +18,7 @@ The project delivers both the dashboard and a controlled comparison of four syst
 
 The [spec index](specs/README.md) maps each of the five engines to its numbered folder and shows where their supporting work belongs.
 
-Engine 1 discovery and Engine 2 research understanding are implemented. Engine 2 is ready for Engine 3 integration, with production acceptance still open. Start with the [current architecture diagram](image.png), [Engine 2 developer handoff](specs/002-research-understanding/developer-guide.md), and [environment template](.env.example).
+Engines 1–4 are implemented (2026-12-12). After a discovery job, one command runs the [decision-first fast path](specs/platform/decision-first/spec.md): screening, selective full text, comparison, a novelty verdict with a quoted counterexample or gap candidates, and up to five grounded literature gaps. It takes about six minutes and at most 18 Luna calls. Engine 5 (evidence verification), the unified worker, the API read layer and the dashboard are next. Start with the [current architecture diagram](image.png), [Engine 2 developer handoff](specs/002-research-understanding/developer-guide.md), and [environment template](.env.example).
 
 ### Start here as a teammate
 

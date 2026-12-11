@@ -1,29 +1,25 @@
 # Engine 4 — implementation tasks
 
-**Status (2026-12-11):**
-
-- GD-T01 to GD-T04 and GD-T06 are implemented and tested offline (`tests/test_gap_discovery.py`).
-- GD-T05: persistence, replay and the bounded enrichment (a limitations read of full-text studies through Engine 2's on-demand reader; see [plan.md](plan.md)) are done.
-- The new SQLite tables were replaced by the shared ledger; see [plan.md](plan.md).
+**Status (2026-12-12):** GD-T01 to GD-T06 are done and tested offline. Live runs 8, 11 and 12 returned supported gaps. The planned SQLite tables were replaced by the shared Engine 2 ledger; there is no schema migration. See [plan.md](plan.md).
 
 Tasks are listed in dependency order.
 
-| Task | Depends on | Deliverable and pass condition | Verification |
+| Task | Depends on | Deliverable and pass condition | Verification (as built) |
 | --- | --- | --- | --- |
-| GD-T01 · Contracts & SQLite tables | Engine 3 (`RC-T01`) | Define `gaps/contracts.py` (`GapSignal`, `GapMetadata`, `CandidateGapBundle` wrapping `CandidateRevision`, `GapDiscoveryResult` with `<= 5` cap) and additive `gap_runs`, `gap_candidates`, `gap_attempts` tables. | `test_contracts.py`, `test_gaps_engine.py` |
-| GD-T02 · Grounded signal extractor | GD-T01, RC-T06 | Extract limitation, conflict, and corroborated missing-evaluation signals from `ComparisonSnapshot`. Prove `unreported`/`insufficient_evidence`/`unavailable` cells alone yield zero signals. | `test_signals.py` |
-| GD-T03 · Two-step grounding validator | GD-T01 | Verify corpus membership, session isolation, unknown-field exclusion, and claim-rationale support checks; confirm deterministic `<= 5` ranking and tie-breaking. | `test_validator.py` |
-| GD-T04 · Reasoner adapter & deterministic fallback | GD-T01, GD-T02 | Implement `GapReasoner` structured interface with untrusted-text wrapping, prompt-injection resistance, write-ahead token accounting, and labelled `signal_fallback`. | `test_reasoner.py` |
-| GD-T05 · Bounded RAG enrichment & replay | GD-T02–T04 | Connect optional corpus-scoped `PassageRetriever` enrichment and atomic SQLite persistence; verify crash recovery preserves settled attempts and candidates without duplicates. | `test_gaps_engine.py` |
-| GD-T06 · Engine 3 → Engine 4 → Engine 5 handoff fixture | GD-T05 | Run `edge-latency-v1` (`starting-v1`) end-to-end through Engine 3 and Engine 4, outputting validated `CandidateRevision`s accepted directly by Engine 5. | `test_gaps_engine.py` |
+| GD-T01 · Contracts and storage | Engine 3 (`RC-T01`) | `gaps/contracts.py`: `GapSignal`, `GapMetadata`, `CandidateGapBundle` wrapping `CandidateRevision`, and `GapDiscoveryResult` with its cap of 5. Storage goes through `StrategyStore` (strategy `gap_discovery`), not new tables. | `tests/test_gap_discovery.py` |
+| GD-T02 · Grounded signal extractor | GD-T01, RC-T06 | Extract limitation, conflict and corroborated missing-evaluation signals from the `ComparisonSnapshot`. `unreported`, `insufficient_evidence` and `unavailable` cells alone yield zero signals. | `test_unknown_cells_alone_produce_no_signal_and_no_call`, `test_grounded_single_study_limitation_matches_gap_v1` |
+| GD-T03 · Two-step grounding validator | GD-T01 | Signal identity, scope wording, attribution and duplicates (step 1), then claim support (step 2). Ranking is deterministic and capped at 5. | `test_two_step_grounding_keeps_only_the_valid_sibling`, `test_universal_wording_and_borrowed_attribution_are_handled`, `test_candidates_are_ranked_by_strength_and_capped_at_five` |
+| GD-T04 · Reasoner calls and fallback | GD-T01, GD-T02 | Structured calls with untrusted-text wrapping, write-ahead accounting and labelled `signal_fallback`. | `test_model_outage_falls_back_to_labelled_signal_candidates_and_replays`, `test_fallback_can_be_refused_and_the_call_cap_is_respected` |
+| GD-T05 · Bounded enrichment and replay | GD-T02–T04 | The limitations read through the on-demand reader within the call cap. Crash recovery keeps settled attempts and candidates without duplicates. | `test_limitations_are_read_from_full_text_within_the_call_cap`, `test_interrupted_call_resumes_without_duplicate_candidates` |
+| GD-T06 · Engine 3 → Engine 4 handoff | GD-T05 | `edge-latency-v1` (`starting-v1`) runs through Engine 3 and Engine 4 and yields validated first `CandidateRevision`s. | `test_grounded_single_study_limitation_matches_gap_v1`; Engine 5 consumption is checked when EV-T01 starts |
 
 ## Acceptance review
 
 | Specification | Tasks supplying evidence |
 | --- | --- |
-| GD-01, GD-05 · `<= 5` candidate ceiling & qualitative strength | GD-T01, GD-T03, GD-T06 |
-| GD-02 · Grounded signals & empty/unknown cell guard | GD-T02, GD-T03 |
-| GD-03, GD-04 · Author vs inference attribution & corpus scoping | GD-T02, GD-T04, GD-T06 |
-| GD-06, GD-07 · Two-step grounding, budget reservations, fallback & replay | GD-T03, GD-T04, GD-T05 |
+| GD-01, GD-05 · ceiling of 5 and qualitative strength | GD-T01, GD-T03, GD-T06 |
+| GD-02 · Grounded signals and the empty/unknown cell guard | GD-T02, GD-T03 |
+| GD-03, GD-04 · Author vs inference attribution and corpus scoping | GD-T02, GD-T04, GD-T06 |
+| GD-06, GD-07 · Two-step grounding, budget reservations, fallback and replay | GD-T03, GD-T04, GD-T05 |
 
-Close Milestone 6b after offline tests, schema migration checks, and Engine 5 handoff verification pass and are recorded in [verification.md](verification.md).
+Milestone 6b is closed offline. What remains is Engine 5's acceptance of these revisions, which is checked under EV-T01.

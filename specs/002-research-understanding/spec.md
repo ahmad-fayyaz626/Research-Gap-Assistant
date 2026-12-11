@@ -1,6 +1,6 @@
 # SPEC-002 — Engine 2: Research Understanding
 
-- **Status:** Implemented and ready for Engine 3 integration. Live Engine 2 uses the approved included OmniRoute Luna route. Production acceptance remains open.
+- **Status:** Implemented and integrated with Engine 3 and the [decision-first fast path](../platform/decision-first/spec.md), which uses sentence-reference screening and the on-demand reader for targeted checks and limitation reads. Live Engine 2 uses the approved included OmniRoute Luna route. Production acceptance remains open.
 - **Roadmap:** Milestone 5, after Milestone 4 provides document processing and evidence retrieval
 
 ## Start here

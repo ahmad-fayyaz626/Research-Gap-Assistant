@@ -1,6 +1,18 @@
 # P2 — Backend API
 
-**Status:** Proposed for team review.
+**Status:** Not started. The decision-first amendment below was approved by the owner on 2026-12-12.
+
+## Decision-first amendment (approved 2026-12-12)
+
+The fast path's main output is one `DecisionResult` (`research_gap.gaps.contracts`), so `DashboardReport` should carry it first.
+
+- **Verdict.** `verdict` (`not_novel`, `gap_established`, `gap_tentative`, `insufficient_evidence`) and `evidence_tier` (`verified`, `abstract`).
+- **Answer.** The `counterexample` (title, matched facets, explanation, quotes, and its check with quotes and pages), or the decision `candidates`.
+- **Literature gaps.** `gaps` (up to 5 bundles with claim, rationale, question, attribution, strength, scope notes, and cited evidence IDs).
+- **Coverage.** Screened and unscreened studies.
+- **Usage.** Per-stage `stages` usage (calls, tokens, seconds).
+
+`GET /research/sessions/{session_id}/jobs/{job_id}/report` reads the stored result through the strategy ledger. It makes no model call (BA-07). Citation endpoints resolve Engine 3 evidence IDs, verified claim citations or abstract spans, to study, version, page or abstract location, offsets and quote.
 
 ## Start here
 
@@ -55,7 +67,7 @@ Exercise these cases via FastAPI `TestClient` against a populated multi-session 
 | Cross-session isolation (`BA-02`) | Requesting session A's `/report`, `/studies/{id}`, or `/passages/{id}` using session B's `session_id` returns `404` with generic detail. |
 | Citation resolution (`BA-04`) | `GET /passages/{passage_id}` for `known-counterexample` returns `followup-v1`, `page=1`, `start=0`, `end=87`, verbatim quote, and surrounding snippet. |
 | Partial-run & mid-run reports (`BA-03`, `BA-05`) | Requesting `/report` while a job is paused after Engine 3 returns `200` with studies, coverage, matrix, and graph populated, later stages `None`, and partial/in-progress status flagged. |
-| Secret & CORS safety (`BA-06`, `BA-07`) | Even when `OPENALEX_API_KEY` or `SEMANTIC_SCHOLAR_API_KEY` are set in environment variables, `GET /research/meta/config` and error responses never emit keys; non-localhost CORS origins are denied. |
+| Secret & CORS safety (`BA-06`, `BA-07`) | Even when `OPENALEX_API_KEY`, `CORE_API_KEY` or the OmniRoute key are set in environment variables, `GET /research/meta/config` and error responses never emit keys; non-localhost CORS origins are denied. |
 
 ## Proposed defaults
 

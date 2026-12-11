@@ -1,6 +1,15 @@
 # P2 — Decision-first fast path
 
-**Status:** Approved by the project owner on 2026-12-11. It amends Engines 2–4. Implementation is in progress; see [tasks.md](tasks.md).
+**Status:** Approved by the project owner on 2026-12-11. It amends Engines 2–4. DF-01 to DF-09 are implemented and tested offline. Live runs 4–12 are recorded in [verification.md](verification.md). The budget was amended on 2026-12-12 (18 calls, 8 of them reserved for gaps). Open work is listed in [tasks.md](tasks.md).
+
+**Run it.** Submit the idea (`POST /research/jobs` or `JobRepository.submit`), then run:
+
+```powershell
+python -m research_gap.jobs.worker --database DB --discover --once
+python -m research_gap.gaps --database DB --session-id S --job-id J --storage DIR --vector-path DIR
+```
+
+The second command prints one JSON progress line per stage to standard error and the `DecisionResult` (verdict, quotes, literature gaps, per-stage usage) to standard output. Re-running it replays every stage with zero Luna calls. `--through compare` stops after the Engine 3 snapshot without a decision call.
 
 ## Why
 
@@ -40,8 +49,8 @@ The gateway accepted five concurrent calls with no rate-limit error. Concurrency
 | DF-05 · Abstract tier | A screening observation whose span resolves against the discovery abstract produces an `abstract_stated` matrix cell, a claim node and an edge marked `tier="abstract"`. It never produces normalized labels, entity edges, verified support counts, conflict sides or an established gap. A verified claim always outranks it. |
 | DF-06 · Decision | One reasoner call returns `not_novel`, `gap_candidates` or `insufficient_evidence`. `not_novel` names one counterexample study whose cited evidence matches the idea's purpose, mechanism and evaluation. Each of at most 3 candidates states the gap, a research question, its cited evidence IDs and its attribution. A deterministic validator rejects uncited, out-of-snapshot, unknown-cell-only or universal-absence proposals. Each evidence item is shown with its full value and a quote cut at 400 characters; if the request would exceed the context, the quote cut drops to 250, then 150 characters, never removing an item (amended 2026-12-12: in live run 11 a 12-study brief with 48 abstract items and a 4,000-token output reserve was refused as `context_limit` without a call). |
 | DF-07 · Targeted verification | For each accepted counterexample or candidate, issue bounded on-demand evidence requests to cited studies that have indexed full text, within a shared limit of 6 calls, further reduced so that 8 calls stay reserved for literature gaps (amended 2026-12-11, was 8 calls with no reserve). Rebuild the comparison snapshot afterwards. A counterexample is *verified* only with a fully supported on-demand claim. A gap is *established* only under the architecture rule: fully supported claims from at least two distinct studies and passing handoff validation. Otherwise it stays tentative. |
-| DF-09 · Literature gaps | After the verdict, extract grounded signals from the final snapshot (author-reported limitations, corroborated explicit missing evaluations, Engine 3 conflict pairs; never unknown cells). One synthesis call proposes at most 5 scoped gaps citing signal IDs. A deterministic step rejects unknown signals, worldwide-absence wording and duplicates, and downgrades a borrowed `author_reported` label. One support call judges whether the cited quotes state each claim and rationale; only `supported` survives. Gaps are ranked `conflict_driven`, `moderate`, `tentative`, capped at 5, and stored as `CandidateRevision`s for Engine 5. Before the signals, if at least 4 calls are left, the stage reads the stated limitations or future work of screened full-text studies through Engine 2's on-demand reader (counterexample first, then by rank), keeping 2 calls for synthesis and support, and rebuilds the snapshot if any read ran. The stage uses the calls left under the 18-call cap, and the decision's checks never take the 8 calls reserved for it, so it has at least 8 unless screening and the decision alone used more than 10 (amended 2026-12-11 from a 15-call cap without a reserve: run 9's gap stage got 2 calls and could read no paper; run 8 found 2 supported gaps with 8); if no call is possible or the model fails, labelled `signal_fallback` candidates come from the signals. The result replays with zero calls. |
 | DF-08 · Runner and progress | One command runs the stages from a completed discovery job. Each stage is replay-safe and reports progress as it completes. The result records the verdict, its evidence tier, every quote and location, studies screened and not screened, Luna calls, tokens and elapsed time per stage. |
+| DF-09 · Literature gaps | After the verdict, extract grounded signals from the final snapshot (author-reported limitations, corroborated explicit missing evaluations, Engine 3 conflict pairs; never unknown cells). One synthesis call proposes at most 5 scoped gaps citing signal IDs. A deterministic step rejects unknown signals, worldwide-absence wording and duplicates, and downgrades a borrowed `author_reported` label. One support call judges whether the cited quotes state each claim and rationale; only `supported` survives. Gaps are ranked `conflict_driven`, `moderate`, `tentative`, capped at 5, and stored as `CandidateRevision`s for Engine 5. Before the signals, if at least 4 calls are left, the stage reads the stated limitations or future work of screened full-text studies through Engine 2's on-demand reader (counterexample first, then by rank), keeping 2 calls for synthesis and support, and rebuilds the snapshot if any read ran. The stage uses the calls left under the 18-call cap, and the decision's checks never take the 8 calls reserved for it, so it has at least 8 unless screening and the decision alone used more than 10 (amended 2026-12-11 from a 15-call cap without a reserve: run 9's gap stage got 2 calls and could read no paper; run 8 found 2 supported gaps with 8); if no call is possible or the model fails, labelled `signal_fallback` candidates come from the signals. The result replays with zero calls. |
 
 ## Budget targets
 
@@ -57,6 +66,8 @@ The gateway accepted five concurrent calls with no rate-limit error. Concurrency
 | **Total** | **at most 18** | **about 5 to 6 minutes** |
 
 Acceptance: a decision with literature gaps within 6 minutes at the 95th percentile, at most 18 Luna calls in the fast path, zero Engine 3 invariant violations, and every *not novel* verdict backed by a quoted counterexample.
+
+Measured so far: live run 12 took 251 s from submission to result (discovery 52 s, fast path 199 s) with 16 of 18 calls. It met every condition, but it is one sample on one idea. The 95th percentile has not been measured yet (DF-T9 in [tasks.md](tasks.md)).
 
 ## Unchanged
 

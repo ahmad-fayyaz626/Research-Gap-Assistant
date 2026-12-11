@@ -1,6 +1,29 @@
 # 005 — Evidence Verification
 
-**Status:** Proposed for team review.
+**Status:** Not started. The requirements below stand. The decision-first amendment that follows was approved by the owner on 2026-12-12. The EV-C budget values are fixed after the first live probe (EV-T00).
+
+## Decision-first amendment (approved 2026-12-12)
+
+Engines 1–4 now run as the [decision-first fast path](../platform/decision-first/spec.md). This amendment fits Engine 5 to that path without changing EV-01 to EV-09.
+
+| ID | Proposal |
+| --- | --- |
+| EV-A · Placement | Engine 5 is a separate, opt-in command run on the same job after the fast path, for example `python -m research_gap.verification`. The verdict and literature gaps never wait for it (as DF-A). |
+| EV-B · Input | The fast path's stored `GapDiscoveryResult` (`DecisionResult.gaps`): 0–5 first `CandidateRevision`s with `GapMetadata`. Also its `corpus_id`, its final snapshot (`DecisionResult.final_snapshot_id`), and the verdict for context. `signal_fallback` candidates are verified like the others. The decision's own candidates are not Engine 5 input, because the verdict already has its targeted checks. |
+| EV-C · Luna budget | At most **16** Luna calls and a target of about **8 minutes** for 2 rounds. Per round, that is 1 call to plan queries for all active candidates and 2 to screen up to 10 new abstracts (batches of 5, concurrent). Up to 4 more go on targeted full-text checks of decisive new studies, at 2 per check, and 1 reassesses every candidate. Measure this live, as in Phase 0, before fixing the values. |
+| EV-D · Reuse | New studies go through the same steps as the fast path. These are the provider adapters (OpenAlex, CORE, arXiv with RD-12), sentence-reference screening, selective full text (at most 2 PDFs per round), the indexer, Engine 2's on-demand reader and the Engine 3 rebuild. |
+| EV-E · Evidence tier | A `Decision` resting only on abstract evidence is labelled as abstract tier, as for *not novel* (DF-B). It becomes verified only when an on-demand check fully supports it. *This touches the evidence policy.* |
+| EV-F · Study slots | The fast path admits all 25 shortlisted studies to `study_attempts`, including those committed from their abstract. That leaves 20 slots, exactly 2 rounds of 10 (EV-01). |
+
+### Facts the implementer needs (as built, 2026-12-12)
+
+- **Where the candidates are.** The candidates are stored in the Engine 2 strategy ledger under strategy `gap_discovery`, document `@gaps`, keyed by idea and snapshot. Re-running `python -m research_gap.gaps` on the job replays the whole result with zero calls. See [where results are stored](../platform/decision-first/plan.md#where-results-are-stored).
+- **What `evidence_ids` mean.** They are Engine 3 evidence IDs, not `Passage` IDs: verified claim citations (`CitedSpan.evidence_id` in `ComparisonInput`) or abstract spans of `abstract_stated` cells. `Decision.supporting_ids` and `conflicting_ids` should use the same ID space. Check EV-05's corpus membership against the Engine 3 input of `Decision.corpus_id`.
+- **New corpus versions.** `AcquisitionRepository` derives the corpus ID from the set of committed documents. Committing a new study's document therefore mints a new `CorpusSnapshot`, and `ComparisonEngine.run(repo, corpus_id, index_config_key)` rebuilds the matrix and graph for it.
+- **Acquisition entry point.** `AcquisitionService.run` accepts only the discovery shortlist and admits at most 25 studies. Engine 5 needs an entry point for critic studies that calls `AcquisitionRepository.admit(..., limit=45)`, which already enforces the 45 ceiling.
+- **One document per study.** `source_documents` keeps one document per study (primary key session, job, study). An existing abstract-only study cannot be re-read in full text in the same job without a coordinated SQLite migration and owner approval. Engine 5 can add new studies, but cannot upgrade old ones.
+- **Rate limits.** Luna allows six dispatches per rolling 62 s, with up to 5 in flight. The included route only. A payment or quota error stops dispatch.
+- **Shared contracts.** `CandidateRevision` and `Decision` in `contracts.py` already fit and need no change.
 
 ## Start here
 
@@ -19,7 +42,7 @@ This feature delivers Milestone 7 in the [roadmap](../../ROADMAP.md). Follow [AR
 | Boundary | Responsibility |
 | --- | --- |
 | Engine 4 → critic | Supply initial `CandidateRevision`s (`0..5`), starting `CorpusSnapshot`, `ComparisonSnapshot`, and remaining global run budgets (`study_attempts`, calls, tokens, time). |
-| Critic → providers / frozen pool | Formulate bounded supporting and counterexample search queries respecting session date/language filters, using either live adapters (OpenAlex, Semantic Scholar, arXiv) or a frozen discoverable pool. |
+| Critic → providers / frozen pool | Formulate bounded supporting and counterexample search queries respecting session date/language filters, using either live adapters (OpenAlex, CORE, arXiv) or a frozen discoverable pool. |
 | Critic → Milestone 4 + Engine 2 + Engine 3 | Route newly discovered unique studies (up to `10`/round, capping total attempted studies at `45`) through acquisition, indexing, profile extraction, and comparison matrix/graph rebuild. |
 | Reassessment & decision validator | Re-evaluate **all** active candidates whenever `CorpusSnapshot` advances, enforce `Decision` invariants (`contracts.py`), and force re-evaluation after any claim refinement (`refine`). |
 | Critic → SQLite / Dashboard | Persist `CandidateRevision` chains, per-corpus `Decision` rows, round search coverage, final `corpus_id`, and resource usage. |

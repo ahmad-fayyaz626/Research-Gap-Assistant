@@ -356,3 +356,24 @@ $env:PYTHONPATH = (Resolve-Path src).Path + ";" + (Resolve-Path tests).Path
   - The verdict varies across runs on the same idea (`gap_tentative` in runs 7–10, `not_novel` in run 12), with the screened abstracts and the model's reading of "remaining battery energy" versus "energy availability".
   - A check is `verified` when its own claim is fully supported. In run 12 the claim ("the optimal EE policy has a threshold structure") is narrower than the check's question (does it adapt to remaining stored battery energy). The quotes do support a battery-dependent policy, but the check does not require the claim to answer the question.
 - **Offline suite.** 449 tests pass, 4 skipped.
+
+### 2026-12-12 · Spec alignment audit (documents only)
+
+Every spec was checked against the code on `feature/engine-3` and updated where it had drifted. No code changed.
+
+- **Budget and status.** `ARCHITECTURE.md`, `ROADMAP.md`, `README.md`, `specs/README.md`, `platform/README.md` and this folder's README said 15 calls and five minutes, and listed DF-01 to DF-08. They now say 18 calls, 8 reserved for gaps, about six minutes, and DF-01 to DF-09. They also give the status per engine.
+- **This folder.** `spec.md` gained the run commands and the measured acceptance status, and DF-08/DF-09 are back in order. `plan.md` now describes the code as built: stage flow, file table including `signals.py` and `literature.py`, budget constants with their files, storage keys and tests. `tasks.md` gained DF-T6 and DF-T7 (done) and DF-T8 to DF-T10 (open).
+- **Engine 4.** The plan, tasks and spec status now describe the build. They had listed `repository.py`, `engine.py`, `tests/gaps/` and new tables, none of which exist. The spec now defines `evidence_ids` as Engine 3 evidence IDs.
+- **Engine 5.** A decision-first amendment (EV-A to EV-F; approved by the owner later the same day, together with the platform amendments and DF-T8) and the facts its implementer needs: where the candidates are stored, the ID space, the 25-study admission cap and the one-document-per-study constraint. The plan lists the existing functions to reuse.
+- **Platform.** Orchestration, backend API and frontend each have a short proposed amendment for the fast path.
+- **Other specs.** Stale status lines in the RAG and document-processing plans and the Engine 2 spec are fixed. The RC-T07 real-data audit note now points at the live databases. "Semantic Scholar" is replaced by CORE in specs 005, backend API, frontend and evaluation.
+- **Commands.**
+
+```powershell
+python $env:TEMP\linkcheck.py   # relative links and anchors in every changed Markdown file
+$env:PYTHONPATH = (Resolve-Path src).Path + ";" + (Resolve-Path tests).Path
+.venv\Scripts\python -m unittest discover -s tests
+```
+
+- **Result.** Link check: 25 files, one missing target, `frontend/src/`. That link predates this audit and points to the dashboard folder, which does not exist yet. The test result is recorded below.
+- **Offline suite.** 449 tests pass, 4 skipped (94 s).
