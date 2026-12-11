@@ -373,11 +373,19 @@ class WorkflowTests(unittest.TestCase):
                          ["arxiv:2305.14094v2", "openalex:W1"])
 
     def test_an_arxiv_retry_after_is_honoured_only_within_the_budget(self):
-        """Live run 7: arXiv answered HTTP 429; the retry must wait as asked, or stop if that exceeds the budget."""
-        for delay, expected in ((5, [("error", 1), ("success", 2)]), (10_000, [("error", 1)])):
-            with self.subTest(delay=delay):
+        """Live run 7: arXiv answered HTTP 429; the retry must wait as asked, or stop if that exceeds the budget.
+        Live run 10: a 429 without Retry-After was retried 0.7 s later and refused again; it now waits
+        the fixed backoff first."""
+        from research_gap.discovery.workflow import ARXIV_BACKOFF
+
+        for reason, delay, expected, waited in (
+                ("http_429", 5, [("error", 1), ("success", 2)], 5),
+                ("http_429", 10_000, [("error", 1)], 0),
+                ("rate_limited", 0, [("error", 1), ("success", 2)], ARXIV_BACKOFF)):
+            with self.subTest(reason=reason, delay=delay):
                 self.setUp()
-                outcomes = [SearchError("http_429", True, delay), Page(records=(
+                waits = []
+                outcomes = [SearchError(reason, True, delay), Page(records=(
                     Record(source="arxiv", work_id="2305.14094v2", arxiv_id="2305.14094v2", title="preprint"),))]
 
                 class LimitedArxiv(FrozenProvider):
@@ -393,11 +401,23 @@ class WorkflowTests(unittest.TestCase):
 
                 adapters = tuple(LimitedArxiv(source, respond, self.calls) if source == "arxiv"
                                  else FrozenProvider(source, respond, self.calls) for source in SOURCES)
+                class LookupClock:
+                    """Records waits made between the two lookup attempts."""
+                    def __init__(self, clock):
+                        self.clock = clock
+
+                    def __call__(self, seconds):
+                        if outcomes and isinstance(outcomes[0], Page):
+                            waits.append(seconds)
+                        self.clock.wait(seconds)
+
                 start = self.clock.now
-                result = Discovery(self.journal(), adapters, TestRanker(), ScriptedPlanner(), self.clock.wait).run()
+                result = Discovery(self.journal(), adapters, TestRanker(), ScriptedPlanner(),
+                                   LookupClock(self.clock)).run()
                 lookups = [item for item in result.searches if item.query.terms == "arxiv id lookup"]
                 self.assertEqual([(item.status, item.attempt) for item in lookups], expected)
                 self.assertLess(self.clock.now - start, 10_000)
+                self.assertEqual(max(waits, default=0), waited)
 
     def test_worker_clarifies_through_api_and_delivers_durable_result(self):
         worker = DiscoveryWorker(self.repository, self.adapters(lambda source, *_: Page(records=(shared(source),))),

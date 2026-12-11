@@ -19,6 +19,10 @@ from .providers import SearchError
 from .ranking import Ranker, arxiv_key, rank, study_groups
 from .repository import Journal
 
+# Pause before retrying an arXiv lookup refused with HTTP 429 and no Retry-After header. arXiv asks
+# for at least 3 s between API requests; under load it refuses requests spaced only that far apart.
+ARXIV_BACKOFF = 10.0
+
 
 def operation(*parts) -> str:
     return json.dumps(parts, separators=(",", ":"))
@@ -314,11 +318,14 @@ class Discovery:
             events.append(event)
             if not (event.status == "error" and event.retryable):
                 break
-            if old is None and event.retry_after:
-                # Honour arXiv's Retry-After (HTTP 429 in a live run); give up if it exceeds the budget.
-                if event.retry_after >= self.journal.remaining() - 1:
+            # Honour arXiv's Retry-After (HTTP 429 in live run 7); give up if it exceeds the budget. A 429
+            # without one still needs a pause: in live run 10 the retry left 0.7 s after a 429 that took
+            # 11 s to arrive (spacing counts from the start of the last request) and was refused again.
+            pause = event.retry_after or (ARXIV_BACKOFF if event.reason == "rate_limited" else 0)
+            if old is None and pause:
+                if pause >= self.journal.remaining() - 1:
                     break
-                self.wait(event.retry_after)
+                self.wait(pause)
         searches = (*state["searches"], *events)
         event = events[-1]
         found = [record for record in (event.page.records if event.page else ())

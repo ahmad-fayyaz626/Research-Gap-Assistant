@@ -144,3 +144,19 @@ $env:PYTHONPATH = (Resolve-Path src).Path + ";" + (Resolve-Path tests).Path
 
 - **Tests.** `tests/discovery/test_providers.py::test_arxiv_id_lookup_uses_one_id_list_request_and_skips_unknown_ids`; `tests/discovery/test_workflow.py::test_shortlisted_arxiv_ids_gain_their_arxiv_record_in_one_replayable_lookup`, `test_a_timed_out_arxiv_lookup_is_retried_once`, `test_an_arxiv_retry_after_is_honoured_only_within_the_budget`. The last test found that the lookup's error event dropped arXiv's `Retry-After`; fixed. Full suite: 447 tests, 4 skipped, no failures.
 - **Live.** Run 6: both attempts of an 8 s request timed out. Run 7: 2 attempts timed out (a direct probe returned HTTP 429). Runs 8 and 9: one successful request for 9 IDs; 9 shortlisted studies gained their arXiv record, and the decisive studies' arXiv PDFs were acquired (2 and 3 of 3 full texts, against 1 of 3 in runs 6 and 7).
+
+### 2026-12-12 · RD-12 backoff after HTTP 429 without Retry-After
+
+- **Change.** A lookup refused with HTTP 429 and no `Retry-After` waits a fixed 10 s (`ARXIV_BACKOFF`) before its one retry, under the same budget rule.
+- **Why.** Live run 10 (2026-12-11, `.local/live-df10-2026-12-11`): the first lookup attempt received HTTP 429 after 11 s; the retry left 0.7 s later, because spacing counts from the start of the previous request, and was refused again. With no arXiv record, the arXiv-only studies had no PDF route: 1 of 3 full texts (3 other tries returned HTTP 403).
+- **Rejected alternative.** Using the arXiv PDF that OpenAlex lists for a merged work (e.g. `https://arxiv.org/pdf/2305.14094` on `openalex:W4387870017`, a conference paper). The PDF is the arXiv preprint, not that version; acquisition must record the exact version it reads (api-guide; developer-guide).
+- **Commands.**
+
+```powershell
+$env:PYTHONPATH = (Resolve-Path src).Path + ";" + (Resolve-Path tests).Path
+.venv\Scripts\python -m unittest tests.discovery.test_workflow
+.venv\Scripts\python -m unittest discover -s tests
+```
+
+- **Tests.** `test_an_arxiv_retry_after_is_honoured_only_within_the_budget` gains a third case: a `rate_limited` error with no delay waits exactly 10 s, then succeeds on attempt 2. 19 workflow tests pass; full suite 449 tests, 4 skipped, no failures.
+- **Live.** Runs 11 and 12: the lookup succeeded on the first attempt (12 records each), so the backoff was not exercised live. arXiv's 429s are intermittent (runs 7 and 10 of 12); the backoff improves the odds but cannot guarantee a record.
