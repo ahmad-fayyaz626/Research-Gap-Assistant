@@ -1,0 +1,61 @@
+# P2 — Decision-first fast path
+
+**Status:** Approved by the project owner on 2026-12-11. It amends Engines 2–4. Implementation is in progress; see [tasks.md](tasks.md).
+
+## Why
+
+The system answers one question for a research idea: *is there a gap, or has it been done?* A live run on 2026-12-11 showed that the comprehensive reading path cannot meet that need. Discovery took 48 s and abstract screening 231 s, PDF acquisition and indexing took 370 s, and comprehensive reading used 165 Luna calls in 34 minutes before it was stopped. Luna is limited to six calls per minute, so the number of calls sets the waiting time.
+
+The design follows Scideator ([arXiv 2409.14634](https://arxiv.org/html/2409.14634v4)). Scideator judges novelty from the titles and abstracts of the ten most relevant papers, "due to latency constraints". One decisive counterexample is enough to answer *not novel*. A gap, which is a claim about absence, can never be proved by abstracts. It stays tentative until decisive claims are verified in full text.
+
+## Decisions
+
+| ID | Decision |
+| --- | --- |
+| DF-A | The default path is decision-first. Comprehensive reading (`verify`) becomes opt-in and never blocks the answer. |
+| DF-B | Abstract evidence enters Engine 3 as the `abstract_stated` tier. It is labelled, cited, and can support only *tentative* gaps or a *not novel (abstract)* verdict. |
+| DF-C | Screening covers the top **12** studies of Engine 1's ranking (configurable 10–15). Discovery still selects 25. The rest are reported as *found, not screened*. |
+| DF-D | Engine 4 is built decision-first. It returns one verdict, at most **3** candidate gaps, and targeted verification requests. |
+| DF-E | Full text is fetched only for the top-ranked screened studies until **3** full-text documents are obtained, and at most **6** studies are tried. Other screened studies are committed from their abstract without a download (`full_text_not_requested`). |
+
+## Measured basis (Phase 0, 2026-12-11)
+
+The 24 abstracts of the live job were screened twice on the included Luna route, in five batches each. Five batches were sent at once in both cases.
+
+| Format | Wall time | Mean call | Mean output tokens | Observations kept | Rejected |
+| --- | --- | --- | --- | --- | --- |
+| Quote copying (`screening_v2`) | 35.1 s | 31.0 s | 1,512 | 62 fields, 18 results | 3 |
+| Sentence references (`screening_v3` probe) | 34.3 s | 26.4 s | 1,159 | 83 fields, 18 results | 12 (10 non-adjacent references, 2 numbers) |
+
+The gateway accepted five concurrent calls with no rate-limit error. Concurrency is the main gain: the same 24 abstracts took 231 s when sent one at a time. PDF parsing took 254 s of the 370 s index stage, about 30 s per PDF.
+
+## Requirements
+
+| ID | Required behaviour |
+| --- | --- |
+| DF-01 · Ranked subset | Screen the top *K* screenable studies by `RankedStudy.rank`, `K` = 12 by default and 10–15 allowed. A study whose scored version has no abstract does not take a slot. Neither does a likely duplicate of a higher-ranked chosen study: a version with exactly the same normalized title and the same set of author surnames (amended 2026-12-11 after the live run, where 4 of 12 slots went to 3 unlinked CORE copies and 1 abstract-less record). Studies are never merged by this rule. Studies outside the subset are committed from their abstract without a network request, appear as Engine 3 rows with `screening_not_run`, are listed as *found, not screened*, and are not shown to the reasoner. |
+| DF-02 · Sentence references | Split each abstract deterministically into sentences with exact offsets. The model cites one to three sentence IDs per observation; the quote is the exact contiguous abstract text from the first to the last cited sentence. An unknown or out-of-range ID, a span longer than three sentences, or a number that is absent from the span withholds that observation with its reason. Existing `screening` and `screening_v2` results replay unchanged. |
+| DF-03 · Bounded concurrency | Up to `burst` calls (default 1, fast path 5) may be in flight together. No more than six dispatches occur in any rolling 62-second window. Every dispatch time is persisted before network I/O. A payment or quota error stops all further dispatch. |
+| DF-04 · Decisive full text | Acquire full text in rank order among screened studies that have an open PDF location until 3 full-text documents are committed or 6 studies have been tried. The fast path parses natively without the layout re-parse (`fallback_pages=0`): in the live run that re-parse added no characters and cost about 40 s per PDF. Native gaps stay recorded. Commit the remaining screened studies from the scored abstract with `failure_reason="full_text_not_requested"`. A study committed this way is never described as lacking an open PDF. |
+| DF-05 · Abstract tier | A screening observation whose span resolves against the discovery abstract produces an `abstract_stated` matrix cell, a claim node and an edge marked `tier="abstract"`. It never produces normalized labels, entity edges, verified support counts, conflict sides or an established gap. A verified claim always outranks it. |
+| DF-06 · Decision | One reasoner call returns `not_novel`, `gap_candidates` or `insufficient_evidence`. `not_novel` names one counterexample study whose cited evidence matches the idea's purpose, mechanism and evaluation. Each of at most 3 candidates states the gap, a research question, its cited evidence IDs and its attribution. A deterministic validator rejects uncited, out-of-snapshot, unknown-cell-only or universal-absence proposals. |
+| DF-07 · Targeted verification | For each accepted counterexample or candidate, issue bounded on-demand evidence requests to cited studies that have indexed full text, within a shared limit of 8 calls. Rebuild the comparison snapshot afterwards. A counterexample is *verified* only with a fully supported on-demand claim. A gap is *established* only under the architecture rule: fully supported claims from at least two distinct studies and passing handoff validation. Otherwise it stays tentative. |
+| DF-08 · Runner and progress | One command runs the stages from a completed discovery job. Each stage is replay-safe and reports progress as it completes. The result records the verdict, its evidence tier, every quote and location, studies screened and not screened, Luna calls, tokens and elapsed time per stage. |
+
+## Budget targets
+
+| Stage | Luna calls | Target time |
+| --- | --- | --- |
+| Discovery (Engine 1) | 1 | about 50 s |
+| Screening, 12 studies in 3 concurrent batches | 3 | about 35 s |
+| Decisive acquisition and indexing | 0 | about 90 s |
+| Comparison (Engine 3) | 0 | seconds |
+| Decision | 1, plus 1 retry | about 30 s |
+| Targeted verification | at most 8 | about 90 s |
+| **Total** | **at most 15** | **about 5 minutes** |
+
+Acceptance: a decision within 5 minutes at the 95th percentile, at most 15 Luna calls, zero Engine 3 invariant violations, and every *not novel* verdict backed by a quoted counterexample.
+
+## Unchanged
+
+Exact study and version scope, immutable citations and corpus snapshots, distinct `unreported`, `insufficient_evidence` and `unavailable` states, the Luna-only route, six calls per rolling minute, one active analysis per database, the 25 and 45 study budgets, and the rule that abstract-only gaps stay tentative.

@@ -1,0 +1,243 @@
+# Decision-first fast path — verification
+
+Live-provider measurements are recorded separately from offline tests and controlled experiments.
+
+## Checklist
+
+- [x] DF-T0 concurrency and reply-format measurement (live)
+- [x] DF-T1 documents updated
+- [x] DF-T2 Engine 2 offline tests
+- [x] DF-T3 Engine 3 offline tests and `-v2` evaluation gates
+- [x] DF-T4 Engine 4 offline tests
+- [x] DF-T5 live acceptance run within budget (run 3, 2026-12-11: 167.5 s from discovery to decision, 5 Luna calls)
+
+## Run log
+
+### 2026-12-11 · DF-T0 · Live measurement (provider demonstration, not an experiment)
+
+- **Input.** The 24 abstracts of live job `dff102cbd6414959878f8b442587f49e` (public test topic; one of the 25 studies had no abstract), read from a backup copy of its database. Route `chatgpt/gpt-6-luna`, included plan, `output_tokens` 4000.
+- **Procedure.** A scratch probe sent five sentence-reference batches at once, waited until 63 s had passed since the first dispatch, then sent the same five batches in the current quote-copy format at once. Ten calls in total, never more than five in a rolling 62 s.
+- **Result.**
+  - All ten calls finished with `stop`; no rate-limit or quota error.
+  - Wall time 34.3 s (sentence references) and 35.1 s (quote copy), against 230.8 s for sequential screening of the same job earlier the same day.
+  - Mean output tokens 1,159 against 1,512; mean call time 26.4 s against 31.0 s.
+  - Observations kept: 83 fields and 18 principal results against 62 and 18.
+  - Rejected: 10 references to non-adjacent sentences and 2 numbers absent from the cited sentences, against 3 rejected quotes.
+- **Consequences for the design.** Concurrency is the main time saving. Sentence references are kept for exact provenance and coverage; a span of up to three consecutive sentences is allowed so that a first and third sentence citation is quoted as one exact contiguous span.
+- **Limitation.** One run of ten calls. Correctness of the extracted values was not labelled.
+
+### 2026-12-11 · DF-T2 · Engine 2 (offline)
+
+- **Changed.**
+  - `understanding/preliminary.py`: `abstract_sentences`, `screening_v3` reply contracts and interpretation, `ranked_subset`, `run_preliminary_profiles(..., sentence_references, limit)` with concurrent batches, `PreliminaryRun.unscreened_study_ids`.
+  - `understanding/strategy_model.py`: `burst` (1–5) with a pacing lock, and a per-call `ceiling`.
+  - `acquisition/service.py`: `run(..., full_text_studies, full_text_target)` and `full_text_not_requested`.
+- **Not changed.** `StrategySettings` and the shared `contracts.py`. Configuration keys of existing runs are unaffected.
+- **Commands.**
+
+  ~~~powershell
+  $env:PYTHONPATH = (Resolve-Path src).Path + ";" + (Resolve-Path tests).Path
+  .venv\Scripts\python -m unittest test_decision_first_engine2 test_understanding
+  $env:PYTHONPATH = (Resolve-Path src).Path
+  .venv\Scripts\python -m unittest discover -s tests
+  ~~~
+
+- **Results.**
+  - New file `tests/test_decision_first_engine2.py`: 10 tests pass.
+    - Sentence offsets are exact.
+    - Out-of-range, over-long and number-mismatched references are withheld with reasons.
+    - Only the 7 top-ranked of 9 studies are screened, in 2 batches proven to be in flight together.
+    - Replay makes no call, including with a different subset size.
+    - A job with a `screening_v2` run keeps replaying it.
+    - A 429 stops further dispatch and every paper keeps the quota reason.
+    - With a simulated clock, burst 5 sends five calls at once, the sixth at 51.7 s, and never more than six in any 62 s.
+    - Burst 1 keeps the existing 10.3 s spacing.
+    - Selective acquisition downloads only the first listed study with a PDF until the target is met; replay makes no request.
+  - `test_understanding`: 11 existing tests pass unchanged.
+  - Full suite: 406 tests, 2 errors (the two known `discovery.test_omniroute` subtests), 4 skipped.
+
+### 2026-12-11 · DF-T3 · Engine 3 abstract tier (offline)
+
+- **Changed.**
+  - `comparison/contracts.py`: `abstract_stated` status, `GraphEdge.tier`, `abstract_claim_id`.
+  - `matrix.py` (`matrix-v2`): `abstract_observations` and `_abstract_cell`. A verified claim outranks the abstract statement, which outranks unknown states.
+  - `graph.py` (`graph-v2`): `make_abstract_edge`. Abstract edges are excluded from support counts.
+  - `invariants.py`: INV-11 re-derives abstract cells and edges from the input.
+  - `engine.py`: `comparison-v2`. The configuration digest changes.
+  - Harness `engine3-evaluation-v2`: abstract-evidence tokens, edge tier, and scenarios `-v2`.
+- **Dataset.** New frozen `evaluation/datasets/engine3-scenarios-v2.json`, derived from `-v1`, which is unchanged.
+  - `sc12` now expects an `abstract_stated` problem cell, one abstract edge and two gap checks.
+  - New `sc24-abstract-tier`.
+  - The dataset records that its expectations were derived by hand from decision G in the same change as the code, so the freeze is not independent of the implementation.
+- **Commands.**
+
+  ~~~powershell
+  $env:PYTHONPATH = (Resolve-Path src).Path + ";" + (Resolve-Path tests).Path
+  .venv\Scripts\python -m unittest discover -s tests/comparison -t tests
+  $env:PYTHONPATH = (Resolve-Path src).Path
+  .venv\Scripts\python -m research_gap.comparison_evaluation --suite fixtures --output evaluation/results/engine3-fixture-evaluation.json
+  ~~~
+
+- **Results.**
+  - Engine 3 tests: 268 pass, including 4 new in `tests/comparison/test_abstract_tier.py`.
+    - The abstract statement is shown but never counted or labelled, and creates no conflict.
+    - Abstract evidence aggregates to at most `tentative`.
+    - The contracts reject an abstract cell or edge that carries a fact.
+    - INV-11 catches a hidden statement, a dropped edge and an invented edge.
+  - Fixture evaluation: all 17 gates pass on 32 cases (24 scenarios, 17 direct, 15 seeded), including gap checks 20/20.
+  - The results file was regenerated on an uncommitted working tree (`working_tree_clean: false`). Regenerate it after the commit.
+
+### 2026-12-11 · DF-T3 follow-up · Scenario renamed
+
+- The new scenario was renamed from `sc21-abstract-tier` to `sc24-abstract-tier` because `sc21-alias-and-distinct-models` already exists.
+- The dataset is uncommitted and still being frozen in this change, so it was renamed in place.
+- The fixture results were regenerated: all 17 gates pass.
+
+### 2026-12-11 · DF-T4 and DF-T5 (offline) · Engine 4 and the runner
+
+- **Code.** New `src/research_gap/gaps/` modules: `contracts.py`, `brief.py`, `reasoner.py`, `validator.py`, `decide.py`, `runner.py` and `__main__.py`. In `understanding/strategy_store.py` the strategy type hint now includes `decision`.
+- **Storage.** No new table and no schema change. The decision uses the existing Engine 2 ledger (`engine2_strategy_runs`, `engine2_strategy_calls` and `engine2_strategy_plans`) under strategy `decision`.
+- **Commands.**
+
+  ~~~powershell
+  $env:PYTHONPATH = (Resolve-Path src).Path + ";" + (Resolve-Path tests).Path
+  .venv\Scripts\python -m unittest tests.test_decision_first_engine4 -v
+  .venv\Scripts\python -m unittest discover -s tests
+  $env:PYTHONPATH = (Resolve-Path src).Path
+  .venv\Scripts\python -m research_gap.gaps --help
+  ~~~
+
+- **Results.**
+  - `tests/test_decision_first_engine4.py`: all 14 tests pass.
+    - **Validator.** Seven seeded bad proposals are each rejected with their reason:
+      - no counterexample;
+      - a counterexample study that was not examined;
+      - a missing facet;
+      - an unknown alias;
+      - another study's evidence;
+      - universal-absence wording;
+      - an unknown candidate alias.
+    - **Partial repairs.** Defects in an otherwise valid reply are recorded and repaired conservatively:
+      - an unsupported `author_reported` is downgraded;
+      - a check on an uncited study is dropped.
+    - **Verdict rules.**
+      - *Not novel* stays `abstract` unless every cited record is verified or a fully supported on-demand check confirms it.
+      - A gap is `established` only with two studies whose `verified_basis` is the candidate's own evidence. A borrowed basis is marked `verified_for_another_question` and stays tentative.
+      - If every contributor is rejected, the result is `insufficient_evidence`.
+    - **Seeded end to end on `sc24`.**
+      - The brief carries no raw evidence identifiers.
+      - A *not novel* verdict is verified by one check on the acquired full text (decision 1 call, verification 2 calls).
+      - Replay returns an identical result with zero model calls and zero checks.
+      - Invalid replies are retried within the bound and end as `insufficient_evidence`.
+      - Checks skip studies without full text and stop at the 8-call budget.
+    - **Runner.**
+      - Screening uses `limit=12` with sentence references.
+      - PDF tries follow rank: the top 6, target 3.
+      - Progress is reported in stage order, and stage usage is prepended.
+      - Bounds are validated.
+  - Full suite: 424 tests ran, with 2 errors and 4 skipped. Both errors are the known `discovery.test_omniroute` dotenv tests, which fail because of this machine's `.env`; they are unrelated to this change.
+  - `python -m research_gap.gaps --help` runs without any model call.
+- **Limitations.**
+  - The live acceptance run (DF-T5) has not run. It needs the owner's approval, a public topic and a completed discovery job.
+  - A *gap established* verdict also needs the handoff validation of the scored version. In the fast path, the scored version has only screening fields unless Strategy C profiled it, so most gaps will be `gap_tentative`. This is intended: it is the conservative reading of the architecture rule.
+  - The decisive full-text studies are chosen by rank before the decision. An abstract-only commit cannot be upgraded later in the same job.
+
+### 2026-12-11 · Live run · Discovery through Engine 3
+
+These are live-provider demonstrations, not controlled experiments.
+
+- **Setup.**
+  - Topic (public): "Early-exit neural networks for low-latency inference on edge devices", from 2020, English.
+  - The same topic as the earlier comprehensive live job, so the two can be compared.
+  - Route: included `chatgpt/gpt-6-luna` through OmniRoute 3.8.55.
+  - Runner: `python -m research_gap.gaps ... --through compare`. No decision call was made.
+- **Run 1** (database `.local/live-df-2026-12-11`):
+  - Times: Engine 1 82.2 s; fast path 198.0 s (screen 19.4, acquire 92.2, index 77.2, compare 3.1).
+  - **Finding 1 — top-12 slots wasted.** 4 of the top 12 slots went to an abstract-less record (rank 1) and to 3 duplicates that Engine 1 did not link by identifier: CORE copies of arXiv and DOI studies with the same title and authors. Across the shortlist, 5 of 25 entries are such duplicates.
+  - **Finding 2 — slow, empty layout re-parse.** 80 of the 92 acquisition seconds were the layout re-parse (8 pages per PDF, 4–9 s each). It added 0 characters to either PDF and hit the 45 s budget.
+  - **Finding 3 — tries spent on studies with no PDF.** 3 of the 6 full-text tries went to studies with no open PDF location.
+  - **Finding 4 — cold start in indexing.** On a database copy, indexing takes 39.7 s: 15.6 s model load and about 9 s per PDF. The live stage took 77 s, so the rest is cold start.
+- **Fixes.**
+  - Screening subset rule (DF-01).
+  - PDF tries only for studies that have an open PDF location (DF-04).
+  - `fallback_pages=0` in the fast path (`--fallback-pages`).
+  - The embedding model is loaded in a background thread during screening and acquisition.
+  - Tests:
+    - `tests/test_decision_first_engine2.py::ScreeningSubsetTests` covers the subset rule;
+    - `RunnerTests` covers the PDF-try filter and the warm-up.
+- **Run 2** (database `.local/live-df2-2026-12-11`, a new job after the fixes):
+  - **Times.** Engine 1 41.0 s. Fast path 87.9 s: screen 23.3 s, acquire 13.1 s, index 41.3 s, compare 1.6 s, plus about 8 s of process start. **Discovery to Engine 3 snapshot: 128.9 s.**
+  - **Luna.** 3 screening calls in flight together (19.7, 8.9 and 23.0 s each). 4,747 input tokens and 2,381 output tokens. No 429 errors.
+  - **Screening.**
+    - 12 distinct studies.
+    - 39 of 72 fields stated: problem 10, methods 12, findings 12, datasets 2, metrics 3.
+    - 1 observation withheld (`invalid_sentence_reference`, fail-closed).
+    - 0 quote mismatches when quotes are re-checked against the abstracts.
+    - Principal result stated for 11 of 12 studies.
+    - A manual read of all 39 values found them faithful to their quotes, including every number.
+  - **Acquisition.**
+    - 6 tries, 2 full texts.
+    - The other 4 tries were HTTP 403 from the publishers.
+    - Native parsing took about 1 s per unit, versus about 40 s per PDF before.
+  - **Engine 3.**
+    - 25 rows: 39 `abstract_stated`, 105 `insufficient_evidence` and 6 `unavailable` cells.
+    - Every stated screening field became exactly one abstract cell and one abstract edge (39 of 39).
+    - 0 support counts, labels and conflicts, as designed for the abstract tier.
+    - The snapshot committed with every invariant passing.
+  - Full offline suite: 425 tests ran, with the 2 known `discovery.test_omniroute` dotenv errors and 4 skipped.
+- **Comparison.** On the same topic before the redesign:
+  - screening took 230.8 s (25 studies, one call at a time);
+  - the index stage took 370 s;
+  - comprehensive verification was stopped at 165 calls after 34 minutes.
+- **Remaining limitations.**
+  - The full-text target of 3 was missed in both runs (2 found), because 4 publishers returned 403. The 6-try cap is the approved bound.
+  - Engine 1 still shortlists unlinked duplicates (an identity-policy change that needs owner approval).
+  - Unscreened rows are labelled `screening_not_run`, which is true but does not say that screening skipped them by selection.
+  - Indexing is CPU-bound: the cold model load plus about 9 s per PDF.
+  - The abstract tier gives Engine 3 no cross-study counts: support counts need verified claims.
+
+### 2026-12-11 · Fixes for every open problem, and live run 3 (acceptance)
+
+The owner asked to fix every open problem and approved these changes:
+
+- amend RD-05 to merge exact title-and-author matches;
+- use the CORE API for CORE PDFs;
+- keep the 6-try PDF cap.
+
+**Fixes.**
+
+| Engine | Problem | Fix | Test |
+| --- | --- | --- | --- |
+| 1 | CORE copies of arXiv and DOI papers took 5 of 25 shortlist slots | `study_groups` merges versions with an identical normalized title and an identical set of author surnames, unless DOIs or arXiv IDs conflict. Every other title match is still only flagged (RD-05 amended). | `tests/discovery/test_ranking.py` (other authors, missing authors and a conflicting arXiv ID stay separate; input order does not matter) |
+| Acquisition | Every `core.ac.uk/download` link returned HTTP 403 | With `CORE_API_KEY`, read `api.core.ac.uk/v3/outputs/<id>/download`. The key goes only to that HTTPS host. CORE answers arXiv-sourced outputs with an HTTP redirect to the arXiv abstract page, so the canonical `https://arxiv.org/pdf/<id>` is followed, keyless. Every other downgrade stays blocked. | `tests/test_acquisition.py` (key scope, the redirect without the key, the arXiv mapping, other downgrades blocked) |
+| 3 | `ambiguous_with` was always empty on live data. Engine 1 stores version-ID pairs; the adapter compared them with study IDs, and the test seed used study IDs, which hid the bug. | `ambiguous_partners` maps both forms to shortlisted study IDs | `tests/comparison/test_abstract_tier.py::LiveDataRegressionTests` |
+| 2/3 | Studies left out of the screening subset were labelled `screening_not_run` | New version screening status `not_selected` and reason `not_selected_for_screening` in the Engine 3 matrix and the Engine 2 handoff | `LiveDataRegressionTests` |
+| 4 | The verification stage reported 0 tokens | Tokens are taken from the ledger (`on_demand`) before and after the checks | Engine 4 suite |
+| Tests | The 2 `discovery.test_omniroute` errors | The test cleared every environment variable, so OpenSSL on Windows could not create a context. It now keeps `SYSTEMROOT`, `WINDIR`, `TEMP` and `TMP` (no credentials). | `tests/discovery/test_omniroute.py` |
+
+**Run 3** (database `.local/live-df3-2026-12-11`, new job, same public topic, `--through decide`). These are live-provider demonstrations, not controlled experiments.
+
+- **Engine 1.** 46.8 s, 1 Luna call. 0 duplicate titles on the shortlist (5 before). 8 studies now carry more than one version, and 3 ambiguous pairs stay flagged.
+- **Fast path.** 120.7 s in total:
+  - screen 28.4 s (3 calls in flight together);
+  - acquire 29.3 s, **3 of 3 full texts**: one is the arXiv PDF that the merge made available, and 4 attempts were needed;
+  - index 37.8 s;
+  - compare 1.1 s;
+  - decision 8.75 s (1 call; 4,630 input and 362 output tokens);
+  - verification 9.5 s (1 call).
+- **Total.** **167.5 s from discovery to decision, 5 Luna calls** in the fast path, plus 1 in Engine 1. The target was about 5 minutes and at most 15 calls.
+- **Decision.** `not_novel` at the `abstract` tier. The counterexample is "Towards Edge Computing Using Early-Exit Convolutional Neural Networks", which matches the purpose, mechanism and evaluation, citing three abstract statements.
+  - Its full-text check found the measurement details, but Engine 2's guard kept them `evidence_found_unverified` (`uncited_claim_terms`).
+  - So the tier correctly stays `abstract`. Nothing was rejected.
+- **Replay.** Re-running the same command took 30.6 s. The ledger held 5 calls before and 5 after (zero new calls), and the verdict and counterexample were identical.
+- **CORE route, live.** Three CORE outputs that previously returned 403 (530230895, 618079184 and 587768131) now download as PDFs through CORE's API and its arXiv redirect: 2.6 MB, 0.5 MB and 2.1 MB, in 2–5 s each.
+- **Regression.**
+  - Full offline suite: 429 tests pass, 4 skipped, no errors.
+  - Engine 3 fixture evaluation: all 17 gates pass on 32 cases.
+
+**Remaining limitations.**
+
+- `gap_established` needs handoff-validated verified claims, so in the fast path most gaps will be `gap_tentative`.
+- A broad topic, as in this run, is expected to come out `not_novel`. A specific idea is needed to exercise gap candidates live.
+- CORE outputs that are not arXiv-sourced have not been observed live yet.
+- Indexing is CPU-bound (about 38 s).
