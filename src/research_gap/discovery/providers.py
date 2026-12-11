@@ -266,7 +266,24 @@ class Arxiv:
             "start": offset,
             "max_results": request.limits.page_size,
         }
-        body = request_bytes(self.client, self.url, params, {}, timeout)
+        entries, total = self._feed(request_bytes(self.client, self.url, params, {}, timeout), strict=True)
+        records = [record for entry in entries if (record := self.record(entry)) is not None]
+        next_offset = offset + len(entries)
+        return Page(records=tuple(records), skipped=len(entries) - len(records),
+                    next_cursor=str(next_offset) if entries and next_offset < total else None)
+
+    def lookup(self, identifiers: tuple[str, ...], timeout: float) -> Page:
+        """Fetch arXiv's own records for known arXiv IDs in one `id_list` request (RD-12). An ID
+        arXiv does not know comes back as an error entry and is skipped, not fatal."""
+        if not identifiers or any(not re.fullmatch(r"(?:\d{4}\.\d{4,5}|[a-z.-]+/\d{7})", item) for item in identifiers):
+            raise SearchError("unsearchable_query")
+        params = {"id_list": ",".join(identifiers), "max_results": len(identifiers)}
+        entries, _ = self._feed(request_bytes(self.client, self.url, params, {}, timeout), strict=False)
+        records = [record for entry in entries if (record := self.record(entry)) is not None]
+        return Page(records=tuple(records), skipped=len(entries) - len(records))
+
+    @staticmethod
+    def _feed(body: bytes, *, strict: bool):
         try:
             xml = body.decode("utf-8-sig")
             if re.search(r"<!\s*(?:doctype|entity)\b", xml, re.IGNORECASE):
@@ -275,15 +292,15 @@ class Arxiv:
             if feed.tag != f"{{{ATOM['a']}}}feed":
                 raise ValueError("missing feed")
             entries = feed.findall("a:entry", ATOM)
-            if any("/api/errors" in (entry.findtext("a:id", namespaces=ATOM) or "") for entry in entries):
+            errors = ["/api/errors" in (entry.findtext("a:id", namespaces=ATOM) or "") for entry in entries]
+            if strict and any(errors):
                 raise SearchError("arxiv_feed_error")
-            total = int(feed.findtext("os:totalResults", namespaces=ATOM))
+            entries = [entry for entry, error in zip(entries, errors) if not error]
+            reported = feed.findtext("os:totalResults", namespaces=ATOM)
+            total = int(reported) if strict or reported is not None else len(entries)
         except (ElementTree.ParseError, ValueError, TypeError):
             raise SearchError("malformed_response") from None
-        records = [record for entry in entries if (record := self.record(entry)) is not None]
-        next_offset = offset + len(entries)
-        return Page(records=tuple(records), skipped=len(entries) - len(records),
-                    next_cursor=str(next_offset) if entries and next_offset < total else None)
+        return entries, total
 
     def record(self, entry):
         def field(path):

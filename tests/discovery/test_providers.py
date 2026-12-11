@@ -107,6 +107,18 @@ class ProviderTests(unittest.TestCase):
         with self.assertRaisesRegex(SearchError, "arxiv_feed_error"):
             Arxiv(client).fetch(self.request, self.query, None, 3)
 
+    def test_arxiv_id_lookup_uses_one_id_list_request_and_skips_unknown_ids(self):
+        feed = FEED.replace("<opensearch:totalResults>2</opensearch:totalResults>", "").replace(
+            "</feed>", "<entry><id>http://arxiv.org/api/errors#incorrect_id_format_for_9999.99999</id></entry></feed>")
+
+        def respond(request):
+            self.assertEqual(dict(request.url.params), {"id_list": "2401.12345,9999.99999", "max_results": "2"})
+            return httpx.Response(200, text=feed)
+        page = Arxiv(self.client(respond)).lookup(("2401.12345", "9999.99999"), 3)
+        self.assertEqual([record.version_id for record in page.records], ["arxiv:2401.12345v2"])
+        with self.assertRaisesRegex(SearchError, "unsearchable_query"):
+            Arxiv(self.client(lambda request: self.fail("sent"))).lookup(("all:edge",), 3)
+
     def test_arxiv_retains_topic_terms_after_the_fourteenth_word(self):
         terms = [f"term{number}" for number in range(14)] + ["latency", "raspberry", "pi"]
 

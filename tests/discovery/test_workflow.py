@@ -301,6 +301,104 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(len(result.selected), 1)
         self.assertEqual(len(reopened.attempts(key)), 2)
 
+    def test_shortlisted_arxiv_ids_gain_their_arxiv_record_in_one_replayable_lookup(self):
+        lookups = []
+
+        class LookupArxiv(FrozenProvider):
+            def lookup(self, identifiers, timeout):
+                lookups.append(identifiers)
+                return Page(records=(
+                    Record(source="arxiv", work_id="2305.14094v2", arxiv_id="2305.14094v2",
+                           title="edge latency preprint", published="2023-05-01"),
+                    # A conflicting DOI keeps the record out of the study (RD-05), and an unrequested
+                    # record is ignored.
+                    Record(source="arxiv", work_id="2306.00001v1", arxiv_id="2306.00001v1", doi="10.1234/elsewhere",
+                           title="edge latency other preprint", published="2023-06-01"),
+                    Record(source="arxiv", work_id="2399.00001v1", arxiv_id="2399.00001v1", title="edge latency"),
+                ))
+
+        def respond(source, *_):
+            if source != "openalex":
+                return Page()
+            return Page(records=(
+                Record(source="openalex", work_id="W1", doi="10.1234/one", arxiv_id="https://arxiv.org/abs/2305.14094",
+                       title="edge latency study", published="2024-02-01"),
+                Record(source="openalex", work_id="W2", doi="10.1234/two", arxiv_id="2306.00001",
+                       title="edge latency other", published="2024-03-01"),
+            ))
+
+        journal = self.journal()
+        adapters = tuple(LookupArxiv(source, respond, self.calls) if source == "arxiv"
+                         else FrozenProvider(source, respond, self.calls) for source in SOURCES)
+        result = Discovery(journal, adapters, TestRanker(), ScriptedPlanner(), self.clock.wait).run()
+        self.assertEqual(lookups, [("2305.14094", "2306.00001")])
+        versions = {study.scored_version_id: [item.version_id for item in study.versions] for study in result.selected}
+        self.assertEqual(versions, {"openalex:W1": ["arxiv:2305.14094v2", "openalex:W1"], "openalex:W2": ["openalex:W2"]})
+        self.assertIn(("arxiv:2306.00001v1", "openalex:W2"), result.ambiguous_matches)
+        lookup = result.searches[-1]
+        self.assertEqual((lookup.source, lookup.status, lookup.cursor), ("arxiv", "success", "2305.14094,2306.00001"))
+        self.assertEqual(result.provider_calls, 7)   # 2 plans x 3 sources + 1 lookup
+        # Replay reads the journaled lookup instead of calling arXiv again.
+        before = tuple(study.model_copy(update={"versions": tuple(v for v in study.versions if v.source != "arxiv")})
+                       for study in result.selected)
+        replay = Discovery(journal, adapters, TestRanker(), ScriptedPlanner(), self.clock.wait).preprints(
+            {"selected": before, "searches": result.searches[:-1]})
+        self.assertEqual(len(lookups), 1)
+        self.assertEqual(replay["selected"], result.selected)
+
+    def test_a_timed_out_arxiv_lookup_is_retried_once(self):
+        outcomes = [SearchError("timeout", True), Page(records=(
+            Record(source="arxiv", work_id="2305.14094v2", arxiv_id="2305.14094v2", title="edge latency preprint"),))]
+
+        class FlakyArxiv(FrozenProvider):
+            def lookup(self, identifiers, timeout):
+                self.calls.append(("lookup", timeout))
+                outcome = outcomes.pop(0)
+                if isinstance(outcome, Exception):
+                    raise outcome
+                return outcome
+
+        def respond(source, *_):
+            return Page(records=(Record(source="openalex", work_id="W1", arxiv_id="2305.14094",
+                                        title="edge latency study", published="2024-02-01"),)) \
+                if source == "openalex" else Page()
+
+        adapters = tuple(FlakyArxiv(source, respond, self.calls) if source == "arxiv"
+                         else FrozenProvider(source, respond, self.calls) for source in SOURCES)
+        result = Discovery(self.journal(), adapters, TestRanker(), ScriptedPlanner(), self.clock.wait).run()
+        lookups = [item for item in result.searches if item.query.terms == "arxiv id lookup"]
+        self.assertEqual([(item.status, item.attempt) for item in lookups], [("error", 1), ("success", 2)])
+        self.assertTrue(all(call[1] <= 20 for call in self.calls if call[0] == "lookup"))
+        self.assertEqual([item.version_id for item in result.selected[0].versions],
+                         ["arxiv:2305.14094v2", "openalex:W1"])
+
+    def test_an_arxiv_retry_after_is_honoured_only_within_the_budget(self):
+        """Live run 7: arXiv answered HTTP 429; the retry must wait as asked, or stop if that exceeds the budget."""
+        for delay, expected in ((5, [("error", 1), ("success", 2)]), (10_000, [("error", 1)])):
+            with self.subTest(delay=delay):
+                self.setUp()
+                outcomes = [SearchError("http_429", True, delay), Page(records=(
+                    Record(source="arxiv", work_id="2305.14094v2", arxiv_id="2305.14094v2", title="preprint"),))]
+
+                class LimitedArxiv(FrozenProvider):
+                    def lookup(self, identifiers, timeout):
+                        outcome = outcomes.pop(0)
+                        if isinstance(outcome, Exception):
+                            raise outcome
+                        return outcome
+
+                def respond(source, *_):
+                    return Page(records=(Record(source="openalex", work_id="W1", arxiv_id="2305.14094",
+                                                title="edge latency study", published="2024-02-01"),))                         if source == "openalex" else Page()
+
+                adapters = tuple(LimitedArxiv(source, respond, self.calls) if source == "arxiv"
+                                 else FrozenProvider(source, respond, self.calls) for source in SOURCES)
+                start = self.clock.now
+                result = Discovery(self.journal(), adapters, TestRanker(), ScriptedPlanner(), self.clock.wait).run()
+                lookups = [item for item in result.searches if item.query.terms == "arxiv id lookup"]
+                self.assertEqual([(item.status, item.attempt) for item in lookups], expected)
+                self.assertLess(self.clock.now - start, 10_000)
+
     def test_worker_clarifies_through_api_and_delivers_durable_result(self):
         worker = DiscoveryWorker(self.repository, self.adapters(lambda source, *_: Page(records=(shared(source),))),
                                  TestRanker(), ScriptedPlanner(clarify=True), limits=Limits(calls=3))

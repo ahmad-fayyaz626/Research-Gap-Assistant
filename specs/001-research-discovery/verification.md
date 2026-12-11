@@ -134,3 +134,13 @@ Provider references: [OpenAlex pagination](https://help.openalex.org/api/paging/
 - **Rule.** `study_groups` now merges versions that have an identical normalized title and an identical set of author surnames, unless their DOIs or arXiv IDs conflict. Different, partial or missing authors, or conflicting identifiers, are still only flagged.
 - **Test.** `tests/discovery/test_ranking.py::test_exact_title_and_author_set_merge_unlinked_copies_but_nothing_looser`. The full suite passes (429 tests).
 - **Live result** (run 3, see the [decision-first log](../platform/decision-first/verification.md)): 0 duplicate titles on the shortlist, 8 multi-version studies, 3 ambiguous pairs still flagged.
+
+### 2026-12-11 · RD-12 · Preprint records
+
+```powershell
+$env:PYTHONPATH = (Resolve-Path src).Path + ";" + (Resolve-Path tests).Path
+.venv\Scripts\python -m unittest discover -s tests
+```
+
+- **Tests.** `tests/discovery/test_providers.py::test_arxiv_id_lookup_uses_one_id_list_request_and_skips_unknown_ids`; `tests/discovery/test_workflow.py::test_shortlisted_arxiv_ids_gain_their_arxiv_record_in_one_replayable_lookup`, `test_a_timed_out_arxiv_lookup_is_retried_once`, `test_an_arxiv_retry_after_is_honoured_only_within_the_budget`. The last test found that the lookup's error event dropped arXiv's `Retry-After`; fixed. Full suite: 447 tests, 4 skipped, no failures.
+- **Live.** Run 6: both attempts of an 8 s request timed out. Run 7: 2 attempts timed out (a direct probe returned HTTP 429). Runs 8 and 9: one successful request for 9 IDs; 9 shortlisted studies gained their arXiv record, and the decisive studies' arXiv PDFs were acquired (2 and 3 of 3 full texts, against 1 of 3 in runs 6 and 7).

@@ -16,7 +16,7 @@ from .planner import (
     fallback, terms_key, validate_proposal,
 )
 from .providers import SearchError
-from .ranking import Ranker, rank, study_groups
+from .ranking import Ranker, arxiv_key, rank, study_groups
 from .repository import Journal
 
 
@@ -62,6 +62,7 @@ class Discovery:
         graph.add_node("plan", self.plan)
         graph.add_node("search", self.search)
         graph.add_node("rank", self.rank_pool)
+        graph.add_node("preprints", self.preprints)
         graph.add_node("publish", self.finish)
         graph.add_edge(START, "plan")
         graph.add_conditional_edges(
@@ -70,8 +71,9 @@ class Discovery:
         )
         graph.add_edge("search", "rank")
         graph.add_conditional_edges(
-            "rank", self.after_rank, {"plan": "plan", "publish": "publish"},
+            "rank", self.after_rank, {"plan": "plan", "publish": "preprints"},
         )
+        graph.add_edge("preprints", "publish")
         graph.add_edge("publish", END)
         return graph.compile().invoke({"plans": (), "searches": ()})["result"]
 
@@ -262,6 +264,81 @@ class Discovery:
             summary["selected"] = selected
             summary["excluded"] = excluded
         return summary
+
+    def preprints(self, state: State) -> State:
+        """RD-12: a shortlisted study whose records carry an arXiv ID but include no arXiv record gets
+        arXiv's own record, fetched in one journaled `id_list` request. Only records whose arXiv ID
+        was requested are kept, and they join a study only through the same RD-05 grouping, so a
+        conflicting identifier stays separate. Ranks, scores and study IDs do not change; the study
+        simply gains its preprint version, whose PDF route acquisition can use."""
+        selected = state.get("selected", ())
+        arxiv = next((provider for provider in self.providers if provider.source == "arxiv"), None)
+        if not selected or state.get("ranking_failed") or not hasattr(arxiv, "lookup"):
+            return {}
+        wanted = sorted({key for study in selected if all(item.source != "arxiv" for item in study.versions)
+                         for item in study.versions if (key := arxiv_key(item.arxiv_id))})
+        if not wanted:
+            return {}
+        self.journal.stage("preprints")
+        query = Query(terms="arxiv id lookup", facet="preprint versions of shortlisted studies")
+        work = SearchWork(arxiv, query, ",".join(wanted))
+        key = operation("arxiv_lookup", *wanted)
+        rows = self.journal.attempts(key)
+        events = []
+        # Bounded like a search: one attempt plus `limits.retries` on a transient error. arXiv's
+        # `id_list` answer took more than 8 s for nine IDs in a live run, so allow up to 20 s.
+        for number in range(1, self.request.limits.retries + 2):
+            old = next((row for row in rows if row["number"] == number), None)
+            current = SearchWork(arxiv, query, work.cursor, attempt=number)
+            if old is not None:
+                event = (SearchAttempt.model_validate_json(old["payload"]) if old["payload"] else
+                         self._event(current, "error", reason="interrupted_attempt", retryable=True))
+            else:
+                delay = self.journal.available_at("arxiv", arxiv.min_interval) - self.journal.clock()
+                if delay > 0 and delay < self.journal.remaining() - 1:
+                    self.wait(delay)
+                if self.journal.remaining() <= 1:
+                    event = self._event(current, "unattempted", reason="provider_delay_exceeds_budget")
+                elif not self.journal.reserve(key, number, "provider", source="arxiv"):
+                    event = self._event(current, "unattempted", reason="search_budget_exhausted")
+                else:
+                    try:
+                        page = arxiv.lookup(tuple(wanted), min(20, self.journal.remaining() - 1))
+                        if any(record.source != "arxiv" for record in page.records):
+                            raise SearchError("provider_identity_mismatch")
+                        event = self._event(current, "success", page=page)
+                    except SearchError as error:
+                        event = self._event(current, "error", reason=str(error), retryable=error.retryable,
+                                            retry_after=error.delay)
+                    self.journal.settle(key, number, event.model_dump_json())
+            events.append(event)
+            if not (event.status == "error" and event.retryable):
+                break
+            if old is None and event.retry_after:
+                # Honour arXiv's Retry-After (HTTP 429 in a live run); give up if it exceeds the budget.
+                if event.retry_after >= self.journal.remaining() - 1:
+                    break
+                self.wait(event.retry_after)
+        searches = (*state["searches"], *events)
+        event = events[-1]
+        found = [record for record in (event.page.records if event.page else ())
+                 if arxiv_key(record.arxiv_id) in set(wanted)]
+        if not found:
+            return {"searches": searches}
+        records = [record for search in state["searches"] if search.page for record in search.page.records]
+        groups, ambiguous = study_groups([*records, *found])
+        regrouped = dict(groups)
+        updated = []
+        for study in selected:
+            versions = regrouped.get(study.id)
+            before = {item.version_id for item in study.versions}
+            if versions is None or not before <= {item.version_id for item in versions}:
+                updated.append(study)   # the grouping changed beyond this study: keep it as ranked
+            else:
+                updated.append(study.model_copy(update={"versions": versions}))
+        return {"searches": searches, "selected": tuple(updated), "ambiguous": ambiguous,
+                "pooled": len({record.version_id for record in (*records, *found)}),
+                "resolved": len(groups)}
 
     def after_rank(self, state: State) -> str:
         successful_page = any(event.status == "success" for event in state["searches"])
