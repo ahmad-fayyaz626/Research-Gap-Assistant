@@ -506,7 +506,7 @@ Record each sign-off with name and date before merge. They do not block implemen
 
 ### 2026-12-11 · RC-T07 · Evaluation harness (layers 1–3)
 
-- **Revision:** `7aa5232` (RC-T06, committed) plus uncommitted RC-T07 files: new `src/research_gap/comparison_evaluation.py`, `tests/comparison/test_evaluation.py`, `evaluation/results/engine3-fixture-evaluation.json`. No Engine 2 or shared file changed. The results file records `commit: 7aa5232` and `working_tree_clean: false` because it was produced before these files were committed; regenerate it after committing to tie it to the final commit.
+- **Revision:** `7aa5232` (RC-T06, committed) plus uncommitted RC-T07 files: new `src/research_gap/comparison_evaluation.py`, `tests/comparison/test_evaluation.py`, `evaluation/results/engine3-fixture-evaluation.json`. No Engine 2 or shared file changed. The harness, tests and first results were committed as `ecabcbc`. The committed results file was then regenerated on a clean tree at `ecabcbc` (`working_tree_clean: true`, all gates passed) and committed separately.
 - **Harness command** (the normal entry point):
   ```powershell
   $env:PYTHONPATH = (Resolve-Path src).Path

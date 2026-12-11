@@ -1,8 +1,8 @@
 {
   "harness_revision": "engine3-evaluation-v1",
   "suite": "fixtures",
-  "commit": "7aa5232126490304da651260d431e51ce193a827",
-  "working_tree_clean": false,
+  "commit": "ecabcbcab72924f0429d7c9aacc38763883bb854",
+  "working_tree_clean": true,
   "datasets": {
     "edge-latency-comparison-v1": {
       "sha256": "ef785f50d319a8cdc9d9d8d622b344e3c421d1b176d2ef45e3b593af936ed9bb",
@@ -312,5 +312,5 @@
     }
   },
   "scope_note": "Layers 1-3 on frozen synthetic fixtures. 'Verified' means verified by Engine 2's model verifier as recorded in the fixtures; no live provider was called. Layer 4 (real-data audit) is reported separately.",
-  "runtime_seconds": 18.76
+  "runtime_seconds": 19.31
 }
