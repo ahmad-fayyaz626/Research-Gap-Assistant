@@ -26,7 +26,7 @@ discovery job (worker --discover)        1 Luna call, about 50 s
        3 index     PassageIndex.index (local BGE, ChromaDB + FTS5)                   0 calls
        4 compare   ComparisonEngine.run -> snapshot, pinned once per corpus         0 calls
        5 decide    make_decision: brief -> reasoner -> validator -> run_checks -> rebuild -> finalize
-                   1 call (+1 retry); checks <= min(6, 18 - 8 - screening - decision)
+                   1 call (+1 retry); checks + 1 answer judgement <= min(6, 18 - 8 - screening - decision)
        6 gaps      discover_gaps: enrich_limitations -> rebuild -> extract_signals ->
                    synthesis -> step-1 validation -> support -> rank, cap 5      the remaining calls, at least 8
 ```
@@ -56,7 +56,7 @@ discovery job (worker --discover)        1 Luna call, about 50 s
 | `brief.py` | Deterministic compact view of the screened studies in a snapshot. Each verified claim or abstract statement gets an alias `E1`, `E2`, … with its field, tier, value and quote; unknown fields are listed by name only. `brief_payload(brief, quote_characters)` cuts quotes. |
 | `reasoner.py` | `structured_call`: one reserved, replayable Luna call through the Engine 2 adapter, with bounded retry on invalid output. `decide` makes the decision call; `fitted_brief_payload` shortens quotes 400 → 250 → 150 only when the request would not fit the context. |
 | `validator.py` | Aliases exist and belong to the cited study; the counterexample matches all three facets; no universal-absence wording; `author_reported` needs a cited limitation; checks only on cited studies; at most 3 candidates. |
-| `decide.py` | `make_decision`: brief, reasoner, validator, targeted checks (`run_checks`, at least 2 calls per request), snapshot rebuild, deterministic verdict and tiers (`finalize`). `confirmed(check)` is the rule for a verified check: status `verified` and verdict `fully_supported`. |
+| `decide.py` | `make_decision`: brief, reasoner, validator, targeted checks (`run_checks`, at least 2 calls per request), the answer judgement (`judge_answers`, one batched call, DF-T8), snapshot rebuild, deterministic verdict and tiers (`finalize`). `confirmed(check)` is the rule for a confirming check: status `verified`, verdict `fully_supported` and answer `confirms`. Results are stored under the key prefix `result-v2:`. |
 | `signals.py` | `extract_signals`: author-reported limitations, missing evaluations (a study's own explicit negative, corroborated by another study's evidence in the same field), and Engine 3 conflict pairs. Never unknown cells. At most 30 signals, quotes up to 1,500 characters. |
 | `literature.py` | `discover_gaps`: bounded limitation reads (`enrich_limitations`), signals, synthesis, step-1 deterministic validation, step-2 support call, qualitative strength, ranking, cap of 5, `signal_fallback`, storage. |
 | `runner.py` | `prepare` (stages 1–4) and `run_fast_path` (stages 5–6); budget constants; snapshot pinning. |
@@ -77,7 +77,7 @@ Change a budget only through these constants. Then update [spec.md](spec.md), `A
 | `QUOTE_CHARACTERS`, `MAX_SIGNALS` | 1,500; 30 | `gaps/signals.py` |
 | `ARXIV_BACKOFF` | 10 s after an HTTP 429 without `Retry-After` | `discovery/workflow.py` |
 
-The call arithmetic is `decision call_budget = 18 − 8 − screening calls`, and the checks take `min(6, call_budget − decision calls)`. The gap stage gets `max(0, 18 − calls used so far)`. Each limitation read needs at least 2 calls, and 2 calls are always kept for synthesis and support.
+The call arithmetic is `decision call_budget = 18 − 8 − screening calls`, and the checks and the answer judgement together take `min(6, call_budget − decision calls)`, one of which is kept for the judgement. The gap stage gets `max(0, 18 − calls used so far)`. Each limitation read needs at least 2 calls, and 2 calls are always kept for synthesis and support.
 
 ## Where results are stored
 
@@ -85,7 +85,7 @@ There are no new tables. Everything is in the Engine 2 strategy ledger (`engine2
 
 | Strategy | Document and key | Content |
 | --- | --- | --- |
-| `decision` | `@decision`, keyed by idea and the pinned snapshot | `DecisionResult` without the gaps |
+| `decision` | `@decision`, key `result-v2:` + idea and pinned snapshot; `@decision:answers` for the judgement call | `DecisionResult` without the gaps |
 | `gap_discovery` | `@gaps`, `result:` + key of idea and snapshot | `GapDiscoveryResult` (the Engine 5 input) |
 | `fast_path` | `@fast_path`, `initial_snapshot:<corpus_id>` | The pinned first snapshot of a corpus |
 | `on_demand` | per check | Targeted checks and limitation reads |

@@ -1,6 +1,6 @@
 # Decision-first fast path — tasks
 
-**Status (2026-12-12):** DF-T0 to DF-T7 are done. DF-T8 to DF-T10 are open. 449 offline tests pass (4 skipped).
+**Status (2026-12-12):** DF-T0 to DF-T8 are done. DF-T9 is in progress and DF-T10 is open. 450 offline tests pass (4 skipped).
 
 | Task | Depends on | Pass condition | Status |
 | --- | --- | --- | --- |
@@ -12,6 +12,6 @@
 | DF-T5 · Runner and live acceptance | DF-T4 | One command produces a decision from a completed discovery job. A live run on a public topic meets the budget targets. | Done: live runs 4–12 in [verification.md](verification.md) |
 | DF-T6 · Literature gaps (DF-09) | DF-T5 | GD-01 to GD-07 acceptance cases pass offline. A live run returns supported gaps after the verdict. Replay makes zero calls. | Done: runs 8, 11 and 12 returned 2, 2 and 1 supported gaps |
 | DF-T7 · Call reserve and brief fit | DF-T6 | Checks never spend the 8 reserved calls. A brief that would exceed the context is shortened, never truncated by item. arXiv backs off after a 429. | Done 2026-12-12 (run 12: 16 of 18 calls, 251 s) |
-| DF-T8 · A check must answer its question | DF-T7 | A targeted check confirms a counterexample or candidate only when its fully supported claim answers the check's question, not a narrower one (live run 12). For example, a second support judgement compares the claim with the question; a narrower claim becomes `evidence_found_unverified`. Offline tests cover an answering claim and a narrower claim. | Open. Evidence-policy change approved by the owner on 2026-12-12 |
+| DF-T8 · A check must answer its question | DF-T7 | A targeted check confirms a counterexample or candidate only when its fully supported claim answers the check's question, not a narrower one (live run 12). One batched judgement call compares each claim with its question. A narrower, contradicting or off-topic claim stays a verified Engine 3 claim but confirms nothing. Offline tests cover a confirming, a narrower and a contradicting claim, and a failed judgement. | Done 2026-12-12 (approved by the owner). Replay of run 12 judged its check `partly`, so the verdict is now abstract tier |
 | DF-T9 · Stability and timing | DF-T7 | Live runs: 5 different public ideas, each run twice, in new databases. Record verdict agreement per idea, 95th-percentile time, calls per stage, full-text success and every stage failure. The acceptance target is 6 minutes at the 95th percentile and at most 18 calls. | In progress. Live calls approved by the owner on 2026-12-12 (about 10 runs, about 1 hour) |
 | DF-T10 · arXiv resilience | DF-T9 | If DF-T9 shows the RD-12 lookup still failing, add one later retry before discovery publishes the shortlist, within the provider budget and time limit, and record each outcome. | Open. Act only on DF-T9 evidence |

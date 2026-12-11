@@ -377,3 +377,24 @@ $env:PYTHONPATH = (Resolve-Path src).Path + ";" + (Resolve-Path tests).Path
 
 - **Result.** Link check: 25 files, one missing target, `frontend/src/`. That link predates this audit and points to the dashboard folder, which does not exist yet. The test result is recorded below.
 - **Offline suite.** 449 tests pass, 4 skipped (94 s).
+
+### 2026-12-12 · DF-T8: a check must confirm its question (owner approved)
+
+- **Change.** `gaps/decide.py` adds `judge_answers`. After the checks, one batched Luna call rates each fully supported claim against its question: `confirms`, `partly`, `contradicts` or `does_not_answer`. `confirmed()` now also requires `confirms`, so a narrower or contradicting claim stays a verified Engine 3 claim but no longer verifies the counterexample or a candidate's basis.
+  - The judgement shares the 6-call check cap and keeps 1 call for itself, so a check runs only when 3 calls are left. Without a judgement, nothing is confirmed.
+  - The judgement replays like the other calls. Results are stored under `result-v2:`, so an older job replays its decision and checks, and only the judgement is a new call.
+  - `VerificationCheck` gains `answer` and `answer_reason`; `AnswerReply` is new. The shared `contracts.py` is unchanged.
+- **Tests.**
+  - `test_a_claim_that_does_not_confirm_its_question_leaves_the_verdict_abstract` covers `partly`, `contradicts` and a failed judgement.
+  - Existing verdict tests now require `confirms`, and the "narrower" case of `test_gap_is_established_only_by_two_studies_with_their_own_verified_basis` checks that it does not establish a gap.
+  - `test_checks_never_spend_the_calls_kept_for_gaps`: a budget of 4 gives 2 check calls and 1 judgement; a budget of 3 skips the check.
+
+```powershell
+$env:PYTHONPATH = (Resolve-Path src).Path + ";" + (Resolve-Path tests).Path
+.venv\Scripts\python -m unittest tests.test_decision_first_engine4 tests.test_gap_discovery   # 29 tests OK
+.venv\Scripts\python -m unittest discover -s tests                                           # 450 tests OK, 4 skipped
+```
+
+- **Live check (replay of run 12 on a copy, `.local/live-df12-dft8-2026-12-12`).** 14 s, **1 new Luna call** (the judgement); everything else replayed.
+  - The counterexample's check (`fully_supported`, claim "The optimal EE policy has a threshold structure") was judged **`partly`**: "the threshold structure depends on confidence gain, not remaining stored battery energy".
+  - The verdict is now `not_novel` at **abstract** tier, not verified. The literature gap (multiple early exits, `moderate`) is unchanged.

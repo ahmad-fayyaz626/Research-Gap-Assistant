@@ -20,8 +20,10 @@ Attribution = Literal["author_reported", "analyst_inference"]
 ReplyVerdict = Literal["not_novel", "gap_candidates", "insufficient_evidence"]
 FinalVerdict = Literal["not_novel", "gap_established", "gap_tentative", "insufficient_evidence"]
 Support = Literal["established", "tentative", "insufficient"]
+AnswerJudgement = Literal["confirms", "partly", "contradicts", "does_not_answer"]
 MAX_CANDIDATES = 3
-MAX_VERIFICATION_CALLS = 6
+MAX_VERIFICATION_CALLS = 6   # the checks and the one answer judgement together
+MAX_JUDGED_CHECKS = 6
 
 
 # --- reasoner reply (strict JSON schema) ----------------------------------------------------------
@@ -98,6 +100,19 @@ class VerificationCheck(Contract):
     quotes: tuple[str, ...] = ()
     pages: tuple[int | None, ...] = ()
     calls: int = 0
+    # DF-T8: whether the verified claim confirms what the question asks (None: not judged).
+    answer: AnswerJudgement | None = None
+    answer_reason: str | None = None
+
+
+class AnswerItem(StrictReply):
+    check: int = Field(ge=1, le=MAX_JUDGED_CHECKS)
+    judgement: AnswerJudgement
+    reason: Text = Field(max_length=300)
+
+
+class AnswerReply(StrictReply):
+    items: tuple[AnswerItem, ...] = Field(max_length=MAX_JUDGED_CHECKS)
 
 
 class Counterexample(Contract):

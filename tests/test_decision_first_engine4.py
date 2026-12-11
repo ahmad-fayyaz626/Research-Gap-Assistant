@@ -61,6 +61,12 @@ def candidate(statement="Energy on phones is unmeasured in the examined studies.
             "evidence": list(evidence), "checks": list(checks)}
 
 
+def judgement(*items):
+    """The answer-judgement reply (DF-T8): one (judgement, reason) per judged check, in order."""
+    return json.dumps({"items": [{"check": number, "judgement": value, "reason": "fixture"}
+                                 for number, value in enumerate(items, 1)]})
+
+
 def reply(verdict, example=None, candidates=()):
     # Strict schema: parsed from JSON exactly as the model's reply is.
     return DecisionReply.model_validate_json(json.dumps({"verdict": verdict, "counterexample": example,
@@ -156,9 +162,9 @@ class VerdictTests(unittest.TestCase):
         with patch.object(decide_module, "gap_check", fake):
             return finalize(draft, checks, None)
 
-    def probe(self, status="verified", verdict="fully_supported", **update):
+    def probe(self, status="verified", verdict="fully_supported", answer="confirms", **update):
         return VerificationCheck(study_id="a", version_id="a-v1", field="methods", question="q",
-                                 purpose="counterexample", status=status, verdict=verdict, **update)
+                                 purpose="counterexample", status=status, verdict=verdict, answer=answer, **update)
 
     def test_not_novel_is_abstract_until_a_fully_supported_claim_confirms_it(self):
         proposal = reply("not_novel", counterexample(probe=check()))
@@ -170,6 +176,10 @@ class VerdictTests(unittest.TestCase):
         result = self.finalize(proposal, [self.probe()], {})
         self.assertEqual((result["verdict"], result["evidence_tier"], result["counterexample"].tier),
                          ("not_novel", "verified", "verified"))
+        # DF-T8: a fully supported claim confirms nothing unless it confirms what the question asks.
+        for answer in (None, "partly", "contradicts", "does_not_answer"):
+            with self.subTest(answer=answer):
+                self.assertEqual(self.finalize(proposal, [self.probe(answer=answer)], {})["evidence_tier"], "abstract")
 
     def test_gap_is_established_only_by_two_studies_with_their_own_verified_basis(self):
         both = reply("gap_candidates", candidates=[candidate(evidence=("E1", "E3"))])
@@ -187,10 +197,15 @@ class VerdictTests(unittest.TestCase):
                          {"verified_for_another_question"})
         # Its own fully supported checks make that evidence its own.
         own = [VerificationCheck(study_id=study, version_id=f"{study}-v1", field="findings", question="q",
-                                 purpose="candidate", candidate_index=0, status="verified", verdict="fully_supported")
+                                 purpose="candidate", candidate_index=0, status="verified", verdict="fully_supported",
+                                 answer="confirms")
                for study in ("a", "b")]
         self.assertEqual(self.finalize(borrowed, own, {"a": "verified_basis", "b": "verified_basis"})["verdict"],
                          "gap_established")
+        # A check whose claim is narrower than its question is not the candidate's own evidence (DF-T8).
+        narrower = [own[0], own[1].model_copy(update={"answer": "partly"})]
+        self.assertEqual(self.finalize(borrowed, narrower, {"a": "verified_basis", "b": "verified_basis"})["verdict"],
+                         "gap_tentative")
 
     def test_rejected_or_failed_reasoning_is_insufficient_evidence(self):
         result = self.finalize(reply("gap_candidates", candidates=[candidate()]), [], {"b": "rejected"})
@@ -254,20 +269,44 @@ class SeededDecisionTests(unittest.TestCase):
         answer = json.dumps({"verdict": "not_novel", "candidates": [], "rationale": "EdgeViT already does it.",
                              "counterexample": counterexample("edgevit", evidence=("E1", "E2"),
                                                               probe=check("edgevit", "findings"))})
-        model, sent = self.model(answer)
+        model, sent = self.model(answer, judgement("confirms"))
         investigations = []
         result = self.decide(model, self.investigate(investigations))
         self.assertEqual((result.verdict, result.evidence_tier), ("not_novel", "verified"))
         self.assertEqual(result.counterexample.study_id, "edgevit")
+        self.assertEqual(result.counterexample.check.answer, "confirms")
         self.assertEqual(investigations, [("edgevit", "openalex:edgevit-pub", "findings", 3)])
-        self.assertEqual([(item.stage, item.calls) for item in result.stages], [("decision", 1), ("verification", 2)])
-        self.assertEqual(len(sent), 1)
+        # The checks and the answer judgement share the cap of 6: 2 check calls and 1 judgement.
+        self.assertEqual([(item.stage, item.calls) for item in result.stages], [("decision", 1), ("verification", 3)])
+        self.assertEqual(len(sent), 2)
         self.assertEqual(sent[0]["studies"][0]["study_id"], "edgevit")
+        self.assertEqual([(item["question"], item["claim"]) for item in sent[1]["checks"]],
+                         [("Does it distil?", "EdgeViT cut phone latency by 20%.")])
 
         silent, again = self.model("unused")
         replay = self.decide(silent, self.investigate(investigations))
         self.assertEqual(replay, result)
         self.assertEqual((again, len(investigations)), ([], 1))
+
+    def test_a_claim_that_does_not_confirm_its_question_leaves_the_verdict_abstract(self):
+        """Live run 12 (DF-T8): the check asked whether the policy adapts to remaining battery energy;
+        the verified claim only said the policy has a threshold structure."""
+        answer = json.dumps({"verdict": "not_novel", "candidates": [], "rationale": "EdgeViT already does it.",
+                             "counterexample": counterexample("edgevit", evidence=("E1", "E2"),
+                                                              probe=check("edgevit", "findings"))})
+        for reply_text, expected, reason in ((judgement("partly"), "partly", "fixture"),
+                                             (judgement("contradicts"), "contradicts", "fixture"),
+                                             ("not json", None, "answer_not_judged:invalid_output")):
+            with self.subTest(expected=expected):
+                self.setUp()
+                model, sent = self.model(answer, reply_text)
+                result = self.decide(model, self.investigate([]))
+                probe = result.counterexample.check
+                self.assertEqual((probe.status, probe.verdict), ("verified", "fully_supported"))
+                self.assertEqual((probe.answer, probe.answer_reason), (expected, reason))
+                self.assertEqual((result.verdict, result.evidence_tier), ("not_novel", "abstract"))
+                # Calls stay within the cap of 6: 2 for the check, the rest for judgement retries.
+                self.assertLessEqual(result.stages[1].calls, 6)
 
     def test_invalid_replies_are_retried_within_the_bound_then_insufficient(self):
         model, sent = self.model("not json")
@@ -292,24 +331,28 @@ class SeededDecisionTests(unittest.TestCase):
 
     def test_checks_never_spend_the_calls_kept_for_gaps(self):
         """Live run 9: checks used 7 of 15 calls and left the gap stage 2, too few to read a paper.
-        The runner now passes a call budget; the checks stop at it, the reasoner call always runs."""
+        The runner now passes a call budget; the checks and the answer judgement stop at it, and the
+        reasoner call always runs. A check runs only when a judgement call is left after it."""
         answer = json.dumps({"verdict": "not_novel", "candidates": [], "rationale": "EdgeViT already does it.",
                              "counterexample": counterexample("edgevit", evidence=("E1", "E2"),
                                                               probe=check("edgevit", "findings"))})
-        for budget, expected, status in ((3, [("edgevit", "openalex:edgevit-pub", "findings", 2)], "verified"),
-                                         (2, [], "skipped")):
+        for budget, expected, status in ((4, [("edgevit", "openalex:edgevit-pub", "findings", 2)], "verified"),
+                                         (3, [], "skipped")):
             with self.subTest(budget=budget):
                 self.setUp()
-                model, sent = self.model(answer)
+                model, sent = self.model(answer, judgement("confirms"))
                 investigations = []
                 result = make_decision(repo=self.repo, idea=IDEA, snapshot=self.snapshot, data=self.data,
                                        model=model, settings=self.settings,
                                        investigate=self.investigate(investigations),
                                        rebuild=lambda: (self.snapshot, self.data), screened=("edgevit",),
                                        call_budget=budget)
-                self.assertEqual(len(sent), 1)
+                self.assertEqual(len(sent), 1 if status == "skipped" else 2)
                 self.assertEqual(investigations, expected)
                 self.assertEqual(result.counterexample.check.status, status)
+                self.assertLessEqual(sum(item.calls for item in result.stages), budget)
+                if status == "verified":
+                    self.assertEqual(result.evidence_tier, "verified")
                 if status == "skipped":
                     self.assertEqual(result.counterexample.check.reason, "verification_budget")
                     self.assertEqual(result.evidence_tier, "abstract")
