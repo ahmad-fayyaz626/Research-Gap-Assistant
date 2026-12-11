@@ -13,7 +13,7 @@ from ..jobs.worker import worker_slot
 from ..understanding.strategy_contracts import StrategyModel, StrategySettings
 from ..understanding.strategy_model import build_payload, complete_reserved
 from ..understanding.strategy_store import StrategyStore
-from .brief import brief_payload
+from .brief import QUOTE_LADDER, brief_payload
 from .contracts import DecisionBrief, DecisionReply
 
 DECISION_REVISION = "decision-v1"
@@ -41,10 +41,23 @@ class ReasonerOutcome:
     seconds: float
 
 
+def fitted_brief_payload(brief: DecisionBrief, model: StrategyModel, settings: StrategySettings) -> dict:
+    """The brief with the longest quote cut whose request fits the context. A brief that fits at the
+    default cut is unchanged, so stored decisions replay. If none fits, the shortest is returned and
+    the call is refused as `context_limit` as before."""
+    for limit in QUOTE_LADDER:
+        evidence = brief_payload(brief, limit)
+        size = model.input_size(build_payload(settings, INSTRUCTION, evidence, DecisionReply))
+        if size + settings.output_tokens <= settings.context_tokens:
+            break
+    return evidence
+
+
 def decide(repo: AcquisitionRepository, model: StrategyModel, settings: StrategySettings,
            brief: DecisionBrief) -> ReasonerOutcome:
     return structured_call(repo, model, settings, strategy="decision", document="@decision", phase="decision",
-                           revision=DECISION_REVISION, instruction=INSTRUCTION, evidence=brief_payload(brief),
+                           revision=DECISION_REVISION, instruction=INSTRUCTION,
+                           evidence=fitted_brief_payload(brief, model, settings),
                            schema=DecisionReply, evidence_ids=(brief.snapshot_id,))
 
 

@@ -10,6 +10,9 @@ from ..comparison.contracts import ABSTRACT_STATUS, FACTUAL_STATUSES, Comparison
 from .contracts import DecisionBrief, EvidenceRef
 
 QUOTE_CHARACTERS = 400
+# Shorter quote cuts, tried in order only when the decision request would not fit the context
+# (live run 11: 12 screened studies, 48 abstract items, refused as `context_limit` with 400).
+QUOTE_LADDER = (QUOTE_CHARACTERS, 250, 150)
 
 
 def build_brief(snapshot: ComparisonSnapshot, data: ComparisonInput, idea: str,
@@ -52,14 +55,15 @@ def build_brief(snapshot: ComparisonSnapshot, data: ComparisonInput, idea: str,
                          unknown_fields=unknown, titles=titles)
 
 
-def brief_payload(brief: DecisionBrief) -> dict:
-    """What the reasoner receives: the idea and, per study, its aliased evidence."""
+def brief_payload(brief: DecisionBrief, quote_characters: int = QUOTE_CHARACTERS) -> dict:
+    """What the reasoner receives: the idea and, per study, its aliased evidence. A shorter quote
+    cut only shortens the quoted context; every item keeps its full value and its alias."""
     studies = []
     for study_id, title in brief.titles.items():
         studies.append({
             "study_id": study_id, "title": title,
             "evidence": [{"id": item.alias, "field": item.field, "tier": item.tier, "value": item.value,
-                          "quote": " … ".join(item.quotes)[:QUOTE_CHARACTERS]}
+                          "quote": " … ".join(item.quotes)[:quote_characters]}
                          for item in brief.evidence if item.study_id == study_id],
             "unknown_fields": list(brief.unknown_fields.get(study_id, ())),
         })

@@ -67,6 +67,31 @@ def reply(verdict, example=None, candidates=()):
                                                          "candidates": list(candidates), "rationale": "fixture"}))
 
 
+class BriefFitTests(unittest.TestCase):
+    def test_quotes_are_shortened_only_as_far_as_needed_to_fit_the_context(self):
+        """Live run 11: 48 abstract items with 400-character quotes were refused as `context_limit`
+        and the verdict fell back to insufficient evidence without a call."""
+        from research_gap.gaps.reasoner import INSTRUCTION, fitted_brief_payload
+        from research_gap.understanding.field_profiles import WireSizeBound
+        from research_gap.understanding.strategy_model import build_payload
+
+        long = BRIEF.model_copy(update={"evidence": tuple(
+            item.model_copy(update={"quotes": ("x" * 600,)}) for item in BRIEF.evidence)})
+        counter = WireSizeBound()
+        size = {limit: counter.input_size(build_payload(field_settings(), INSTRUCTION, brief_payload(long, limit),
+                                                        DecisionReply)) for limit in (400, 250, 150)}
+        model = unittest.mock.Mock(input_size=counter.input_size)
+        for room, cut in ((size[400], 400), (size[250], 250), (size[150], 150), (size[150] - 1, 150)):
+            with self.subTest(room=room):
+                settings = field_settings(context_tokens=room + 2500, output_tokens=2500)
+                payload = fitted_brief_payload(long, model, settings)
+                quotes = {len(item["quote"]) for study in payload["studies"] for item in study["evidence"]}
+                self.assertEqual(quotes, {cut})
+                self.assertEqual([item["value"] for study in payload["studies"] for item in study["evidence"]],
+                                 [item.value for item in long.evidence])
+        self.assertEqual(fitted_brief_payload(BRIEF, model, field_settings()), brief_payload(BRIEF))
+
+
 class ValidatorTests(unittest.TestCase):
     def test_every_seeded_bad_proposal_is_rejected(self):
         cases = {
