@@ -353,6 +353,8 @@ class MatrixRow(Contract):
     display_version_id: Text
     title: str | None = None
     versions: tuple[RowVersion, ...] = Field(min_length=1)
+    # Engine 2's ambiguous matches, passed through unchanged: the studies stay separate rows (§5.3).
+    ambiguous_with: tuple[str, ...] = ()
     availability: str | None = None
     cells: dict[ResearchField, MatrixCell]
 
@@ -360,6 +362,9 @@ class MatrixRow(Contract):
     def check_cells(self) -> Self:
         version_ids = {item.version_id for item in self.versions}
         _unique((item.version_id for item in self.versions), "row version")
+        _sorted_unique(self.ambiguous_with, "ambiguous_with")
+        if self.study_id in self.ambiguous_with:
+            raise ValueError("a study cannot be ambiguous with itself")
         if self.display_version_id not in version_ids:
             raise ValueError("the display version must belong to the row")
         if set(self.cells) != set(FIELDS):

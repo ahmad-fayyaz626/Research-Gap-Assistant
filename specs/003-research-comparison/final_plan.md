@@ -169,7 +169,7 @@ Every contract subclasses `research_gap.contracts.Contract` (frozen, `extra="for
 | `NormalizedLabel` | `label_id`, `raw`, `canonical`, `dimension: method\|dataset\|metric\|condition`, `rule: deterministic\|alias_table\|model_proposed`, `alias_entry_id`, `anchor_claim_id`, `anchor_evidence_id` | `raw` and `canonical` are non-empty |
 | `CellClaim` | `claim_id`, `version_id`, `polarity`, `value`, `evidence_ids`, `primary: bool`, `duplicate_of` | at least one evidence ID |
 | `MatrixCell` | `study_id`, `field`, `status: supported\|explicit_negative\|unreported\|insufficient_evidence\|unavailable`, `version_id` (cited or primary), `original_values`, `normalized_labels`, `evidence_ids`, `examined_passage_ids`, `claims: tuple[CellClaim, ...]`, `audit_claim_ids`, `observations`, `field_state`, `evidence_level`, `reason`, `challenged`, `cross_version_tension`, `version_states` | A factual status needs ≥1 verified claim and non-empty `evidence_ids`. Unknown statuses need `claims=()`, `evidence_ids=()` and `original_values=()`. |
-| `MatrixRow` | `study_id`, `display_version_id`, `title`, `version_ids: tuple[(version_id, roles)]`, `availability`, `cells: dict[ResearchField, MatrixCell]` | all six fields present |
+| `MatrixRow` | `study_id`, `display_version_id`, `title`, `version_ids: tuple[(version_id, roles)]`, `ambiguous_with` (RC-T03), `availability`, `cells: dict[ResearchField, MatrixCell]` | all six fields present; `ambiguous_with` sorted, unique, and not the row's own study |
 | `ComparisonMatrix` | `rows` | `study_id` unique across rows |
 | `GraphNode` | `node_id`, `kind: study\|claim\|method\|dataset\|metric`, `canonical`, `raw_labels` | |
 | `GraphEdge` | `edge_id`, `source_id`, `target_id`, `relation`, `study_id`, `version_id`, `corpus_id`, `claim_id`, `polarity: supported\|explicit_negative`, `evidence_ids: tuple[str, ...]` (`min_length=1`) | non-empty evidence (RC-03) |
@@ -314,6 +314,18 @@ The initial entries cover the RC-02 acceptance pair (`Raspberry Pi 4B` → `Rasp
 - Verified claims with the same `(field, polarity, canonical_key(value))` across versions are duplicates. The published or peer-reviewed one is `primary`; the other is kept with `duplicate_of` and its own citations.
 - Opposite polarity across versions of one study sets `cross_version_tension=True`. That is **not** a `ConflictPair`.
 - When no claim is verified, an unknown state from the acquired-version profile outranks screening. All per-version states are kept in `version_states`.
+
+**Amended in RC-T03** (fills gaps in the rules above; no dataset expectation changed):
+- **Choosing among unknown versions:** each version gets its own status from rows 2–9. The cell takes the state of the highest-ranked source: a profile (rows 2–5), then abstract screening (rows 6–8), then text nobody analyzed (row 8, reason `screening_not_run`), then no material (row 9). Ties go to the peer-reviewed version, then published, then scored, then the lowest `version_id`.
+- **Primary order:** peer-reviewed, then published kind, then Engine 2's chosen claim (the profile field's value, strategy C only), then the lowest `claim_id`. The same key picks the representative of a duplicate group. Duplicates are grouped only among unchallenged verified claims, and a claim in the representative's own version is never marked `duplicate_of`.
+- **R2 over version preference:** when a cell has a challenged negative, the primary is chosen among the verified on-demand results that challenge it, even if another version is published. Any disagreement across versions stays visible as `cross_version_tension`.
+- **Tension:** two claims in different versions with different cell polarities. An on-demand result counts as `supported`.
+- **Row 3 fails closed:** an `unreported` extraction with no examined passages becomes `insufficient_evidence` with reason `unreported_without_examined_passages`. The shared `Extraction` contract already rejects that state, so this is only a guard.
+- **Row 9 reasons:** `metadata_only`, `parsing_failed`, `version_not_acquired` (a scored-only version without screening), then Engine 2's `source_reason`, then `profile_<status>` or `no_source_text`.
+- **"Has text":** `abstract_only`, or `full_text` with parsing `parsed` or `partial`. A failed parse without a profile is treated as having no usable text.
+- **Cells:** `field_state` holds Engine 2's whole `FieldEvidence`, so its reason is kept. `normalized_labels` are the anchored labels of the cell's claims. A label anchored to a non-verified claim raises an error.
+- **Rows:** `MatrixRow.ambiguous_with` passes Engine 2's ambiguous matches through (required by `sc20`). `title` and `availability` come from the display version, falling back through the other versions in preference order. A study with no document in the corpus raises an error.
+- **Unknown summary:** `metadata_only_studies` and `failed_studies` count studies whose every acquired version is metadata-only or failed to parse. `not_handoff_validated_versions` counts the distinct non-scored versions with at least one verified claim (R10).
 
 ### 7.4 Graph and support counts (`graph.py`)
 

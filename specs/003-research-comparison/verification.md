@@ -1,6 +1,6 @@
 # Engine 3 — verification and handoff
 
-**Status:** RC-T00 (documentation), RC-T01a (contracts and schema), RC-T01b (frozen datasets, Engine 2 adapter, claim gate and seed) and RC-T02 (normalizer; merge precision 1.000) are complete; see the run log.
+**Status:** RC-T00 (documentation), RC-T01a (contracts and schema), RC-T01b (frozen datasets, Engine 2 adapter, claim gate and seed) RC-T02 (normalizer; merge precision 1.000) and RC-T03 (matrix; golden matrix exact) are complete; see the run log.
 
 The [final plan](final_plan.md) defines the accuracy evaluation (§9) and the definition of done (§12). This page records the checks, the gates, and every run.
 
@@ -305,6 +305,45 @@ Record each sign-off with name and date before merge. They do not block implemen
   - Whitespace-separated continuations are still accepted. For example, `ResNet 50` anchors inside `ResNet 50 v1.5`. Engine 2's claim check is the only defence there.
   - The 9 known under-merges stay unmerged until alias entries with labeled pairs are added.
   - `direct_strategy_claims` handles only clean citations; tampered and unstored citations and on-demand results in direct scenarios wait for the RC-T07 loader.
+
+### 2026-12-11 · RC-T03 · Matrix
+
+- **Revision:** `64157e0` (RC-T02, committed) plus uncommitted Engine 3 changes:
+  - `src/research_gap/comparison/matrix.py` (new);
+  - `src/research_gap/comparison/contracts.py` (`MatrixRow.ambiguous_with`);
+  - `tests/comparison/direct.py` and `tests/comparison/test_matrix.py` (new).
+
+  No Engine 2 or shared file changed.
+- **Engine 3 tests:** same command as RC-T01b. Result: `Ran 156 tests`, `OK` (36 of them in `test_matrix.py`).
+- **Full offline suite:** same command as RC-T01b. Result: `Ran 288 tests`, `FAILED (errors=2, skipped=4)`. The 2 errors are the baseline `ssl.SSLError` in `discovery.test_omniroute` (both subtests of `test_worker_loads_omniroute_from_dotenv_and_respects_environment_overrides`); every other test passed.
+- **Merge gate (RC-T03), golden matrix exact:**
+  - `edge-latency-comparison-v1`, `starting-v1` and `expanded-v2`: every cell of every row equals the frozen expectation, including statuses, claims, primary and `duplicate_of`, evidence, reasons, `version_states` and titles. Both unknown summaries match exactly: 1/9 and 1/14 for unreported/insufficient, with 1 version not handoff-validated (`benchmark-v1`).
+  - `benchmark` v1/v2: the v2 claim is primary and the v1 claim is `duplicate_of` it, each keeping its own evidence.
+  - `engine3-scenarios-v1`: all 23 scenarios match through every loader they list, 29 scenario–loader runs in all. The 14 `engine2_seed` scenarios go through the real seed and adapter; the direct ones go through `tests/comparison/direct.py`. Every unknown summary matches.
+  - The 6 scenarios with both loaders give identical matrices once Engine 2's `openalex:` version prefix is mapped back.
+  - Covered through the scenarios: scored/acquired folding (`sc01`), the two analyzed versions (`sc02`), `cross_version_tension` (`sc03`), metadata-only, failed and partial parse (`sc10`), abstract-only `unreported` (`sc11`), screening-only rows 6–8 (`sc12`), the challenged negative (`sc09`), on-demand results (`sc08`) and ambiguous rows (`sc20`).
+- **Unit tests:** one per status-mapping row (1–9) plus the order between them; profile over screening over unanalyzed text over nothing, with `version_states`; primary order (published first, Engine 2's choice, lowest ID); duplicates by canonical key only across versions; tension only across versions; R2 over version preference; audit IDs and observations on every cell; the display version; the version-kind mapping pinned to `acquisition/service.py:203-204`; labels only from verified claims; determinism under shuffled input; and unknown summary counts.
+- **Fault injection** (in-memory source swaps; no file edited). Every planted fault made tests fail; the number is how many:
+
+  | Planted fault | Failing tests |
+  |---|---|
+  | Primary ignores published-first | 8 |
+  | Duplicates ignore the value | 1 |
+  | Duplicates compare raw text | 1 |
+  | Tension disabled | 4 |
+  | Challenger not forced primary (R2) | 1 |
+  | Screening outranks profile | 5 |
+  | `unreported` lost | 8 |
+  | Row 4 before row 2 | 1 |
+  | Display version always scored | 3 |
+  | Scored versions counted as not handoff-validated | 25 |
+  | Audit IDs dropped | 12 |
+  | Observations dropped | 3 |
+- **Plan amendments** (final plan §7.3, gap-filling; no dataset expectation changed): ranking unknown sources, primary order, R2 over version preference, tension, the row 3 guard, row 9 reasons, "has text", whole `FieldEvidence` on cells, labels on cells, `MatrixRow.ambiguous_with`, and unknown summary definitions.
+- **Remaining limitations:**
+  - Row order is applied literally, so a metadata-only version that still has a profile reports the profile's `insufficient_evidence`, not `unavailable`. Both are unknown, and neither produces a fact.
+  - A failed parse without a profile is `unavailable` even if the document has an abstract. `VersionInput` does not record abstract presence.
+  - Open: the `sc22` diagnostic name (see [dataset-review.md](dataset-review.md#found-in-rc-t03-no-dataset-change)) is reconciled when snapshot diagnostics are built.
 
 ## Reproduce
 

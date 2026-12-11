@@ -96,3 +96,10 @@ Study, document, claim, request and passage IDs are stored verbatim. With these 
 - The normalizer reproduces every frozen `canonical_key` and `normalized` value for all 77 pairs and all 7 guard-case outcomes. The R4 definition needed no correction.
 - Guard case `g05` (one alias claimed by two canonicals) is confounded: `rpi 4` → `rpi board` also fails the numeric guard, so `g05` alone cannot detect a missing duplicate-alias check. `test_normalizer.py` adds a digit-free case that isolates the rule. A future labels dataset should make `g05` digit-free.
 - The implementation is stricter than the frozen R4 text in one place. Superscript and subscript digits are separated before NFKC, so `10³` never becomes `103`. No pair in the dataset contains such characters, so no expected output changes.
+
+## Found in RC-T03 (no dataset change)
+
+- Every frozen matrix expectation reproduces exactly: both `edge-latency-comparison-v1` corpora, and all 23 scenarios through every loader each one lists. Where both loaders apply, they give the same matrix.
+- Scenario row expectations omit `original_values` on factual cells. The test derives them by the dataset's own `original_values` convention (claim values in claim order), not from engine output.
+- `sc20` expects `ambiguous_with` on rows, which the RC-T01a `MatrixRow` contract lacked. The field was added to Engine 3's contract; the dataset is unchanged.
+- **Open for RC-T04/RC-T06:** `sc22` lists the diagnostic `unanchored_label:sc22-methods:method`, but plan §7.2 (RC-T02) and the normalizer write `label_unanchored:sc22-methods:method:not_in_cited_span`. The dataset is frozen, so the snapshot diagnostic must be reconciled in code or by a plan amendment when snapshot diagnostics are built. "Include" will need to be defined as exact or prefix matching then.
