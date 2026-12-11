@@ -1,7 +1,7 @@
 {
-  "harness_revision": "engine3-evaluation-v1",
+  "harness_revision": "engine3-evaluation-v2",
   "suite": "fixtures",
-  "commit": "ecabcbcab72924f0429d7c9aacc38763883bb854",
+  "commit": "d80a7a6a5a8d87669a4380a5c538ee923316b023",
   "working_tree_clean": true,
   "datasets": {
     "edge-latency-comparison-v1": {
@@ -13,13 +13,19 @@
         "change_policy": "Any change to records or expected outputs requires a new dataset ID."
       }
     },
-    "engine3-scenarios-v1": {
-      "sha256": "5a8335ac32fbba31380fb2d4384312b2f08d0e7a0d4e03cf717f86e5d5f46d36",
+    "engine3-scenarios-v2": {
+      "sha256": "58924cfceaf8e8808519815e17227a49076cb6ab0ee1b136fd442fd5f7e13282",
       "frozen": {
         "date": "2026-12-11",
         "review": "specs/003-research-comparison/dataset-review.md",
         "reviewer": "Claude (the authoring agent), reviewing under authority delegated by the Engine 3 owner. Not an independent human review.",
-        "change_policy": "Any change to records or expected outputs requires a new dataset ID."
+        "change_policy": "Any change to records or expected outputs requires a new dataset ID.",
+        "derived_from": "engine3-scenarios-v1",
+        "changes": [
+          "sc12-screening-only: the stated problem field becomes abstract_stated with one abstract edge; gap checks added.",
+          "sc24-abstract-tier: new scenario for an abstract_stated cell beside a verified field."
+        ],
+        "note": "Expectations were derived by hand from decision G in specs/003-research-comparison/spec.md and the decision-first specification. The Engine 3 code for decision G was written in the same change, so this freeze is not independent of the implementation."
       }
     },
     "engine3-normalization-labels-v1": {
@@ -32,17 +38,17 @@
       }
     }
   },
-  "config_digest": "530236a20f8778a773758f792699d2285bd61c338477e905a21015ebd89c2871",
+  "config_digest": "2ced284578f42e627e3404b26998fe21dbeff797c9f9b76f92cc30494691a79f",
   "normalizer": "disabled",
   "cases": {
-    "total": 31,
+    "total": 32,
     "edge_latency_corpora": 2,
-    "scenarios": 23,
+    "scenarios": 24,
     "direct": 17,
-    "engine2_seed": 14
+    "engine2_seed": 15
   },
   "gates": {
-    "INV-01..INV-10 on every case": {
+    "INV-01..INV-11 on every case": {
       "required": "0 violations",
       "actual": 0,
       "passed": true
@@ -100,7 +106,7 @@
     "gap checks and aggregation exact": {
       "required": "exact",
       "actual": {
-        "checks": "14/14",
+        "checks": "20/20",
         "aggregation_wrong": []
       },
       "passed": true
@@ -145,9 +151,9 @@
   "metrics": {
     "layer_1_faithfulness": {
       "invariant_violations": {},
-      "cases_checked": 31,
+      "cases_checked": 32,
       "replay_determinism": {
-        "cases": 31,
+        "cases": 32,
         "builds_per_case": "2 in process (seeded: build, replay, build on a copy) + 1 per subprocess, PYTHONHASHSEED in ['1', '2']",
         "parent_pythonhashseed": "random",
         "differing_cases": [],
@@ -169,20 +175,20 @@
         "unchanged": true
       },
       "commit_round_trip": {
-        "cases": 14,
+        "cases": 15,
         "failed": []
       }
     },
     "layer_2_golden_accuracy": {
-      "matrix_cells": 264,
+      "matrix_cells": 270,
       "matrix_status_accuracy": 1.0,
       "matrix_cell_exact_accuracy": 1.0,
       "matrix_misses": {},
       "rows_mismatched": [],
       "edges": {
-        "emitted": 87,
-        "expected": 87,
-        "true_positives": 87,
+        "emitted": 91,
+        "expected": 91,
+        "true_positives": 91,
         "precision": 1.0,
         "recall": 1.0,
         "misses": {}
@@ -196,12 +202,12 @@
       "labels_mismatched": [],
       "diagnostics_missing": {},
       "gap_checks": {
-        "checked": 14,
-        "exact": 14,
+        "checked": 20,
+        "exact": 20,
         "strengths": {
           "not_handoff_validated": 2,
-          "rejected": 8,
-          "tentative": 1,
+          "rejected": 12,
+          "tentative": 3,
           "verified_basis": 3
         }
       },
@@ -212,7 +218,7 @@
       "claim_tier_distribution": {
         "audit_only": 3,
         "unverified": 9,
-        "verified": 48
+        "verified": 49
       }
     },
     "layer_3_component_accuracy": {
@@ -286,9 +292,10 @@
       },
       "status_mapping": {
         "confusion_expected_to_emitted": {
+          "abstract_stated -> abstract_stated": 2,
           "explicit_negative -> explicit_negative": 12,
-          "insufficient_evidence -> insufficient_evidence": 207,
-          "supported -> supported": 29,
+          "insufficient_evidence -> insufficient_evidence": 210,
+          "supported -> supported": 30,
           "unavailable -> unavailable": 12,
           "unreported -> unreported": 4
         },
@@ -296,21 +303,22 @@
         "engine2_state_to_engine3_status": {
           "abstract_only/extraction=-/label=-/screening=not_stated_in_abstract => insufficient_evidence": 4,
           "abstract_only/extraction=-/label=-/screening=source_limited => insufficient_evidence": 1,
-          "abstract_only/extraction=-/label=-/screening=stated => insufficient_evidence": 1,
+          "abstract_only/extraction=-/label=-/screening=stated => abstract_stated": 1,
           "abstract_only/extraction=insufficient_evidence/label=source_limited/screening=- => insufficient_evidence": 16,
           "abstract_only/extraction=unreported/label=not_stated_in_abstract/screening=- => unreported": 4,
           "full_text/extraction=-/label=-/screening=- => unavailable": 6,
           "full_text/extraction=insufficient_evidence/label=source_limited/screening=- => insufficient_evidence": 154,
           "full_text/extraction=insufficient_evidence/label=source_limited/screening=- + full_text/extraction=insufficient_evidence/label=source_limited/screening=- => insufficient_evidence": 19,
-          "full_text/extraction=insufficient_evidence/label=source_limited/screening=- + no_source/extraction=-/label=-/screening=not_stated_in_abstract => insufficient_evidence": 5,
+          "full_text/extraction=insufficient_evidence/label=source_limited/screening=- + no_source/extraction=-/label=-/screening=not_stated_in_abstract => insufficient_evidence": 9,
+          "full_text/extraction=insufficient_evidence/label=source_limited/screening=- + no_source/extraction=-/label=-/screening=stated => abstract_stated": 1,
           "full_text/extraction=supported/label=stated/screening=- => insufficient_evidence": 7,
           "metadata_only/extraction=-/label=-/screening=- => unavailable": 6,
           "verified_claim => explicit_negative": 12,
-          "verified_claim => supported": 29
+          "verified_claim => supported": 30
         }
       }
     }
   },
   "scope_note": "Layers 1-3 on frozen synthetic fixtures. 'Verified' means verified by Engine 2's model verifier as recorded in the fixtures; no live provider was called. Layer 4 (real-data audit) is reported separately.",
-  "runtime_seconds": 19.31
+  "runtime_seconds": 16.67
 }
