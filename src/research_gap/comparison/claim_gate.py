@@ -15,6 +15,7 @@ from .contracts import CitedSpan, ClaimRecord, HandoffDiscrepancy, StudyInput, T
 INTEGRITY_CODES = frozenset(("citation_unresolved", "citation_missing_record", "scope_mismatch",
                              "wrong_index_config", "profile_identity_mismatch"))
 CITATION_CODES = frozenset(("citation_unresolved", "citation_missing_record", "scope_mismatch"))
+GATE_REVISION = "claim-gate-v1"
 POLARITY = {"positive": "supported", "explicit_negative": "explicit_negative"}
 
 

@@ -1,6 +1,6 @@
 # Engine 3 — verification and handoff
 
-**Status:** RC-T00 (documentation), RC-T01a (contracts and schema), RC-T01b (frozen datasets, Engine 2 adapter, claim gate and seed) RC-T02 (normalizer; merge precision 1.000) RC-T03 (matrix; golden matrix exact) RC-T04 (graph and counts; golden edges and counts exact) and RC-T05 (conflicts; golden conflicts exact) are complete; see the run log.
+**Status:** RC-T00 (documentation), RC-T01a (contracts and schema), RC-T01b (frozen datasets, Engine 2 adapter, claim gate and seed) RC-T02 (normalizer; merge precision 1.000) RC-T03 (matrix; golden matrix exact) RC-T04 (graph and counts; golden edges and counts exact), RC-T05 (conflicts; golden conflicts exact) and RC-T06 (engine, gap checks, invariants, replay, CLI; golden gap checks exact) are complete; see the run log.
 
 The [final plan](final_plan.md) defines the accuracy evaluation (§9) and the definition of done (§12). This page records the checks, the gates, and every run.
 
@@ -73,7 +73,7 @@ Layer 4 results are reported separately from the controlled fixture results. The
 Record each sign-off with name and date before merge. They do not block implementation.
 
 - [ ] The Engine 2 owner accepts the tables and payloads in final plan §5.2 as Engine 3's read interface.
-- [ ] The team approves adding `networkx>=3.2,<4` to `pyproject.toml` (needed by RC-T04).
+- [x] The team approves adding `networkx>=3.2,<4` to `pyproject.toml` (needed by RC-T04). Approved by the project owner on 2026-12-11.
 - [ ] The Engine 4 and Engine 5 owners agree to reference `snapshot_id` and to consume `ConflictPair.kind` and `GapCheck.strength`. Note: [Engine 4's spec](../004-gap-discovery/spec.md) currently binds its own outputs to `(job_id, corpus_id)`; Engine 4 must choose which Engine 3 snapshot it reads (a pinned `snapshot_id` or `latest` by `sequence`).
 - [ ] Dashboard owner reviews the `ComparisonSnapshot` shape.
 
@@ -437,6 +437,72 @@ Record each sign-off with name and date before merge. They do not block implemen
   - No quantitative contradiction detection.
   - No broader/narrower aliases, so `sc18` stays a known miss.
   - No frozen record has a `limitations` negative or an ambiguous-match pair; both are covered by unit tests only.
+
+### 2026-12-11 · RC-T06 · Engine, gap checks, invariants, replay, CLI
+
+- **Revision:** `ef35092` (RC-T05, committed) plus uncommitted Engine 3 changes:
+  - new: `src/research_gap/comparison/{gaps,invariants,engine,__main__}.py`, `tests/comparison/{test_gaps,test_invariants,test_comparison}.py`;
+  - changed: `comparison/contracts.py` (`CellClaim.challenged`, `ComparisonSnapshot.handoffs`, sorted unique `diagnostics`), `comparison/matrix.py` (sets `challenged` on the claim), `comparison/claim_gate.py` (`GATE_REVISION`), `tests/comparison/{builders,seed,test_contracts}.py` (`seed.add_on_demand_result`).
+
+  No Engine 2 or shared file changed (`git status`).
+- **Engine 3 tests:** same command as RC-T01b. Result: `Ran 241 tests`, `OK` (12 in `test_gaps.py`, 11 in `test_invariants.py`, 15 in `test_comparison.py`).
+- **Full offline suite:** same command as RC-T01b. Result: `Ran 373 tests`, `FAILED (errors=2, skipped=4)`. The 2 errors are the baseline `ssl.SSLError` in `discovery.test_omniroute` (both subtests); every other test passed.
+- **Merge gate (RC-T06), all tests pass; golden gap checks exact:**
+  - All 14 frozen `gap_checks` (sc01, sc02, sc04, sc07, sc08, sc09) match strength, validator and reason through their loaders, including R14 (`sc07`: a field with a handoff discrepancy is rejected although Engine 2 alone gives `verified_basis`) and R15 (`sc01`: Engine 3's own checks before `not_handoff_validated`).
+  - All 9 frozen `gap_aggregation_cases` (ga01–ga09) match.
+  - Every valid frozen input (both edge-latency corpora and all 29 scenario–loader runs, 31 inputs) assembles with zero invariant violations.
+- **Build, replay and storage tests** (`test_comparison.py`, on seeded Engine 2 databases):
+  - A build commits exactly the assembled snapshot (sequence 1, one row per study, 0 attempts rows).
+  - Replay returns the stored snapshot, and the database file hash is unchanged; all 14 Engine 2-shaped scenarios build and replay this way.
+  - A new on-demand result on the same corpus (`sc08`, added after the first build as a later Engine 2 `evidence` run would) changes `input_digest` and gives sequence 2 with the new finding; the sequence 1 snapshot is unchanged.
+  - An alias-table change gives a new `config_digest` and sequence 2; the old snapshot is unchanged.
+  - A failure injected mid-commit (after the snapshot and row inserts) leaves every comparison table empty, and a retry then commits sequence 1.
+  - An invariant violation, either reported or produced by a corrupted graph builder (a dropped support count, caught as INV-05), aborts before any write.
+  - A held worker slot raises `WorkerBusy` and nothing is written. An unknown corpus is rejected. Only the disabled normalizer is accepted.
+- **CLI acceptance** through the normal entry point, on a scratch copy of the `sc13` seeded database whose index key is the real v3-lock key (the CLI itself unmodified):
+  ```powershell
+  $env:PYTHONPATH = (Resolve-Path src).Path
+  .venv\Scripts\python -m research_gap.comparison list-corpora @scope
+  .venv\Scripts\python -m research_gap.comparison show @scope --corpus-id $corpus
+  .venv\Scripts\python -m research_gap.comparison build @scope --corpus-id $corpus   # twice
+  .venv\Scripts\python -m research_gap.comparison show @scope --corpus-id $corpus
+  .venv\Scripts\python -m research_gap.comparison build @scope
+  ```
+  Results: `list-corpora` listed both corpora (exit 0). `show` before any build exited 1 with `snapshot_not_found` and created no tables. The first `build` committed sequence 1 (2 rows, 4 edges, 0 conflicts, 10 `insufficient_evidence` cells, `model_calls` 0); the second reported `replayed: true` with the same `snapshot_id`, and the database hash was unchanged. `show` returned the stored snapshot with its 2 handoffs. `build` without `--corpus-id` exited 2. The same commands are covered by `CliTests`, which also checks that the read commands leave the database hash unchanged.
+- **Fault injection** (in-memory source swaps; tests `test_gaps`, `test_invariants`, `test_comparison`, `test_contracts`). The number is how many tests failed:
+
+  | Module | Planted fault | Failing tests |
+  |---|---|---|
+  | `gaps` | Discrepancy check off | 4 |
+  | | Universal absence allowed off the handoff path | 4 |
+  | | No-claim-in-version check off | 3 |
+  | | Challenged negative accepted for scoped absence | 1 |
+  | | Scoped-absence check off | 4 |
+  | | Claims not filtered by version | 1 |
+  | | Handoff matched by study only | 5 |
+  | | Acquired/scored reasons swapped | 5 |
+  | | Versions counted as studies | 2 |
+  | | Weak contributors ignored | 2 |
+  | | All-rejected reported as tentative | 2 |
+  | | Discrepancy matched by study only | 0, an equivalent mutant: Engine 2 gives one handoff per study (its scored version), and discrepancies exist only for a handoff |
+  | `invariants` | Each of INV-01 (evidence), INV-02 (corpus; version), INV-03 (duplicates), INV-04, INV-05, INV-06, INV-07, INV-08, INV-09, INV-10 switched off | 2 each |
+  | | INV-05 negatives not net of supported | 6 |
+  | | `validate` never raises | 12 |
+  | `engine` | `validate` not called | 2 |
+  | | Replay off | 2 |
+  | | Worker slot off | 2 |
+  | | Alias table left out of `config_digest` | 2 |
+  | | Handoffs not stored | 12 |
+  | | Handoff discrepancies dropped | 5 |
+  | | Input diagnostics dropped | 1 |
+  | | Replay reported as new | 2 |
+  | | Normalizer guard off | 2 |
+
+  33 of 34 caught. The first run found 2 gaps, each closed by a new test: claims from another version satisfied a gap check (now `sc02` quantnet-v2), and a challenged negative supported scoped absence off the handoff path (now `sc09` with its handoff removed).
+- **Plan amendments** (final plan §6, §7.6, §7.7): stored handoffs so gap checks read the snapshot only; `CellClaim.challenged`; `scored_version_has_no_paper_handoff`; `config_digest` includes every rule revision; `validate` takes the alias table; replay status from `ComparisonEngine.run`; read commands never create tables.
+- **Remaining limitations:**
+  - The edge-latency corpora exist only as direct inputs, not as an Engine 2 database, so they are assembled and validated but not committed; commits are tested on the 14 seeded scenarios.
+  - The CLI acceptance run used a seeded database, not a real Engine 1/2 job. The real-data audit (RC-T07) needs OmniRoute set up and a completed job; neither exists yet.
 
 ## Reproduce
 

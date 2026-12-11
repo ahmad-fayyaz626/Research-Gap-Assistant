@@ -44,7 +44,8 @@ def factual_cell(study="study-a", field="metrics", *, polarity="supported", vers
                                    evidence=(f"ev-{study}-{field}",)),)
     evidence = tuple(sorted({item for entry in claims for item in entry.evidence_ids}))
     return MatrixCell(study_id=study, field=field, status=polarity, version_id=version,
-                      original_values=tuple(entry.value for entry in claims), evidence_ids=evidence, claims=claims)
+                      original_values=tuple(entry.value for entry in claims), evidence_ids=evidence, claims=claims,
+                      challenged=any(entry.challenged for entry in claims))
 
 
 def unknown_cell(study="study-a", field="metrics", status="insufficient_evidence"):

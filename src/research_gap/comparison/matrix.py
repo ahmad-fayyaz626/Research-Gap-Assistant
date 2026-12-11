@@ -170,7 +170,8 @@ def _factual_cell(study: StudyInput, field: ResearchField, verified: list[ClaimR
                                 key=lambda item: (item.version_id, item.claim_id))]
     claims = tuple(CellClaim(claim_id=item.claim_id, version_id=item.version_id, polarity=_polarity(item),
                              value=item.value, evidence_ids=item.evidence_ids, primary=item is primary,
-                             duplicate_of=duplicate_of.get(item.claim_id)) for item in ordered)
+                             duplicate_of=duplicate_of.get(item.claim_id), challenged=item.claim_id in challenged)
+                   for item in ordered)
     tension = any(a.version_id != b.version_id and a.polarity != b.polarity for a in claims for b in claims)
     return MatrixCell(
         **_base(study, field), status=_polarity(primary), version_id=primary.version_id,

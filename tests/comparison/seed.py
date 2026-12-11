@@ -294,6 +294,27 @@ def _index(repo: AcquisitionRepository, study: dict, outcome: AcquisitionOutcome
             raise ValueError("the seeded index status differs from the scenario")
 
 
+def _save_on_demand(store: StrategyStore, study: dict, document_id: str, item: dict) -> None:
+    result = EvidenceResult(
+        study_id=study["study_id"], version_id=engine2_version(item["version_id"]),
+        request_id=item["request_id"], status=item["status"], claim=item.get("claim"),
+        citations=_citations(study, item["request_id"], item.get("citations", [])),
+        reason=item.get("reason"), verdict=item.get("verdict"),
+        uncovered_parts=tuple(item.get("uncovered_parts", ())), field=item["field"],
+        index_config_key=index_key(item["index_config_key"]),
+        clause_support=_clauses(item.get("clause_support")))
+    store.plan(document_id, f"evidence-{item['request_id']}:result", result.model_dump(mode="json"))
+
+
+def add_on_demand_result(job: SeededJob, study: dict, item: dict) -> None:
+    """Save one more on-demand result into an existing seeded job, as a later Engine 2 `evidence`
+    run would. `study` is the scenario's study record; `item` has the scenario's on-demand shape."""
+    study = _study_shape(study)
+    outcome = _outcome(job.ids, study)
+    store = StrategyStore(job.repository(), "on_demand", SEED_CONFIGURATION, StrategySettings())
+    _save_on_demand(store, study, outcome.document.id, item)
+
+
 def seed_scenario(database: Path, spec: dict, *, idea: str = "engine3 seeded scenario") -> SeededJob:
     """Write one scenario's studies into a fresh Engine 2 database and return the corpus to compare."""
     if "engine2_seed" not in spec["loaders"]:
@@ -351,15 +372,7 @@ def seed_scenario(database: Path, spec: dict, *, idea: str = "engine3 seeded sce
         elif claims:
             raise ValueError("strategy C claims need their profile")
         for item in study.get("on_demand", []):
-            result = EvidenceResult(
-                study_id=study["study_id"], version_id=engine2_version(item["version_id"]),
-                request_id=item["request_id"], status=item["status"], claim=item.get("claim"),
-                citations=_citations(study, item["request_id"], item.get("citations", [])),
-                reason=item.get("reason"), verdict=item.get("verdict"),
-                uncovered_parts=tuple(item.get("uncovered_parts", ())), field=item["field"],
-                index_config_key=index_key(item["index_config_key"]),
-                clause_support=_clauses(item.get("clause_support")))
-            on_demand.plan(outcome.document.id, f"evidence-{item['request_id']}:result", result.model_dump(mode="json"))
+            _save_on_demand(on_demand, study, outcome.document.id, item)
     run = _screening(ids, studies)
     if run is not None:
         screening = StrategyStore(repo, "screening_v2", SEED_CONFIGURATION, settings)

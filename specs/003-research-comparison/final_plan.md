@@ -167,7 +167,7 @@ Every contract subclasses `research_gap.contracts.Contract` (frozen, `extra="for
 | `StudyInput` | `study_id`, `versions`, `ambiguous_with`, `claims`, `observations` | unique `version_id`; at most one `scored` version, while several `acquired` versions are allowed for synthetic fixtures (R12) |
 | `ComparisonInput` | `session_id`, `job_id`, `corpus_id`, `document_ids`, `index_config_key`, `studies`, `input_digest`, `diagnostics` | unique `study_id` |
 | `NormalizedLabel` | `label_id`, `raw`, `canonical`, `dimension: method\|dataset\|metric\|condition`, `rule: deterministic\|alias_table\|model_proposed`, `alias_entry_id`, `anchor_claim_id`, `anchor_evidence_id` | `raw` and `canonical` are non-empty |
-| `CellClaim` | `claim_id`, `version_id`, `polarity`, `value`, `evidence_ids`, `primary: bool`, `duplicate_of` | at least one evidence ID |
+| `CellClaim` | `claim_id`, `version_id`, `polarity`, `value`, `evidence_ids`, `primary: bool`, `duplicate_of`, `challenged` | at least one evidence ID; only a non-primary explicit negative can be `challenged`; a cell is `challenged` exactly when one of its claims is |
 | `MatrixCell` | `study_id`, `field`, `status: supported\|explicit_negative\|unreported\|insufficient_evidence\|unavailable`, `version_id` (cited or primary), `original_values`, `normalized_labels`, `evidence_ids`, `examined_passage_ids`, `claims: tuple[CellClaim, ...]`, `audit_claim_ids`, `observations`, `field_state`, `evidence_level`, `reason`, `challenged`, `cross_version_tension`, `version_states` | A factual status needs ≥1 verified claim and non-empty `evidence_ids`. Unknown statuses need `claims=()`, `evidence_ids=()` and `original_values=()`. |
 | `MatrixRow` | `study_id`, `display_version_id`, `title`, `version_ids: tuple[(version_id, roles)]`, `ambiguous_with` (RC-T03), `availability`, `cells: dict[ResearchField, MatrixCell]` | all six fields present; `ambiguous_with` sorted, unique, and not the row's own study |
 | `ComparisonMatrix` | `rows` | `study_id` unique across rows |
@@ -177,7 +177,7 @@ Every contract subclasses `research_gap.contracts.Contract` (frozen, `extra="for
 | `GapCheck` | `study_id`, `version_id`, `fields`, `kind`, `strength: verified_basis\|tentative\|rejected\|not_handoff_validated`, `validator: paper_handoff\|None`, `reason` | `validator="paper_handoff"` only for a scored version; `not_handoff_validated` requires `validator=None`; `rejected` and `not_handoff_validated` need a reason (R15) |
 | `SupportCount` | `dimension: method\|dataset\|metric\|problem\|combination`, `key`, `supported_studies: tuple[str, ...]`, `explicit_negative_studies: tuple[str, ...]` | sorted and unique |
 | `UnknownSummary` | `unreported`, `insufficient_evidence`, `unavailable`, `metadata_only_studies`, `failed_studies`, `not_handoff_validated_versions` | |
-| `ComparisonSnapshot` | `snapshot_id`, `sequence`, `session_id`, `job_id`, `corpus_id`, `input_digest`, `config_digest`, `index_config_key`, `matrix`, `nodes`, `edges`, `support_counts`, `conflicts`, `unknown_summary`, `normalizer_identity`, `usage: {model_calls, tokens}`, `diagnostics`, `handoff_discrepancies` | `usage.model_calls == 0` in v1 |
+| `ComparisonSnapshot` | `snapshot_id`, `sequence`, `session_id`, `job_id`, `corpus_id`, `input_digest`, `config_digest`, `index_config_key`, `matrix`, `nodes`, `edges`, `support_counts`, `conflicts`, `unknown_summary`, `normalizer_identity`, `usage: {model_calls, tokens}`, `diagnostics`, `handoff_discrepancies`, `handoffs` (Engine 2's `PaperHandoff` per scored version) | `usage.model_calls == 0` in v1; `diagnostics` and `handoffs` sorted and unique |
 
 ## 7. Processing rules
 
@@ -413,7 +413,7 @@ The initial entries cover the RC-02 acceptance pair (`Raspberry Pi 4B` → `Rasp
   1. `universal_absence` → `rejected`, reason `"paper fields cannot establish universal absence"`.
   2. A field with no verified claim in this version → `rejected`, reason `no_verified_claim_in_version:<field>`.
   3. `scoped_absence` with no unchallenged, verified explicit negative in this version for any requested field → `rejected`, reason `no_unchallenged_verified_explicit_negative:<fields joined by ",">`.
-  4. Otherwise → `not_handoff_validated`, reason `acquired_version_has_no_paper_handoff`.
+  4. Otherwise → `not_handoff_validated`, reason `acquired_version_has_no_paper_handoff` (or `scored_version_has_no_paper_handoff` when the scored version has no handoff in the snapshot).
 
   Without these checks, a request on an acquired version could never be rejected, even for universal absence.
 
@@ -425,7 +425,7 @@ The initial entries cover the RC-02 acceptance pair (`Raspberry Pi 4B` → `Rasp
 
 ### 7.7 Snapshot identity, persistence and replay (`repository.py`, Decision D)
 
-`config_digest = stable_key(COMPARISON_REVISION, GATE_REVISION, CONFLICT_REVISION, ALIAS_TABLE_DIGEST, normalizer.identity)`.
+`config_digest = stable_key(COMPARISON_REVISION, GATE_REVISION, NORMALIZER_REVISION, MATRIX_REVISION, GRAPH_REVISION, CONFLICT_REVISION, ALIAS_TABLE_DIGEST, normalizer.identity)` (amended in RC-T06: every rule revision is included, so a change to any builder gives a new snapshot).
 
 **Schema:** additive, `CREATE TABLE IF NOT EXISTS`, created after `AcquisitionRepository` has ensured `corpus_snapshots` exists.
 
@@ -489,6 +489,15 @@ CREATE TABLE IF NOT EXISTS comparison_attempts (
 **Reads:** `get(snapshot_id)`, `latest(session_id, job_id, corpus_id)` (highest `sequence`), and `history(session_id, job_id, corpus_id)`.
 
 **Payload:** canonical JSON. `created_at` lives only in its column, never in the payload.
+
+**Amended in RC-T06** (gap-filling; no dataset expectation changed):
+- **Gap checks read the snapshot only.** The snapshot stores Engine 2's `PaperHandoff` for each scored version (`handoffs`), so `gap_check` needs no database access and gives the same answer for the same `snapshot_id`. `PaperHandoff.validate_gap` is still the only handoff validator; Engine 3 never calls `validate_gap_evidence` directly. The stored handoffs also keep Engine 2's `next_stage`, `screening_status`, `full_text_availability` and `index_status` visible in `show`.
+- **R2 on each claim.** `CellClaim.challenged` marks the challenged explicit negative itself, so §7.6 step 3 and INV-03 do not have to re-derive R2.
+- **Unknown study or version.** `gap_check` raises `ValueError` for a study or version that is not in the snapshot, rather than returning a check.
+- **Invariants.** `invariants.validate(snapshot, input, alias_table)`: INV-07 re-derives anchoring, so it needs the alias table. INV-05 also recomputes `problem` and `combination` counts from the claims (R13).
+- **Replay status.** `ComparisonEngine.run(...)` returns `(snapshot, replayed)`, decided inside the worker slot; `build` returns the snapshot only. The CLI reports `replayed` without touching the database outside the lock.
+- **Read commands.** `list-corpora` and `show` never create tables; `show` on a database with no snapshots exits 1 with `snapshot_not_found`.
+- **Only the disabled normalizer** is accepted by `ComparisonEngine` in v1.
 
 ### 7.8 CLI (`python -m research_gap.comparison`)
 

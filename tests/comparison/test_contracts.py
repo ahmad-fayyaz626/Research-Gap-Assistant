@@ -149,12 +149,21 @@ class MatrixCellTests(TestCase):
         # R2 (sc09): the verified on-demand result leads; the negative stays as a non-primary claim.
         primary = cell_claim("od", evidence=("ev-od",))
         negative = cell_claim("neg", polarity="explicit_negative", evidence=("ev-neg",), primary=False)
-        cell = factual_cell(claims=(primary, negative))
+        challenged = negative.model_copy(update={"challenged": True})
+        cell = factual_cell(claims=(primary, challenged))
         self.assertTrue(MatrixCell.model_validate(cell.model_dump() | {"challenged": True}).challenged)
+        with self.assertRaisesRegex(ValidationError, "challenged"):
+            MatrixCell.model_validate(cell.model_dump() | {"challenged": False})
         lone_negative = factual_cell(polarity="explicit_negative")
-        for name, base in (("negative primary", lone_negative), ("no negative", factual_cell())):
+        unflagged = factual_cell(claims=(primary, negative))
+        for name, base in (("negative primary", lone_negative), ("no negative", factual_cell()),
+                           ("no challenged claim", unflagged)):
             with self.subTest(name), self.assertRaisesRegex(ValidationError, "challenged"):
                 MatrixCell.model_validate(base.model_dump() | {"challenged": True})
+        for bad in ({"primary": True}, {"polarity": "supported"}):
+            data = negative.model_dump() | bad | {"challenged": True}
+            with self.subTest(bad=bad), self.assertRaisesRegex(ValidationError, "challenged"):
+                CellClaim.model_validate(data)
 
 
 class MatrixRowTests(TestCase):

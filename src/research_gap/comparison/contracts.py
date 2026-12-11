@@ -274,12 +274,16 @@ class CellClaim(Contract):
     evidence_ids: tuple[Text, ...] = Field(min_length=1)
     primary: bool
     duplicate_of: str | None = None
+    # R2: a verified explicit negative that a verified on-demand result in its version disputes.
+    challenged: bool = False
 
     @model_validator(mode="after")
     def check_claim(self) -> Self:
         _sorted_unique(self.evidence_ids, "evidence_ids")
         if self.primary and self.duplicate_of is not None:
             raise ValueError("the primary claim cannot be a duplicate")
+        if self.challenged and (self.primary or self.polarity != "explicit_negative"):
+            raise ValueError("only a non-primary explicit negative can be challenged")
         if self.duplicate_of == self.claim_id:
             raise ValueError("a claim cannot duplicate itself")
         return self
@@ -328,8 +332,9 @@ class MatrixCell(Contract):
                 raise ValueError("a duplicate must point to a claim in the same cell")
             # R2: a challenged negative is never primary. The challenging result leads a supported
             # cell, and the negative stays as a non-primary claim.
-            if self.challenged and (self.status != "supported" or not any(
-                    not item.primary and item.polarity == "explicit_negative" for item in self.claims)):
+            if self.challenged != any(item.challenged for item in self.claims):
+                raise ValueError("a cell is challenged exactly when it keeps a challenged negative")
+            if self.challenged and self.status != "supported":
                 raise ValueError("a challenged cell is supported and keeps its challenged negative as non-primary")
             return self
         # RC-04: unknown is never negative and never carries a fact.
@@ -539,6 +544,9 @@ class ComparisonSnapshot(Contract):
     usage: ComparisonUsage = Field(default_factory=ComparisonUsage)
     diagnostics: tuple[str, ...] = ()
     handoff_discrepancies: tuple[HandoffDiscrepancy, ...] = ()
+    # Engine 2's paper handoffs for the scored versions, kept so gap checks can be recomputed
+    # from the immutable snapshot alone (RC-T06).
+    handoffs: tuple[PaperHandoff, ...] = ()
 
     @model_validator(mode="after")
     def check_snapshot(self) -> Self:
@@ -554,6 +562,8 @@ class ComparisonSnapshot(Contract):
         _sorted_unique(tuple((item.dimension, item.key) for item in self.support_counts), "support_counts")
         _sorted_unique(tuple((item.study_id, item.version_id, item.field) for item in self.handoff_discrepancies),
                        "handoff_discrepancies")
+        _sorted_unique(tuple((item.study_id, item.version_id) for item in self.handoffs), "handoffs")
+        _sorted_unique(self.diagnostics, "diagnostics")
         studies = {row.study_id for row in self.matrix.rows}
         nodes = {item.node_id for item in self.nodes}
         for edge in self.edges:
