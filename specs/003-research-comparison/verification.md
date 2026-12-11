@@ -1,6 +1,6 @@
 # Engine 3 — verification and handoff
 
-**Status:** RC-T00 (documentation), RC-T01a (contracts and schema) and RC-T01b (frozen datasets, Engine 2 adapter, claim gate and seed) are complete; see the run log.
+**Status:** RC-T00 (documentation), RC-T01a (contracts and schema), RC-T01b (frozen datasets, Engine 2 adapter, claim gate and seed) and RC-T02 (normalizer; merge precision 1.000) are complete; see the run log.
 
 The [final plan](final_plan.md) defines the accuracy evaluation (§9) and the definition of done (§12). This page records the checks, the gates, and every run.
 
@@ -249,6 +249,62 @@ Record each sign-off with name and date before merge. They do not block implemen
 - **Remaining limitations:**
   - The seed cannot store partial parsing (it needs a coverage representation) or several acquired versions per study. Those scenarios (`sc02`, `sc03`, `sc10`) use the direct loader, which arrives with the evaluation harness.
   - The adapter has not yet been run on a real completed Engine 2 database. That is the real-data audit (§9.2, step 4).
+
+### 2026-12-11 · RC-T02 · Normalizer
+
+- **Revision:** `534462e` (RC-T01b, committed) plus uncommitted Engine 3 changes:
+  - `src/research_gap/comparison/{aliases,normalizer}.py` (new);
+  - `tests/comparison/test_normalizer.py` (new);
+  - `tests/comparison/{seed,test_claim_gate}.py`.
+
+  No Engine 2 or shared file changed.
+- **Engine 3 tests:** same command as RC-T01b. Result: `Ran 120 tests`, `OK`.
+- **Full offline suite:** same command as RC-T01b. Result: `Ran 252 tests`, `FAILED (errors=2, skipped=4)`. The 2 errors are the baseline `ssl.SSLError` in `discovery.test_omniroute`; every other test passed.
+- **Merge gate (RC-T02):**
+  - Merge precision on `engine3-normalization-labels-v1` is **1.000**: 23 merges, all labeled `same`.
+  - All 45 hard negatives stay distinct.
+  - Recall is 0.71875 (23/32), exactly as frozen. The 9 known under-merges (p22–p30) are listed in the dataset. Recall on alias-covered pairs is 1.000.
+  - For all 77 pairs, `canonical_key` and the normalized value equal the frozen `canonical_key` and `normalized` columns.
+- **Guard cases:**
+  - All 7 dataset guard cases give their expected outcome.
+  - **Finding:** g05 (one alias claimed by two canonicals) is also rejected by the numeric guard, because `rpi board` has no digit, so it does not isolate the duplicate-alias rule. A dedicated digit-free test was added. Fault injection showed that without it, removing the duplicate-alias check went undetected. The frozen dataset is unchanged.
+- **Scenario check:** anchored labels were computed for all 23 scenarios: the 14 `engine2_seed` scenarios through the real seed and adapter, and the 9 others gated directly from clean citations by `seed.direct_strategy_claims`.
+  - Every expected entity edge target has an anchored label on its claim.
+  - All 3 expected conflict contexts (`sc15`, `sc16`, `sc21`) equal the intersection of the two claims' labels (R3).
+  - Only `sc22`'s qualifier is rejected (`not_in_cited_span`).
+  - `sc21` maps `Raspberry Pi 4B` through `condition-raspberry-pi-4`, and ResNet-50 and ResNet-101 stay distinct.
+  - `sc23`'s subject-only method gives no label (R1 recall miss).
+  - Non-verified claims give no labels.
+  - The direct gate also reproduces the frozen tiers of the 9 direct-only scenarios, including `sc02`, `sc03` and `sc10`.
+- **Fault injection** (in-memory code swaps; no file edited). Every planted fault made tests fail; the number is how many:
+
+  | Planted fault | Failing tests |
+  |---|---|
+  | Numeric guard disabled | 5 |
+  | Plain-substring anchoring | 14 |
+  | Aliases cross dimensions | 5 |
+  | Stemming | 2 |
+  | Sign dropped | 7 |
+  | Superscripts fused by NFKC | 1 |
+  | Left boundary ignored | 5 |
+  | Right boundary ignored | 9 |
+  | Proposals unchecked or `DisabledNormalizer` called | 4 |
+  | Unverified claims anchored | 5 |
+  | Span outside its citation accepted | 2 |
+  | Alias chain allowed | 1 |
+  | Alias claimed twice | 1 |
+  | Non-canonical entries allowed | 1 |
+- **Plan amendments**, all stricter, with no dataset expectation changed (final plan §7.2):
+  - superscript and subscript digits are separated before NFKC;
+  - there is no `numeric_override` in v1;
+  - extra loader rejections;
+  - whole-phrase anchoring inside a resolved citation;
+  - the list of proposal rejection reasons.
+- **Remaining limitations:**
+  - Whole-phrase anchoring misses hyphenated suffixes (`ResNet-50-based`), a recall cost.
+  - Whitespace-separated continuations are still accepted. For example, `ResNet 50` anchors inside `ResNet 50 v1.5`. Engine 2's claim check is the only defence there.
+  - The 9 known under-merges stay unmerged until alias entries with labeled pairs are added.
+  - `direct_strategy_claims` handles only clean citations; tampered and unstored citations and on-demand results in direct scenarios wait for the RC-T07 loader.
 
 ## Reproduce
 

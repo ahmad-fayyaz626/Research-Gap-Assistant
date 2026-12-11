@@ -1,19 +1,16 @@
 """Decision B gate rules (final plan §7.1, R2, R7, R11), unit by unit and against the frozen scenarios."""
 
-from pathlib import Path
-from tempfile import TemporaryDirectory
 from unittest import TestCase
 
 from research_gap.comparison.claim_gate import (challenged_negatives, gate_on_demand, gate_strategy_claim,
                                                 handoff_discrepancies)
 from research_gap.comparison.contracts import CitedSpan, StudyInput, VersionInput
-from research_gap.comparison.engine2_adapter import load_comparison_input
 from research_gap.contracts import Passage
 from research_gap.understanding.claim_support import ClauseSpan, ClauseSupport
 from research_gap.understanding.on_demand import EvidenceResult
 from research_gap.understanding.strategy_contracts import CheckedClaim, ProposedClaim, Qualifier
 
-from .seed import engine2_version, load_dataset, seed_scenario
+from .seed import direct_strategy_claims, engine2_version, load_dataset, seeded_inputs
 
 QUOTE = "Median latency was 12 ms on a Raspberry Pi 4."
 SCOPE = dict(study_id="s", version_id="v1", document_id="d")
@@ -205,17 +202,19 @@ class FrozenScenarioGateTests(TestCase):
 
     @classmethod
     def setUpClass(cls):
-        cls.directory = TemporaryDirectory(ignore_cleanup_errors=True)
-        cls.results = {}
-        for spec in load_dataset("engine3-scenarios-v1")["scenarios"]:
-            if "engine2_seed" in spec["loaders"]:
-                seeded = seed_scenario(Path(cls.directory.name) / f"{spec['id']}.sqlite", spec)
-                cls.results[spec["id"]] = (spec, load_comparison_input(
-                    seeded.repository(), corpus_id=seeded.corpus_id, index_config_key=seeded.index_config_key))
+        cls.results = seeded_inputs()
 
-    @classmethod
-    def tearDownClass(cls):
-        cls.directory.cleanup()
+    def test_direct_only_scenarios_gate_to_the_frozen_tiers(self):
+        # Scenarios Engine 2 cannot store (several analyzed versions, partial parsing), gated
+        # directly from clean citations. Integrity failures there need the RC-T07 loader.
+        direct = [spec for spec in load_dataset("engine3-scenarios-v1")["scenarios"]
+                  if "engine2_seed" not in spec["loaders"]]
+        self.assertEqual(len(direct), 9)
+        for spec in direct:
+            with self.subTest(spec["id"]):
+                tiers = {claim_id: [item.tier, list(item.tier_reasons)]
+                         for claim_id, item in direct_strategy_claims(spec).items()}
+                self.assertEqual(tiers, spec["expected"].get("tiers", {}))
 
     def test_all_engine2_shaped_scenarios_are_covered(self):
         self.assertEqual(len(self.results), 14)

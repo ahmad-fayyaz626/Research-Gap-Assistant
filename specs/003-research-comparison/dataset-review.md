@@ -90,3 +90,9 @@ Seeding the scenarios through Engine 2's write paths showed that two kinds of da
 | Index key label (`pinned-key`, `other-key`) | `ChunkConfig(embedding_identity="engine3-seed:<label>").key` (`seed.index_key`) | An index configuration key is a hash of a `ChunkConfig` (`rag/contracts.py`). |
 
 Study, document, claim, request and passage IDs are stored verbatim. With these mappings, all 14 Engine 2-shaped scenarios give exactly the frozen tiers, tier reasons and handoff discrepancies (see the [run log](verification.md#run-log)). This re-verifies, against the running Engine 2 code, the Engine 2 behavior the expected outputs encode.
+
+## Found in RC-T02 (no dataset change)
+
+- The normalizer reproduces every frozen `canonical_key` and `normalized` value for all 77 pairs and all 7 guard-case outcomes. The R4 definition needed no correction.
+- Guard case `g05` (one alias claimed by two canonicals) is confounded: `rpi 4` → `rpi board` also fails the numeric guard, so `g05` alone cannot detect a missing duplicate-alias check. `test_normalizer.py` adds a digit-free case that isolates the rule. A future labels dataset should make `g05` digit-free.
+- The implementation is stricter than the frozen R4 text in one place. Superscript and subscript digits are separated before NFKC, so `10³` never becomes `103`. No pair in the dataset contains such characters, so no expected output changes.

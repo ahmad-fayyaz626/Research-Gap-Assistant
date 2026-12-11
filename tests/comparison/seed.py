@@ -24,6 +24,7 @@ import json
 from dataclasses import dataclass
 from hashlib import sha256
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 from research_gap.acquisition.contracts import AcquisitionOutcome
@@ -364,3 +365,65 @@ def seed_scenario(database: Path, spec: dict, *, idea: str = "engine3 seeded sce
         screening = StrategyStore(repo, "screening_v2", SEED_CONFIGURATION, settings)
         screening.plan("@screening", "result", run.model_dump(mode="json"))
     return SeededJob(database=database, jobs=jobs, ids=ids, corpus_id=corpus_id, index_config_key=index_key())
+
+
+_SEEDED: dict | None = None
+_SEEDED_DIRECTORY: TemporaryDirectory | None = None
+
+
+def seeded_inputs() -> dict:
+    """Every Engine 2-shaped scenario, seeded once per test process and read back by the real
+    adapter: `{scenario_id: (spec, ComparisonInput)}`. The loaded inputs are immutable."""
+    global _SEEDED, _SEEDED_DIRECTORY
+    if _SEEDED is None:
+        from research_gap.comparison.engine2_adapter import load_comparison_input
+
+        _SEEDED_DIRECTORY = TemporaryDirectory(ignore_cleanup_errors=True)
+        seeded = {}
+        for spec in load_dataset("engine3-scenarios-v1")["scenarios"]:
+            if "engine2_seed" in spec["loaders"]:
+                job = seed_scenario(Path(_SEEDED_DIRECTORY.name) / f"{spec['id']}.sqlite", spec)
+                seeded[spec["id"]] = (spec, load_comparison_input(
+                    job.repository(), corpus_id=job.corpus_id, index_config_key=job.index_config_key))
+        _SEEDED = seeded
+    return _SEEDED
+
+
+def direct_strategy_claims(spec: dict):
+    """Gate a scenario's strategy C claims without Engine 2 storage, for scenarios Engine 2 cannot
+    hold. Only plain citations are supported: each must be a stored passage whose quote matches
+    its version's document text. Tampered or unstored citations, and on-demand results, belong
+    to the RC-T07 direct loader, so they raise here instead of being approximated."""
+    from research_gap.comparison.claim_gate import gate_strategy_claim
+    from research_gap.comparison.contracts import CitedSpan
+
+    claims = {}
+    for study in spec["studies"]:
+        if study.get("tampered_citations") or study.get("unstored_citations") or study.get("on_demand"):
+            raise NotImplementedError("needs the RC-T07 direct loader")
+        documents = {item["document"]["document_id"]: (item["version_id"], item["document"])
+                     for item in study["versions"] if "document" in item}
+        if study.get("acquired"):
+            acquired = study["acquired"]
+            documents[acquired["document_id"]] = (acquired["version_id"], acquired)
+        passages = {item["id"]: item for item in study.get("passages", [])}
+        for claim in study.get("claims", []):
+            if claim["source"] != "strategy_C":
+                raise NotImplementedError("needs the RC-T07 direct loader")
+            spans = []
+            for identifier in claim["citations"]:
+                item = passages[identifier]
+                version_id, document = documents[item["document_id"]]
+                if version_id != claim["version_id"]:
+                    raise ValueError(f"{identifier} belongs to another version")
+                passage = _passage({**study, "acquired": document}, item)
+                spans.append(CitedSpan(evidence_id=passage.id, kind=item["kind"], study_id=study["study_id"],
+                                       version_id=version_id, document_id=passage.document_id, page=passage.page,
+                                       start=passage.start, end=passage.end, quote=passage.quote, resolved=True))
+            document_id = passages[claim["citations"][0]]["document_id"] if claim["citations"] else None
+            claims[claim["claim_id"]] = gate_strategy_claim(
+                _checked_claim({**study, "acquired": documents[document_id][1]} if document_id else study, claim),
+                study_id=study["study_id"], version_id=claim["version_id"], document_id=document_id or "none",
+                citations=tuple(spans), citation_codes=(None,) * len(spans), profile_identity_ok=True,
+                analysis_corpus_id="direct")
+    return claims

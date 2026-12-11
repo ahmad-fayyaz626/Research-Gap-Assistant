@@ -240,6 +240,8 @@ A claim with any integrity code is `audit_only`; otherwise any code makes it `un
 
 The numeric guard compares the multisets of number tokens, including sign and exponent.
 
+**Amended in RC-T02 (stricter than the frozen definition; no dataset expectation changes):** before NFKC, superscript and subscript characters are surrounded by separators. NFKC alone would turn `10³` into `103` and merge the two; with the separators `10³` becomes `10 3`, and every digit is still kept.
+
 Results: `ResNet-50`, `ResNet 50` and `resnet50` all become `resnet 50`; `ResNet-101` becomes `resnet 101`. Never:
 - stem words;
 - drop digits, units, version or size tokens;
@@ -248,20 +250,35 @@ Results: `ResNet-50`, `ResNet 50` and `resnet50` all become `resnet 50`; `ResNet
 **`ALIAS_TABLE_V1`** is a tuple of entries `{entry_id, dimension, canonical, aliases, rationale}`. Its digest is `ALIAS_TABLE_DIGEST`, part of `config_digest`. The loader rejects:
 - an alias claimed by two canonicals in one dimension;
 - an empty canonical;
-- **the numeric guard:** any alias whose multiset of digit tokens differs from the canonical's. A `numeric_override` reason is allowed only if a dedicated test asserts that exact pair.
+- **the numeric guard:** any alias whose multiset of digit tokens differs from the canonical's. **Amended in RC-T02:** v1 has no `numeric_override`. An alias that changes a number is always rejected; adding an override needs a plan amendment and a dedicated test for that exact pair.
 
-The initial entries cover the RC-02 acceptance pair (`Raspberry Pi 4B` → `Raspberry Pi 4`, dimension `condition`). Further entries are added only with a rationale and a labeled pair in `engine3-normalization-labels-v1`.
+The loader also rejects (RC-T02): a duplicate `entry_id`; an unknown dimension; an entry with no aliases; a canonical or alias that is not already its own canonical key (it could never match); an alias equal to its canonical; and an alias chain, where an alias of one entry is the canonical of another in the same dimension. A lookup answers only for aliases, so a canonical maps to itself with rule `deterministic`.
+
+The initial entries cover the RC-02 acceptance pair (`Raspberry Pi 4B` → `Raspberry Pi 4`, dimension `condition`). Further entries are added only with a rationale and a labeled pair in `engine3-normalization-labels-v1`. A test checks both for every alias, and pins `ALIAS_TABLE_DIGEST`, so any table change is deliberate.
 
 **Anchored entity labels:** a candidate label becomes a `NormalizedLabel` only if all of these hold:
 - it is a qualifier named `method`, `dataset`, `metric` or `condition`;
 - the claim is `verified`;
 - `normalize_quote(label)` (`claim_support.py:29`) is a substring of `normalize_quote` of a span quote in the claim's `clause_support` clause equal to the qualifier text.
 
+**Amended in RC-T02 (stricter):**
+- The span's `passage_id` must be one of the claim's resolved citations, and the span quote must lie inside that citation's stored text.
+- The occurrence must be a whole phrase. It may not touch a letter or digit, or a joiner (`- . , / × : @ _ + '` and dash variants) that continues into one. A label starting with a number may not follow a sign or decimal point, and a label ending in a digit may not be followed by `%`, `‰` or `°`.
+- Without these rules, `mAP@0.5` would anchor inside `mAP@0.5:0.95`, `Raspberry Pi 4` inside `Raspberry Pi 400`, `20 °C` inside `-20 °C`, and `BERT` inside `BERT-base`.
+- The cost is a recall miss for hyphenated suffixes: `ResNet-50-based` does not anchor `ResNet-50`.
+- A rejected label is reported as `label_unanchored:<claim>:<dimension>:<reason>`, with reason `empty_canonical`, `no_qualifier_clause` or `not_in_cited_span`.
+
 **Amended (R1):** a claim's `subject` never becomes an entity. Subjects have no declared dimension; in the acceptance fixture they are "The benchmark" and "The study". The cost is that a method named only as a subject is missed, which is a recall miss (scenario `sc23`), never a false entity. Free-text values (`Extraction.value`, on-demand claims, findings, limitations and problem statements) are never parsed into entities.
 
 **`LabelNormalizer` protocol:** `identity` and `propose(dimension, canonical_keys) -> tuple[AliasProposal, ...]`.
 - The default is `DisabledNormalizer` (identity `"disabled"`, which never calls anything).
-- Proposals go through the same guard. Rejected proposals are recorded with a reason and dropped.
+- Proposals go through the same guard. Rejected proposals are recorded with a reason and dropped. The RC-T02 reasons are:
+  - `wrong_dimension` and `empty_or_identical`;
+  - `not_canonical_form`;
+  - `unknown_label`: a proposal may only relate keys it was given;
+  - `numeric_guard` and `missing_rationale`;
+  - `alias_already_mapped`, `alias_is_canonical` and `canonical_is_alias`, checked against the table and the proposals already accepted.
+- `review_proposals` never calls `DisabledNormalizer`.
 - A fake proposer exists for tests only.
 - No live adapter is wired up, and `comparison_attempts` stays empty in v1.
 

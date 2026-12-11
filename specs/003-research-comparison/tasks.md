@@ -1,6 +1,6 @@
 # Engine 3 — implementation tasks
 
-**Status:** RC-T00 (documentation) is applied and awaiting review. RC-T01a (contracts and schema) is complete with 41 passing tests ([run log](verification.md#run-log)). RC-T01b is complete: the three evaluation datasets were reviewed and frozen on 2026-12-11 ([dataset-review.md](dataset-review.md)); `seed.py`, the Engine 2 adapter, the claim gate and the contract relaxations pass 83 Engine 3 tests, and all 14 Engine 2-shaped scenarios match their frozen tiers ([run log](verification.md#run-log)). Next: RC-T02 (normalizer).
+**Status:** RC-T00 (documentation) is applied and awaiting review. RC-T01a (contracts and schema) is complete with 41 passing tests ([run log](verification.md#run-log)). RC-T01b is complete: the three evaluation datasets were reviewed and frozen on 2026-12-11 ([dataset-review.md](dataset-review.md)); `seed.py`, the Engine 2 adapter, the claim gate and the contract relaxations pass 83 Engine 3 tests, and all 14 Engine 2-shaped scenarios match their frozen tiers ([run log](verification.md#run-log)). RC-T02 is complete: merge precision is 1.000 on `engine3-normalization-labels-v1` (23 merges, 45 hard negatives distinct), and every expected entity edge and conflict context in the scenarios has its anchored labels (120 Engine 3 tests). Next: RC-T03 (matrix).
 
 Tasks run in this order. The [final plan](final_plan.md) (§10) gives the full test list for each task. After every task, run the full offline suite and record the result in [verification.md](verification.md):
 
