@@ -279,7 +279,7 @@ class RoutedModel:
         if kind == "adjudicate":
             if self.adjudicator is None:
                 raise AssertionError("unexpected adjudication call")
-            answer = self.adjudicator(sent)
+            answer = self.adjudicator(sent, system=system)
         elif kind in {"plan", "reassess"}:
             answer = self.critic(kind, sent)
         elif kind == "read":
@@ -314,16 +314,22 @@ class ScriptedAdjudicator:
     """EV-T12: answers adjudication calls. It is blind, as the real one: it sees only the gap, the quotes and
     the reviewer note. Revisions are recognised by claim (as `ScriptedCritic`). `stances` gives each label's
     evidence stance (default: what an upholding adjudicator says); `overrides[label]` replaces any reply
-    field, and `quote_rule(label, quote)` gives a quote's (relevance, scope) (default: direct, same)."""
+    field, and `quote_rule(label, quote)` gives a quote's (relevance, scope) (default: direct, same).
+    EV-T13: a v3 call (its instruction asks for `stated_absence`) also gets `gap_form` (`forms[label]`, default
+    `stated_limitation`) and `stated_absence` (default false)."""
 
     def __init__(self, claims: dict[str, str], stances: dict[str, str], *, overrides=None, quote_rule=None,
-                 skip=()):
+                 skip=(), forms=None):
         self.claims, self.stances = claims, stances
         self.overrides, self.quote_rule, self.skip = overrides or {}, quote_rule, set(skip)
+        self.forms = forms or {}
         self.payloads: list[dict] = []
+        self.systems: list[str] = []
 
-    def __call__(self, sent: dict) -> dict:
+    def __call__(self, sent: dict, system: str = "") -> dict:
         self.payloads.append(sent)
+        self.systems.append(system)
+        v3 = "stated_absence" in system
         items = []
         for item in sent["items"]:
             label = self.claims.get(item["gap"]["claim"], item["gap"]["claim"])
@@ -336,6 +342,10 @@ class ScriptedAdjudicator:
                                 for quote in item["quotes"]],
                      "gap_status": stance, "strength": "entails", "extraction_error": False,
                      "note_stance": stance, "reason": f"Scripted adjudication of {label}."}
+            if v3:
+                reply = {"number": reply["number"], "quotes": reply["quotes"],
+                         "gap_form": self.forms.get(label, "stated_limitation"), "stated_absence": False,
+                         **{key: value for key, value in reply.items() if key not in {"number", "quotes"}}}
             reply.update(self.overrides.get(label, {}))
             items.append(reply)
         return {"items": items}

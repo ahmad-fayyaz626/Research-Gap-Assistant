@@ -1,6 +1,6 @@
 # Engine 5 — implementation tasks
 
-**Status (2026-12-12):** Implemented on branch `feature/engine-5` (not pushed or merged). EV-T00 to EV-T11 are done; the owner approved EV-H and EV-L on 2026-12-12. EV-T12 (evidence adjudication, EV-O) is implemented; the owner kept the budget unchanged (B-T12 option 1) and approved a second live validation set, whose results await owner review.
+**Status (2026-12-12):** Implemented on branch `feature/engine-5` (not pushed or merged). EV-T00 to EV-T11 are done; the owner approved EV-H and EV-L on 2026-12-12. EV-T12 (evidence adjudication, EV-O) is implemented; the owner kept the budget unchanged (B-T12 option 1) and approved a second live validation set. The owner accepted D-T12-1 and approved EV-T13 (gap validity, consistency, replay versioning, study labels), which is implemented and verified offline; its controlled live validation awaits separate owner approval.
 
 Every task has its own folder under [tasks/](tasks/), which holds two files:
 
@@ -38,7 +38,8 @@ Do not start a task whose rule is waiting for owner approval.
 | [EV-T09 · Workflow controller, checks and CLI](tasks/EV-T09-workflow/task.md) | EV-T05, EV-T06, EV-T08 | `workflow.py`, `__main__.py` | 2 rounds end to end offline; ≤ 8 calls per round; ≤ 16 in total; replay makes 0 calls | Done 2026-12-12 |
 | [EV-T10 · Crash replay and offline acceptance](tasks/EV-T10-acceptance/task.md) | EV-T09 | `test_replay.py` and the acceptance runs | EV-V01 to EV-V05 pass on `engine5-critic-v1` and `edge-latency-v1` | Done 2026-12-12 |
 | [EV-T11 · Live probe and fixing EV-C](tasks/EV-T11-live/task.md) | EV-T10, **live approval** | Live runs on public topics | Measured calls and time, EV-C fixed, Milestone 7 recorded | Done 2026-12-12 |
-| [EV-T12 · Evidence adjudication](tasks/EV-T12-adjudication/task.md) | EV-T11, **owner approval (EV-O)** | Adjudicate every reject and retain; fail closed; live revalidation | Unsupported decisions become `uncertain`; retention verified or provisional; EV-C unchanged | Implemented 2026-12-12; B-T12 decided (keep); validation set 2 recorded; D-T12-1 fixed; P-2 and label proposals awaiting owner decision |
+| [EV-T12 · Evidence adjudication](tasks/EV-T12-adjudication/task.md) | EV-T11, **owner approval (EV-O)** | Adjudicate every reject and retain; fail closed; live revalidation | Unsupported decisions become `uncertain`; retention verified or provisional; EV-C unchanged | Implemented 2026-12-12; B-T12 decided (keep); validation set 2 recorded; D-T12-1 fixed; P-2 and the label correction approved and implemented in EV-T13 |
+| [EV-T13 · Gap validity, consistency, replay versioning, study labels](tasks/EV-T13-gap-validity/task.md) | EV-T12, **owner approval (EV-O amendment)** | Gap form in the same adjudication call; consistency rule; rule-set pin with historical replay; study-label rule and label maps; dataset `engine5-adjudication-v2`; tracked audit tools | Reported findings never retained; inconsistent verdicts fail closed; recorded runs replay with 0 calls; no unresolved label in a new claim; EV-C unchanged | Implemented and verified offline 2026-12-12 (D-T13-1 resume defect found and fixed); two-pass live validation awaits owner approval |
 
 The old EV-T00 ("a live probe first") moved to EV-T11. A critic round cannot be measured before it exists. Until EV-T11, the per-round numbers live in one place, `VerificationLimits`, so the probe can change them without touching any logic.
 

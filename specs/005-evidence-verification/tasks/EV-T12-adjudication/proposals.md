@@ -1,6 +1,6 @@
 # EV-T12 · Proposals awaiting owner approval (P-2 and study labels)
 
-**Status (2026-12-12):** investigation only. Nothing here is implemented. The owner asked for these two write-ups before any change. Evidence: the saved live runs `.local/live-ev-*`, `.local/live-ev12-*` and `.local/live-ev12v2-*` (read only).
+**Status (2026-12-12):** the owner approved both proposals, with amendments, and they are implemented in [EV-T13](../EV-T13-gap-validity/task.md). This file is kept as the investigation record. The owner asked for these two write-ups before any change. Evidence: the saved live runs `.local/live-ev-*`, `.local/live-ev12-*` and `.local/live-ev12v2-*` (read only).
 
 ## P-2 · Reported findings retained as gaps
 

@@ -39,7 +39,9 @@ def assessment(number=1, quotes=(("Q1", "direct", "same"),), gap_status="contrad
 
 
 class Synthetic(TestCase):
-    """One or two hand-built decisions over a hand-built brief: the verdict rules in isolation."""
+    """One or two hand-built decisions over a hand-built brief: the verdict rules in isolation. The EV-T12
+    tests pin rule set `ev-t12` (adjudicator v2), which recorded runs keep (EV-T13)."""
+    rules = "ev-t12"
 
     def setUp(self):
         self.directory = Path(self.enterContext(TemporaryDirectory(ignore_cleanup_errors=True)))
@@ -84,7 +86,8 @@ class Synthetic(TestCase):
         critic = CriticRound(stage, 1, tuple(judgements), brief=self.brief())
         chains = {judgement.revision.id: judgement.revision.evidence_ids for judgement in judgements}
         result = adjudicate(self.e5.repo, model, self.settings, critic, data=self.data(), chains=chains,
-                            max_calls=max_calls, counter_query=counter_query, snapshot_id="snapshot")
+                            max_calls=max_calls, counter_query=counter_query, snapshot_id="snapshot",
+                            rules=self.rules)
         return result, model
 
     def outcome(self, result, index=0):
@@ -326,7 +329,8 @@ class PlanRejectTests(Case):
         reconciler = Reconciler(self.e5.ledger, starting(fast.gaps))
         chains = {revision.id: revision.evidence_ids for revision in reconciler.state.revisions}
         critic = adjudicate(self.e5.repo, model, self.e5.critic_settings, critic, data=self.job.data, chains=chains,
-                            max_calls=2, counter_query=keyword_query, snapshot_id=self.job.snapshot.snapshot_id)
+                            max_calls=2, counter_query=keyword_query, snapshot_id=self.job.snapshot.snapshot_id,
+                            rules="ev-t12")
         queries = reconciler.apply_plan(1, critic)
         g1 = self.job.revisions["G1"]
         self.assertIn(keyword_query(g1), queries)
@@ -356,10 +360,11 @@ def adjudicating(e5, *, overrides=None, skip=(), fail=None, strict=True):
                        fail=fail), judge
 
 
-def run_adjudicated(e5, model):
+def run_adjudicated(e5, model, rules="ev-t12"):
     from research_gap.verification.workflow import run_verification
     lines = []
-    result = run_verification(**parts(e5, model, adjudicate=True), progress=lambda stage, d: lines.append((stage, d)))
+    result = run_verification(**parts(e5, model, adjudicate=True), progress=lambda stage, d: lines.append((stage, d)),
+                              rules=rules)
     return result, lines
 
 

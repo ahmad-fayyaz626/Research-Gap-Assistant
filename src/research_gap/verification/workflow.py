@@ -1,7 +1,8 @@
 """The Engine 5 controller (EV-T09): at most 2 rounds of plan, search, ingest, checks and reassessment.
 
 Every stage replays from the ledger, so a finished job replays with zero calls and a resumed job
-continues where it stopped. Budgets are enforced here before each stage: at most 8 Luna calls per
+continues where it stopped. Each run is pinned to one versioned rule set (EV-T13, `@verification` /
+`rules`), so a run recorded under earlier rules resumes under them and never mixes two. Budgets are enforced here before each stage: at most 8 Luna calls per
 round and 16 in all (pending and unresolved calls count), one call always kept back for the round's
 reassessment, at most `max_seconds` of persisted time, and no dispatch after a quota or payment stop.
 """
@@ -33,6 +34,26 @@ from .store import DOCUMENT, ELAPSED, ON_DEMAND_STRATEGY, VerificationLedger, lo
 Progress = Callable[[str, dict], None]
 HALTING_ERRORS = ("served_model_mismatch", "usage_unavailable", "usage_limit_exceeded", "route_not_qualified",
                   "provider_quota_or_rate_limit")
+RULES_KEY = "rules"
+
+
+def pin_rules(ledger: VerificationLedger, requested: str | None = None) -> str:
+    """EV-T13: the rule set of this run, stored once (first write wins). A fresh run takes `requested` or the
+    current rules. A run that already has round entries but no stored rule set was recorded before EV-T13,
+    so it keeps the EV-T12 rules. A request that differs from the stored rules is refused."""
+    stored = ledger.get(DOCUMENT, RULES_KEY)
+    if stored is None:
+        recorded = bool(ledger.entries(DOCUMENT, "round:"))
+        version = adjudicator.LEGACY_RULES if recorded else (requested or adjudicator.CURRENT_RULES)
+        if requested is not None and requested != version:
+            raise ValueError(f"this run was recorded under rules {version}; it cannot continue under {requested}")
+        stored = ledger.put(DOCUMENT, RULES_KEY, {"version": version})
+    version = stored["version"]
+    if version not in adjudicator.RULE_SETS:
+        raise ValueError(f"unknown rule set {version!r}")
+    if requested is not None and requested != version:
+        raise ValueError(f"this run was recorded under rules {version}; it cannot continue under {requested}")
+    return version
 
 
 class Stop(Exception):
@@ -132,10 +153,12 @@ def run_verification(*, repo: AcquisitionRepository, model: StrategyModel, setti
                      acquisition, index, index_config_key: str, providers: Sequence, ranker,
                      limits: VerificationLimits = VerificationLimits(), progress: Progress = lambda stage, detail: None,
                      clock: Callable[[], float] = time, wait: Callable[[float], None] = sleep,
-                     acquisition_seconds: float = 120.0, adjudicate: bool = True) -> VerificationResult:
+                     acquisition_seconds: float = 120.0, adjudicate: bool = True,
+                     rules: str | None = None) -> VerificationResult:
     """`adjudicate` (EV-O, EV-T12): every reject and retain goes to the evidence adjudicator and fails
     closed to `uncertain` unless upheld. The CLI always adjudicates; `False` keeps the critic layer alone
-    (as tested by EV-T09/T10)."""
+    (as tested by EV-T09/T10). `rules` (EV-T13; Python only, the CLI has none): the rule set of a fresh
+    run; a stored run always keeps the rule set it was pinned to (`pin_rules`)."""
     fast = load_fast_path(repo)                                          # "run the fast path first"
     ledger = VerificationLedger(repo, model.identity, settings, clock=clock)
     key = "result:" + fast.gaps_key
@@ -161,6 +184,7 @@ def run_verification(*, repo: AcquisitionRepository, model: StrategyModel, setti
     if fast.request is None:
         raise ValueError("the discovery request of this job is missing")
 
+    rule_set = adjudicator.RULE_SETS[pin_rules(ledger, rules)]
     reconciler = Reconciler(ledger, starting(gaps))
     examined = {bundle.revision.gap_id: bundle.metadata.examined_study_ids for bundle in gaps.candidates}
     search_engine = CriticSearch(repo, ledger, fast.request, providers, ranker, limits, clock=clock, wait=wait)
@@ -201,15 +225,20 @@ def run_verification(*, repo: AcquisitionRepository, model: StrategyModel, setti
         return {revision.id: tuple(by_gap[revision.gap_id]) for revision in reconciler.state.revisions}
 
     def adjudicated(critic, max_calls: int, round_number: int):
-        """EV-O: adjudicate the critic call's reject and retain decisions (fail closed)."""
+        """EV-O: adjudicate the critic call's reject and retain decisions (fail closed). A stage whose round
+        entry is already stored is never adjudicated again (EV-T13): the reconciler applies the stored
+        decisions, so a resumed run makes no adjudication call for it, whatever the current prompt."""
         nonlocal critic_failed
         if not adjudicate or not any(item.decision.decision.outcome in adjudicator.ADJUDICATED
                                      for item in critic.judgements):
             return critic
+        if ledger.get(DOCUMENT, f"round:{round_number}:{critic.stage}") is not None:
+            return critic
         started = monotonic()
         critic = adjudicator.adjudicate(repo, model, settings, critic, data=data, chains=chains(),
                                         max_calls=max_calls, counter_query=keyword_query,
-                                        snapshot_id=snapshot.snapshot_id)
+                                        snapshot_id=snapshot.snapshot_id, rules=rule_set.name,
+                                        history=reconciler.state.all_adjudications())
         critic_failed |= critic.adjudication_error is not None
         report("adjudicate", round_number, monotonic() - started, of=critic.stage,
                calls=critic.adjudication_calls, upheld=sum(item.upheld for item in critic.adjudications),
@@ -218,6 +247,15 @@ def run_verification(*, repo: AcquisitionRepository, model: StrategyModel, setti
 
     def searched() -> set[str]:
         return {revision for revision, value in reconciler.state.searched.items() if value}
+
+    def judged(stage: str, round_number: int):
+        """The revisions a critic call of this stage judges. Once the stage's entry is stored (a resumed
+        round), these are the revisions the entry recorded, so the rebuilt call is the recorded one and
+        replays with zero calls (EV-T13, D-T13-1); the reconciler applies the stored entry anyway."""
+        stored = ledger.get(DOCUMENT, f"round:{round_number}:{stage}")
+        if stored is None:
+            return reconciler.state.active_revisions()
+        return [reconciler.state.revision(raw["decision"]["revision_id"]) for raw in stored["decisions"]]
 
     for round_number in range(1, limits.max_rounds + 1):
         opened = ledger.get(DOCUMENT, f"round:{round_number}:opened")
@@ -255,10 +293,11 @@ def run_verification(*, repo: AcquisitionRepository, model: StrategyModel, setti
             # 1. plan (1 call; one call stays back for the reassessment)
             gate()
             started = monotonic()
-            active = reconciler.state.active_revisions()
+            active = judged("plan", round_number)
             plan = run_critic(repo, model, settings, stage="plan", round_number=round_number, revisions=active,
                               snapshot=snapshot, data=data, **brief_for(active, round_number),
-                              max_calls=max(0, round_left() - 1), counter_searched=searched(), documents=documents)
+                              max_calls=max(0, round_left() - 1), counter_searched=searched(), documents=documents,
+                              labels=rule_set.labels)
             critic_failed |= plan.error is not None
             plan = adjudicated(plan, max(0, round_left() - keep), round_number)
             queries = reconciler.apply_plan(round_number, plan)
@@ -320,11 +359,11 @@ def run_verification(*, repo: AcquisitionRepository, model: StrategyModel, setti
             if halted(repo):
                 raise Stop("provider_quota")
             started = monotonic()
-            active = reconciler.state.active_revisions()
+            active = judged("reassess", round_number)
             reassess = run_critic(repo, model, settings, stage="reassess", round_number=round_number,
                                   revisions=active, snapshot=snapshot, data=data, **brief_for(active, round_number),
                                   max_calls=round_left() - (1 if adjudicate and round_left() >= 2 else 0),
-                                  counter_searched=searched(), documents=documents)
+                                  counter_searched=searched(), documents=documents, labels=rule_set.labels)
             critic_failed |= reassess.error is not None
             reassess = adjudicated(reassess, round_left(), round_number)
             reconciler.apply_reassess(round_number, reassess)
@@ -343,6 +382,7 @@ def run_verification(*, repo: AcquisitionRepository, model: StrategyModel, setti
             checks=tuple(checks), early_stopped_gap_ids=reconciler.state.stopped_in(round_number),
             critic_omitted={call.stage: call.omitted for call in (plan, reassess) if call.omitted},
             adjudications=tuple(reconciler.state.adjudications.get(round_number, ())),
+            labels=tuple(reconciler.state.labels.get(round_number, ())),
             calls=ledger.calls_used() - calls_before,
             seconds=round(sum(item["seconds"] for item in ledger.entries(
                 DOCUMENT, f"{ELAPSED}{round_number}:").values()), 3))
@@ -376,7 +416,7 @@ def run_verification(*, repo: AcquisitionRepository, model: StrategyModel, setti
         analyzed_studies=min(attempted, analysed_count(snapshot)), remaining_study_slots=MAX_TOTAL_STUDIES - attempted,
         model_calls=usage.calls, input_tokens=usage.input_tokens, output_tokens=usage.output_tokens,
         unresolved_calls=usage.unresolved_calls, provider_calls=sum(item.provider_calls for item in rounds),
-        elapsed_seconds=round(ledger.elapsed(), 3), estimated_cost=usage.estimated_cost)
+        elapsed_seconds=round(ledger.elapsed(), 3), estimated_cost=usage.estimated_cost, rules=rule_set.name)
     result = VerificationResult.model_validate(ledger.put(DOCUMENT, key, result.model_dump(mode="json")))
     progress("finish", {"status": result.status, "stop_reason": result.stop_reason, "calls": result.model_calls,
                         "rounds": len(result.rounds)})

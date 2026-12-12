@@ -99,8 +99,9 @@ The `contracts.py` file, the `jobs/` package, the `pyproject.toml` file and the 
 | `@verification` / `round:<r>:selection` | Chosen new studies (`RankedStudy` + query provenance), existing and ambiguous hits | **Before** admission (write-ahead) |
 | `@critic_studies` / `round:<r>` | The `RankedStudy` records of the critic registry | Same transaction as the selection |
 | `@verification` / `round:<r>:checks` | Check requests | **Before** dispatch |
-| `@verification` / `round:<r>:reassess` | Revisions and decisions of the round | One transaction |
+| `@verification` / `round:<r>:reassess` | Revisions and decisions of the round. Since EV-T12 it also holds the proposals and adjudications; since EV-T13 it holds `labels`, the label maps of the stage's critic and adjudicator calls (also on `round:<r>:plan`) | One transaction |
 | `@verification` / `round:<r>:outcome` | `RoundOutcome`, the round's commit marker | At the round's end |
+| `@verification` / `rules` | `{"version": "ev-t12" \| "ev-t13"}`: the run's adjudication rule set (EV-T13). It is absent in runs recorded before EV-T13; a run with round entries but no pin is `ev-t12` | Once, before round 1 opens (first write wins) |
 | `@verification` / `clock:<stage>:<r>` | Stage duration (seconds) | At each stage commit |
 | `@verification` / `result:<gaps key>` | `VerificationResult` | Last |
 

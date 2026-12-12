@@ -7,7 +7,8 @@ on every start and never lives only in memory:
 - `round:<r>:searched`  the revisions whose counter query got a provider page (the search's `counter_searched`);
 - `round:<r>:reassess`  reassessment decisions and refined revisions;
   (with EV-O adjudication, the `plan` and `reassess` entries also hold the critic's `proposed` decisions
-  and the `adjudications`; the applied `decisions` are the adjudicated ones)
+  and the `adjudications`; the applied `decisions` are the adjudicated ones; under rule set `ev-t13`
+  they also hold the `labels` maps of the stage's critic and adjudicator calls)
 - `final`               the decisions made by finalization.
 
 Each entry is written with one `put_many`. The first stored payload wins, so a replayed write is a no-op
@@ -23,7 +24,7 @@ from ..comparison.contracts import ComparisonInput
 from ..contracts import CandidateRevision, Decision
 from ..discovery.planner import keyword_terms
 from ..gaps.contracts import GapDiscoveryResult
-from .contracts import MAX_QUERY_LENGTH, Adjudication, CriticDecision, CriticQuery
+from .contracts import MAX_QUERY_LENGTH, Adjudication, CallLabels, CriticDecision, CriticQuery
 from .critic import CriticRound
 from .store import DOCUMENT, VerificationLedger
 
@@ -50,6 +51,10 @@ class ReconcilerState:
     queries: dict[int, tuple[CriticQuery, ...]] = field(default_factory=dict)
     gap_order: list[str] = field(default_factory=list)
     adjudications: dict[int, list[Adjudication]] = field(default_factory=dict)   # round -> EV-O records
+    labels: dict[int, list[CallLabels]] = field(default_factory=dict)          # round -> EV-T13 label maps
+
+    def all_adjudications(self) -> list[Adjudication]:
+        return [item for number in sorted(self.adjudications) for item in self.adjudications[number]]
 
     def revision(self, revision_id: str) -> CandidateRevision:
         return next(item for item in self.revisions if item.id == revision_id)
@@ -89,12 +94,16 @@ def starting(gaps: GapDiscoveryResult) -> tuple[CandidateRevision, ...]:
 
 
 def _provenance(critic: CriticRound) -> dict:
-    """EV-O: the critic's proposed decisions and the adjudications, stored next to the applied decisions.
-    Empty (and so absent) without adjudication, so the stored entries keep their earlier form."""
-    if not critic.adjudications:
-        return {}
-    return {"proposed": [item.model_dump(mode="json") for item in critic.proposed],
-            "adjudications": [item.model_dump(mode="json") for item in critic.adjudications]}
+    """EV-O: the critic's proposed decisions and the adjudications, stored next to the applied decisions,
+    and (EV-T13) the label maps of the stage's calls. Each part is absent when empty, so the entries of
+    runs without adjudication or under `ev-t12` keep their earlier form."""
+    found = {}
+    if critic.adjudications:
+        found["proposed"] = [item.model_dump(mode="json") for item in critic.proposed]
+        found["adjudications"] = [item.model_dump(mode="json") for item in critic.adjudications]
+    if critic.labels:
+        found["labels"] = [item.model_dump(mode="json") for item in critic.labels]
+    return found
 
 
 def _round_of(key: str) -> tuple[int, int]:
@@ -154,6 +163,8 @@ class Reconciler:
             state.queries[round_number] = tuple(CriticQuery.model_validate(raw) for raw in payload["queries"])
         state.adjudications.setdefault(round_number, []).extend(
             Adjudication.model_validate(raw) for raw in payload.get("adjudications", ()))
+        state.labels.setdefault(round_number, []).extend(
+            CallLabels.model_validate(raw) for raw in payload.get("labels", ()))
 
     @staticmethod
     def _apply_final(state: ReconcilerState, payload: dict) -> None:

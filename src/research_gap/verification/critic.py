@@ -22,8 +22,8 @@ from ..gaps.reasoner import structured_call
 from ..gaps.validator import UNIVERSAL_WORDING
 from ..understanding.strategy_contracts import StrategyModel, StrategySettings
 from ..understanding.strategy_model import build_payload
-from .contracts import (MAX_REVISIONS_PER_CALL, CriticDecision, CriticItemReply, CriticPlanReply, CriticQuery,
-                        CriticReassessReply, Stage)
+from .contracts import (MAX_REVISIONS_PER_CALL, CallLabels, CriticDecision, CriticItemReply, CriticPlanReply,
+                        CriticQuery, CriticReassessReply, LabelledEvidence, LabelledStudy, Stage)
 from .store import REVISION, STRATEGY
 
 PLAN_INSTRUCTION = (
@@ -76,6 +76,8 @@ class CriticRound:
     adjudications: tuple = ()
     adjudication_calls: int = 0
     adjudication_error: str | None = None
+    # EV-T13: the label maps of this round's critic call and (after adjudication) its adjudicator call.
+    labels: tuple[CallLabels, ...] = ()
 
     def by_revision(self) -> dict[str, Judgement]:
         return {item.revision.id: item for item in self.judgements}
@@ -200,6 +202,50 @@ def fitted_request(brief, revisions, model, settings, stage, context=None, prior
     return evidence, limit, brief, ()
 
 
+# --- brief-local labels (EV-T13) ---------------------------------------------------------------------
+
+LABEL_TOKEN = re.compile(r"(?<![\w-])[SE][1-9]\d{0,2}(?![\w-])")
+
+
+def call_labels(brief: DecisionBrief) -> set[str]:
+    """The labels a critic call shows the model: `S<n>` per study (`critic_payload`) and the `E<n>` aliases."""
+    return {f"S{number}" for number, _ in enumerate(brief.titles, 1)} | {item.alias for item in brief.evidence}
+
+
+def literature_text(brief: DecisionBrief) -> str:
+    """The idea and the corpus text the call shows: a label-like word used here is a term, not a label."""
+    return " ".join([brief.idea or "", *(title or "" for title in brief.titles.values()),
+                     *(item.value or "" for item in brief.evidence), *(quote for item in brief.evidence
+                                                                       for quote in item.quotes)])
+
+
+def internal_labels(text: str, labels: set[str], literature: str) -> list[str]:
+    """The brief-local labels in `text`: a token that is a label of the call and is not a word of the
+    literature it showed (so "S1 subunit" in a quote stays valid). Never guesses what a label meant."""
+    found = []
+    for match in LABEL_TOKEN.finditer(text):
+        token = match.group(0)
+        if token in labels and not re.search(rf"(?<![\w-]){token}(?![\w-])", literature) and token not in found:
+            found.append(token)
+    return found
+
+
+def critic_labels(brief: DecisionBrief, revisions: list[CandidateRevision], *, stage: Stage, round_number: int,
+                  document: str, operation: str) -> CallLabels:
+    """EV-T13: the critic call's label map (study and evidence labels, numbered revisions), with stable
+    study, version and evidence IDs."""
+    versions = {}
+    for item in brief.evidence:
+        versions.setdefault(item.study_id, []).append(item.version_id)
+    return CallLabels(
+        call="critic", round_number=round_number, stage=stage, document=document, operation=operation,
+        revisions={str(number): revision.id for number, revision in enumerate(revisions, 1)},
+        studies={f"S{number}": LabelledStudy(study_id=study, version_ids=tuple(dict.fromkeys(versions.get(study, ()))))
+                 for number, study in enumerate(brief.titles, 1)},
+        evidence={item.alias: LabelledEvidence(study_id=item.study_id, version_ids=(item.version_id,),
+                                               evidence_ids=tuple(item.evidence_ids)) for item in brief.evidence})
+
+
 # --- the validator ---------------------------------------------------------------------------------
 
 def _normal(text: str) -> str:
@@ -217,9 +263,11 @@ def _uncertain(revision, corpus_id, round_number, stage, codes, reason, supporti
 def validate_items(items: Iterable[CriticItemReply], *, stage: Stage, round_number: int,
                    revisions: list[CandidateRevision], brief: DecisionBrief, data: ComparisonInput,
                    counter_searched: Iterable[str] = (),
-                   documents: Callable[[str], Iterable[str]] | None = None) -> tuple[list[Judgement], list]:
+                   documents: Callable[[str], Iterable[str]] | None = None,
+                   check_labels: bool = True) -> tuple[list[Judgement], list]:
     """Rules 1-10 of EV-T07, per item and in order. Returns the judgements (one per revision) and every
-    dropped item with its reason code."""
+    dropped item with its reason code. `check_labels` (rule set `ev-t13`): a refined claim or question
+    must not name a brief-local label (rule 6)."""
     corpus_id = data.corpus_id
     known = {span.evidence_id for study in data.studies for claim in study.claims
              for span in claim.citations if span.resolved}
@@ -230,6 +278,7 @@ def validate_items(items: Iterable[CriticItemReply], *, stage: Stage, round_numb
             raise ValueError(f"the decision corpus does not contain the revision corpus of {revision.id}")
     searched = set(counter_searched)
     refs = {item.alias: item for item in brief.evidence}
+    labels, literature = (call_labels(brief), literature_text(brief)) if check_labels else (set(), "")
     rejected: list[tuple[int | None, str]] = []
     accepted: dict[int, Judgement] = {}
     seen: set[int] = set()
@@ -290,6 +339,13 @@ def validate_items(items: Iterable[CriticItemReply], *, stage: Stage, round_numb
                 decision = _uncertain(revision, corpus_id, round_number, stage, ["invalid_refinement"], item.reason)
                 accepted[number] = Judgement(revision, decision)
                 continue
+            if check_labels and (internal_labels(item.refined_claim, labels, literature)
+                                 or internal_labels(item.refined_question, labels, literature)):
+                # EV-T13: a new claim or question must not name a study by a label only this call knew.
+                decision = _uncertain(revision, corpus_id, round_number, stage,
+                                      ["invalid_refinement", "internal_label"], item.reason)
+                accepted[number] = Judgement(revision, decision)
+                continue
             refined = {"claim": item.refined_claim, "rationale": item.refined_rationale,
                        "question": item.refined_question, "evidence_ids": list(supporting)}
             if stage == "plan":
@@ -337,10 +393,11 @@ def run_critic(repo: AcquisitionRepository, model: StrategyModel, settings: Stra
                data: ComparisonInput, brief: DecisionBrief, max_calls: int, counter_searched: Iterable[str] = (),
                context: dict | None = None,
                documents: Callable[[str], Iterable[str]] | None = None,
-               priority: Iterable[str] | None = None) -> CriticRound:
+               priority: Iterable[str] | None = None, labels: bool = True) -> CriticRound:
     """One critic call over at most 5 revisions. `max_calls` is what the round and the 16-call cap still
     allow. A settled reply replays without a call even when no call is left. With `priority`, a brief too
-    large for the context leaves out its lowest-priority studies (`fitted_request`)."""
+    large for the context leaves out its lowest-priority studies (`fitted_request`). `labels` (rule set
+    `ev-t13`): the study-label rule, and the call's label map in `CriticRound.labels`."""
     if len(revisions) > MAX_REVISIONS_PER_CALL:
         raise ValueError("a critic call takes at most 5 revisions")
     if (snapshot.session_id, snapshot.job_id, snapshot.corpus_id) != (*repo.scope, data.corpus_id):
@@ -356,6 +413,8 @@ def run_critic(repo: AcquisitionRepository, model: StrategyModel, settings: Stra
     outcome = structured_call(repo, model, settings, strategy=STRATEGY, document=document, phase=stage,
                               revision=REVISION, instruction=INSTRUCTIONS[stage], evidence=evidence,
                               schema=SCHEMAS[stage], evidence_ids=(snapshot.snapshot_id,), attempts=attempts)
+    maps = (critic_labels(brief, revisions, stage=stage, round_number=round_number, document=document,
+                          operation=operation),) if labels else ()
     if outcome.reply is None:
         error = outcome.error or "critic_unavailable"
         judgements = [Judgement(revision, _uncertain(revision, data.corpus_id, round_number, stage,
@@ -363,12 +422,15 @@ def run_critic(repo: AcquisitionRepository, model: StrategyModel, settings: Stra
                                                      f"The critic call gave no usable reply ({error})."))
                       for revision in revisions]
         return CriticRound(stage, round_number, _truncated(judgements, omitted), (), error, outcome.calls,
-                           outcome.input_tokens, outcome.output_tokens, outcome.seconds, limit, omitted, brief)
+                           outcome.input_tokens, outcome.output_tokens, outcome.seconds, limit, omitted, brief,
+                           labels=maps)
     judgements, rejected = validate_items(outcome.reply.items, stage=stage, round_number=round_number,
                                           revisions=revisions, brief=brief, data=data,
-                                          counter_searched=counter_searched, documents=documents)
+                                          counter_searched=counter_searched, documents=documents,
+                                          check_labels=labels)
     return CriticRound(stage, round_number, _truncated(judgements, omitted), tuple(rejected), None, outcome.calls,
-                       outcome.input_tokens, outcome.output_tokens, outcome.seconds, limit, omitted, brief)
+                       outcome.input_tokens, outcome.output_tokens, outcome.seconds, limit, omitted, brief,
+                       labels=maps)
 
 
 def _truncated(judgements, omitted) -> tuple[Judgement, ...]:

@@ -33,6 +33,10 @@ Alias = Annotated[str, StringConstraints(pattern=r"^E[1-9]\d*$")]
 QuoteId = Annotated[str, StringConstraints(pattern=r"^Q[1-9]\d*$")]
 Retention = Literal["verified", "provisional"]
 MAX_ADJUDICATED_QUOTES = 16
+# EV-T13: the rule set a run is pinned to (`ev-t12` = adjudicator v2, `ev-t13` = v3 with gap form,
+# consistency and the study-label rule). A record without one predates EV-T13.
+Rules = Literal["ev-t12", "ev-t13"]
+GapForm = Literal["stated_limitation", "missing_evaluation", "conflict", "reported_finding", "unclear"]
 
 
 def _bounded(length: int):
@@ -125,6 +129,24 @@ class AdjudicationReply(StrictReply):
     items: tuple[AdjudicationItemReply, ...] = Field(max_length=MAX_REVISIONS_PER_CALL)
 
 
+class AdjudicationItemReplyV3(StrictReply):
+    """EV-T13 (adjudicator v3): the EV-T12 assessment plus the gap's form and whether a quote states the
+    absence. The form fields come before the note, which the instruction asks to read last."""
+    number: int = Field(ge=1, le=MAX_REVISIONS_PER_CALL)
+    quotes: tuple[AdjudicationQuoteReply, ...] = Field(max_length=MAX_ADJUDICATED_QUOTES)
+    gap_form: GapForm
+    stated_absence: bool
+    gap_status: Literal["contradicted", "confirmed", "not_established"]
+    strength: Literal["entails", "partial"]
+    extraction_error: bool
+    note_stance: Literal["contradicted", "confirmed", "not_established", "mixed"]
+    reason: _bounded(400)
+
+
+class AdjudicationReplyV3(StrictReply):
+    items: tuple[AdjudicationItemReplyV3, ...] = Field(max_length=MAX_REVISIONS_PER_CALL)
+
+
 class CriticPlanReply(StrictReply):
     items: tuple[CriticItemReply, ...] = Field(max_length=MAX_REVISIONS_PER_CALL)
 
@@ -193,6 +215,44 @@ class Adjudication(Contract):
     note_stance: Literal["contradicted", "confirmed", "not_established", "mixed"] | None = None
     reason: str | None = None
     error: str | None = None
+    # EV-T13. None in records stored before EV-T13 ("not assessed"); such records are never re-evaluated.
+    rules: Rules | None = None
+    gap_form: GapForm | None = None
+    stated_absence: bool | None = None
+    evidence_key: str | None = None               # revision + quotes as shown (consistency identity)
+    inconsistent_with: str | None = None          # "r<round>:<stage>" of an earlier record it contradicts
+
+
+class LabelledStudy(Contract):
+    study_id: Text
+    version_ids: tuple[Text, ...] = ()
+
+
+class LabelledEvidence(Contract):
+    study_id: Text
+    version_ids: tuple[Text, ...] = ()
+    evidence_ids: tuple[Text, ...]
+
+
+class LabelledItem(Contract):
+    """One adjudicator item: its per-item study labels (`S<n>`) and quote numbers (`Q<n>`)."""
+    revision_id: Text
+    studies: dict[str, LabelledStudy] = Field(default_factory=dict)
+    quotes: dict[str, LabelledEvidence] = Field(default_factory=dict)
+
+
+class CallLabels(Contract):
+    """EV-T13: the label map of one critic or adjudicator call. `document` and `operation` are the key of
+    the call record (`structured_call`). Labels are local to this call (critic) or to one item (adjudicator)."""
+    call: Literal["critic", "adjudicator"]
+    round_number: int = Field(ge=1, le=MAX_ROUNDS)
+    stage: Literal["plan", "reassess"]
+    document: Text
+    operation: Text
+    revisions: dict[str, Text] = Field(default_factory=dict)         # item number -> revision ID
+    studies: dict[str, LabelledStudy] = Field(default_factory=dict)  # critic: S<n> -> study
+    evidence: dict[str, LabelledEvidence] = Field(default_factory=dict)  # critic: E<n> -> evidence
+    items: dict[str, LabelledItem] = Field(default_factory=dict)     # adjudicator: item number -> labels
 
 
 class RoundOutcome(Contract):
@@ -214,6 +274,7 @@ class RoundOutcome(Contract):
     # Studies left out of a critic request to fit the model context, per stage (T07-21; empty when it fit).
     critic_omitted: dict[Literal["plan", "reassess"], tuple[Text, ...]] = Field(default_factory=dict)
     adjudications: tuple[Adjudication, ...] = ()           # EV-O, in stage then revision order
+    labels: tuple[CallLabels, ...] = ()                    # EV-T13: label maps of the round's calls
     calls: int = Field(default=0, ge=0)
     seconds: float = Field(default=0, ge=0)
 
@@ -249,6 +310,7 @@ class VerificationResult(Contract):
     provider_calls: int = Field(default=0, ge=0)
     elapsed_seconds: float = Field(default=0, ge=0)
     estimated_cost: float | None = None
+    rules: Rules | None = None                   # EV-T13: the run's rule set (None: stored before EV-T13)
 
     @model_validator(mode="after")
     def check_result(self) -> Self:
