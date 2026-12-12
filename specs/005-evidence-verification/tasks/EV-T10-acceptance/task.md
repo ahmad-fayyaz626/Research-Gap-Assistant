@@ -1,6 +1,6 @@
 # EV-T10 · Crash replay and offline acceptance
 
-**Depends on:** EV-T09 · **Requirements:** EV-01 to EV-09 (acceptance), checks EV-V01 to EV-V05 · **Status:** Not started
+**Depends on:** EV-T09 · **Requirements:** EV-01 to EV-09 (acceptance), checks EV-V01 to EV-V05 · **Status:** Done (2026-12-12)
 
 ## Goal
 
@@ -47,5 +47,32 @@ Simulate a crash by raising a `SimulatedCrash` from a patched function at the po
 
 ## Done when
 
-- [ ] Every case in [evaluation.md](evaluation.md) passes, and so does the full suite.
-- [ ] `verification.md` records the commit, the commands and the pass counts.
+- [x] Every case in [evaluation.md](evaluation.md) passes, and so does the full suite.
+- [x] `verification.md` records the commit, the commands and the pass counts.
+
+**As built.**
+- **Crash and resume.**
+  - `Crash` is a `BaseException`, so no `except Exception` swallows it. Each test crashes one run of a job with fixed IDs.
+  - It then resumes with fresh objects on the same database and directories (`Engine5Job.reopen`) and replays once more, expecting 0 calls and identical JSON.
+  - Cross-job comparison needs identical document IDs, so the test PDFs are cached per process (`pdf_bytes`). A new PDF carries its creation time.
+- **The crash points:**
+  - P1: the model hook, inside the plan call;
+  - P2: `CriticSearch.run`;
+  - P3: a provider `before` hook;
+  - P4: `ingest_round`;
+  - P5: the sixth `AcquisitionRepository.admit`;
+  - P6: the second screening call;
+  - P7: `PassageIndex.index`;
+  - P8: the first verify call;
+  - P9: `Reconciler.apply_reassess`;
+  - P10: `Reconciler.next_round`;
+  - P11: after `Reconciler.finalize` wrote the final decisions.
+- **Findings recorded as tested behaviour:**
+  - **P3:** coverage stays honest. The source whose attempt was interrupted is `partial` after the resume, although its retry succeeded. The run's status is therefore `partial`, while its decisions equal the uninterrupted run.
+  - **P6:** an unresolved call counts as charged. With the default 2 screening calls per round, the crashed batch cannot be retried. Its studies are attempted but not analysed, and the test pins this. The equality test runs with 3 screening calls, where the batch is retried.
+  - **P8:** a crash on the check's second call (verify) uses the check's last call. The resumed check makes no third call and ends `evidence_found_unverified`. The final outcome therefore legitimately differs from the uninterrupted run: G1 is not rejected without its verified citation.
+- **Acceptance tests.**
+  - The acceptance runs use `run_verification`. S1 also runs through the CLI `main`, which replays the same JSON.
+  - The `edge-latency-v1` trace runs through the real validator and reconciler, since that dataset is not a seeded job.
+  - `ScriptedCritic` infers the script round from the payload's revisions, because a resumed run replays earlier calls without a call. It searches every study with a given title, because S3's X is a title-only twin of F.
+- **Workflow change made here:** the status is `partial` when any round has a provider with `failed` or `partial` coverage (EV-08). An outage is never reported as `complete`.

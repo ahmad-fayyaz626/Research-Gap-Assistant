@@ -49,7 +49,7 @@ Full requirements: [decision-first spec](specs/platform/decision-first/spec.md) 
 | Engine 3 Comparison | Done; RC-T07 layer 4 (real-data audit) is still open | [003](specs/003-research-comparison/spec.md) |
 | Engine 4 Gap discovery | Done on the fast path | [004](specs/004-gap-discovery/spec.md) |
 | Decision-first fast path | DF-T0..DF-T9 done; DF-T11 proposed | [decision-first](specs/platform/decision-first/tasks.md) |
-| Engine 5 Evidence verification | Planned on branch `feature/engine-5`: EV-T00 readiness review done, EV-T01..EV-T11 specified with per-task evaluations; no code yet | [005](specs/005-evidence-verification/spec.md), [tasks](specs/005-evidence-verification/tasks.md) |
+| Engine 5 Evidence verification | Built on branch `feature/engine-5` (EV-T00..EV-T10, 2026-12-12) and tested offline. EV-V01..EV-V05 pass on `engine5-critic-v1` and `edge-latency-v1`. The live probe EV-T11 is pending owner approval | [005](specs/005-evidence-verification/spec.md), [tasks](specs/005-evidence-verification/tasks.md) |
 | Workflow orchestration, backend API, frontend, evaluation | Not started; specs are ready | [platform](specs/platform/README.md) |
 
 ---
@@ -251,7 +251,10 @@ Read the **decision-first amendment** at the top of the [Engine 5 spec](specs/00
 - It reuses fast-path parts (providers, sentence screening, selective full text, indexer, on-demand reader, Engine 3 rebuild). Do not build new ones.
 - 20 study slots remain (45 − 25), exactly 2 rounds of 10.
 - A `Decision` on abstract evidence alone is labelled abstract tier (EV-E).
-- Constraint: `AcquisitionService.run` admits only discovery-shortlist studies, up to 25. `repository.admit(limit)` supports 45, so Engine 5 needs a way to admit critic hits.
+- Constraint: `AcquisitionService.run` admits only discovery-shortlist studies, up to 25. `repository.admit(limit)` supports 45, so Engine 5 needs a way to admit critic hits. *Done in EV-T04:* `AcquisitionService.run_studies`.
+- **Run it** after the fast path, with the same environment (`RG_ENGINE2_SETTINGS`, `RG_EMBEDDING_MODEL`/`RG_EMBEDDING_REVISION`, the provider keys):
+  `python -m research_gap.verification --database DB --session-id S --job-id J --storage DIR --vector-path DIR [--rounds 1|2]`.
+  Progress is printed as JSON lines on stderr, and the `VerificationResult` as JSON on stdout. Re-running replays it with 0 calls. Code: `src/research_gap/verification/` (`workflow.py` is the controller).
 - Tasks EV-T00..EV-T11 are in [005 tasks](specs/005-evidence-verification/tasks.md). The acceptance traces are `edge-latency-v1`, where `gap-v1` flips to `reject` on `expanded-v2`, and the new dataset `engine5-critic-v1` (EV-T02).
 
 ### 7.4 Workflow orchestration → backend API → frontend

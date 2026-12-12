@@ -42,4 +42,6 @@ Every case passes, the full suite passes, and EV-V01 to EV-V05 are recorded in `
 
 | Date | Commit | Command | Result | Note |
 | --- | --- | --- | --- | --- |
-| | | | | |
+| 2026-12-12 | EV-T10 commit on `feature/engine-5` | `unittest discover -s tests/verification -t tests -p "test_replay.py" -v` | 12 / 12 OK | P1 to P11, plus P6 with the default screening cap |
+| 2026-12-12 | same | `unittest discover -s tests/verification -t tests -p "test_acceptance.py" -v` | 7 / 7 OK | T10-V01 to T10-V05, T10-A1 (0 violations over S1, S3, S4, S5 and S6) and T10-A3 |
+| 2026-12-12 | same | `unittest discover -s tests -v` | `Ran 607 tests in 519.984s — OK (skipped=4)` | T10-A2: the worker `--fixture` and `--discover` tests and the fast-path tests are in this run, unchanged. T09-16 shows the stored fast-path results are byte-identical after Engine 5 |
