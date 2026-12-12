@@ -81,6 +81,20 @@ class LoaderTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "no single stored gap result matches"):
             load_fast_path(self.job.repo)
 
+    def test_gaps_rebuilt_after_limitation_reads_are_found_by_the_decision_key(self):  # T03-12
+        """Live jobs: the gaps stage reads limitations and rebuilds, so its snapshot is a later one, stored
+        under the key of the decision's final snapshot (as `gaps/literature.py` writes it)."""
+        later = self.job.gaps.model_copy(update={"snapshot_id": "snapshot-after-limitation-reads"})
+        with self.job.jobs.write() as db:
+            db.execute("DELETE FROM engine2_strategy_plans WHERE strategy='gap_discovery'")
+        with worker_slot(self.job.jobs.path):
+            StrategyStore(self.job.repo, "gap_discovery", fixtures.FIXTURE_CONFIGURATION, StrategySettings()).plan(
+                "@gaps", "result:" + stable_key(self.job.idea, self.job.decision.final_snapshot_id),
+                later.model_dump(mode="json"))
+        loaded = load_fast_path(self.job.repo)
+        self.assertEqual(loaded.gaps, later)
+        self.assertEqual(loaded.gaps_key, "result:" + stable_key(self.job.idea, self.job.decision.final_snapshot_id))
+
     def test_never_reads_another_jobs_results(self):  # T03-4
         from research_gap.jobs.contracts import SubmitResearch
         ids = self.job.jobs.submit(SubmitResearch(idea="another idea"))

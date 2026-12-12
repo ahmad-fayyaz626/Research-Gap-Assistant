@@ -73,8 +73,11 @@ def load_fast_path(repo: AcquisitionRepository) -> FastPathInput:
     if len(decision_rows) > 1:
         raise ValueError("the job holds several fast-path decisions; verify one snapshot at a time")
     decision = DecisionResult.model_validate_json(decision_rows[0][1])
-    matches = [(key, GapDiscoveryResult.model_validate_json(payload)) for key, payload in gaps_rows]
-    matches = [(key, gaps) for key, gaps in matches if gaps.snapshot_id == decision.final_snapshot_id]
+    # `gaps/literature.py` keys its result by the snapshot it was given: the decision's final snapshot.
+    # The result's own `snapshot_id` can be later (limitation reads rebuild it), so match by the key.
+    expected = "result:" + stable_key(decision.idea, decision.final_snapshot_id)
+    matches = [(key, GapDiscoveryResult.model_validate_json(payload)) for key, payload in gaps_rows
+               if key == expected]
     if len(matches) != 1:
         raise ValueError(f"no single stored gap result matches the decision snapshot {decision.final_snapshot_id}"
                          f" ({len(matches)} found)")

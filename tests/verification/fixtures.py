@@ -245,4 +245,4 @@ def store_fast_path(repo: AcquisitionRepository, idea: str, decision: DecisionRe
         StrategyStore(repo, "decision", FIXTURE_CONFIGURATION, settings).plan(
             "@decision", "result-v2:" + key, decision.model_dump(mode="json"))
         StrategyStore(repo, "gap_discovery", FIXTURE_CONFIGURATION, settings).plan(
-            "@gaps", "result:" + stable_key(idea, gaps.snapshot_id), gaps.model_dump(mode="json"))
+            "@gaps", "result:" + key, gaps.model_dump(mode="json"))

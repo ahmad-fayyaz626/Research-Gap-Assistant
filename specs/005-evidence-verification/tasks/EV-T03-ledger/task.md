@@ -52,3 +52,7 @@ The call logic (EV-T07), the search journal (EV-T05).
 - Stage times are stored as `@verification / elapsed:<round>:<stage>` (insert-or-ignore, so a replayed stage keeps its first value). `elapsed()` does not count a stage recorded in the same invocation twice.
 - `FastPathInput.request` is the stored `DiscoveryRequest`, or `None` when the job has no discovery run row. `settings_fingerprint` is the stored configuration of the `gap_discovery` run.
 - `load_fast_path` also refuses a job with no stored decision, or with several.
+- **Fixed after the live probe (EV-T11, 2026-12-12).** `load_fast_path` first matched the gap result whose `snapshot_id` equals `decision.final_snapshot_id`. On a live job, the gaps stage runs limitation reads and rebuilds the snapshot, so `gaps.snapshot_id` is a later snapshot (same corpus). This held in all 4 live jobs checked, so every real job was refused with "no single stored gap result matches".
+  - The loader now selects the result by the exact key `gaps/literature.py` writes: `result:` + `stable_key(decision.idea, decision.final_snapshot_id)`. Engine 5 still starts from `gaps.snapshot_id`, where the candidates' evidence IDs live.
+  - The fixture helper `store_fast_path` now writes that same key. In the frozen fixtures the two snapshot IDs are equal, so the stored keys are unchanged.
+  - T03-12 covers the live case.
