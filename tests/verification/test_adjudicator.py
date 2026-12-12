@@ -4,6 +4,7 @@ import inspect
 import io
 import json
 from contextlib import contextmanager, redirect_stderr, redirect_stdout
+from dataclasses import replace
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace as NS
@@ -13,7 +14,7 @@ from research_gap.contracts import CandidateRevision, Decision
 from research_gap.understanding.strategy_contracts import InferenceReply
 from research_gap.gaps.contracts import DecisionBrief, EvidenceRef
 from research_gap.verification import __main__ as cli
-from research_gap.verification.adjudicator import adjudicate, verdict
+from research_gap.verification.adjudicator import _upheld, adjudicate, verdict
 from research_gap.verification.contracts import AdjudicatedQuote, AdjudicationItemReply, CriticDecision
 from research_gap.verification.critic import CriticRound, Judgement, run_critic
 from research_gap.verification.reconciler import Reconciler, keyword_query, starting
@@ -407,6 +408,18 @@ class EndToEnd(TestCase):
             for entry in payload["items"]:
                 self.assertEqual(list(entry), ["number", "gap", "quotes", "reviewer_note"])
 
+    def test_carried_forward_decisions_keep_their_adjudication_codes(self):  # T12-24 (D-T12-1)
+        names = {revision.id: label for label, revision in self.e5.job.revisions.items()}
+        final = {names.get(item.decision.revision_id): item for item in self.result.final.values()}
+        for label in ("G1", "G2", "G5"):
+            self.assertEqual(final[label].stage, "finalize")
+            self.assertEqual(final[label].reason_codes[-1], "carried_forward")
+            self.assertIn("adjudicated", final[label].reason_codes)
+        self.assertIn("counter_search_bounded", final["G2"].reason_codes)
+        self.assertEqual(final["G2"].retention, "provisional")
+        self.assertTrue(all(len(item.reason_codes) == len(set(item.reason_codes))
+                            for item in self.result.final.values()))
+
     def test_zero_call_replay(self):  # T12-8
         again = Engine5Job.reopen(self.e5)
         model, _ = adjudicating(again)
@@ -467,6 +480,82 @@ class EndToEndFailures(TestCase):
         model, _ = adjudicating(again)
         replayed, _ = run_adjudicated(again, model)
         self.assertEqual((model.log, replayed.model_dump(mode="json")), ([], result.model_dump(mode="json")))
+
+
+
+class CarryForwardTests(Synthetic):
+    """D-T12-1: a decision carried forward at finalize keeps its earlier codes and adds carried_forward once."""
+
+    def setUp(self):
+        super().setUp()
+        self.a = self.ref("a", "limitations", "Edge direction is ignored.", tier="verified")
+        self.b = self.ref("b", "limitations", "Communication cost is high.")
+        self.c = self.ref("c", "limitations", "Communication efficiency is an open challenge.")
+        self.d = self.ref("d", "findings", "Energy per round was 2 J.", tier="verified")
+        self.verified = self.revision("gap-v", (self.a,), claim="The study names edge direction as a limitation.")
+        self.provisional = self.revision("gap-p", (self.b,), claim="The studies name communication cost as open.")
+        self.rejected = self.revision("gap-r", (self.d,), claim="The study does not report energy per round.")
+        self.reconciler = Reconciler(self.e5.ledger, [self.verified, self.provisional, self.rejected])
+
+    def resolve(self, extra_codes=()):
+        """Round 1: upheld verified retain, upheld provisional retain (stops: 2 studies), upheld reject."""
+        stopping = lambda judgement: replace(judgement, decision=judgement.decision.model_copy(
+            update={"stops_search": True}))
+        judgements = [
+            self.judgement(self.verified, "retain", [self.a], tier="verified", codes=extra_codes),
+            stopping(self.judgement(self.provisional, "retain", [self.b, self.c], codes=("brief_truncated",))),
+            self.judgement(self.rejected, "reject", [self.d], tier="verified"),
+        ]
+        upheld = tuple(_upheld(judgement) for judgement in judgements)
+        self.reconciler.apply_reassess(1, CriticRound("reassess", 1, upheld, brief=self.brief()))
+        return {judgement.revision.gap_id: judgement.decision for judgement in upheld}
+
+    def finalize(self):
+        final_data = NS(corpus_id="corpus-final", studies=self.data().studies)
+        return self.reconciler.finalize(final_data, last_round=2, stop_reason="max_rounds")
+
+    def test_carried_forward_keeps_codes_retention_and_identity(self):  # T12-21
+        earlier = self.resolve()
+        final = self.finalize()
+        self.assertEqual(final["gap-v"].reason_codes, ("adjudicated", "counter_search_bounded", "carried_forward"))
+        self.assertEqual(final["gap-p"].reason_codes,
+                         ("brief_truncated", "adjudicated", "counter_search_bounded", "carried_forward"))
+        self.assertEqual(final["gap-r"].reason_codes, ("adjudicated", "carried_forward"))
+        self.assertEqual((final["gap-v"].retention, final["gap-p"].retention, final["gap-r"].retention),
+                         ("verified", "provisional", None))
+        for gap, decision in final.items():
+            before = earlier[gap]
+            self.assertEqual((decision.stage, decision.round_number, decision.decision.corpus_id),
+                             ("finalize", 2, "corpus-final"))
+            self.assertEqual(
+                (decision.decision.revision_id, decision.decision.outcome, decision.decision.supporting_ids,
+                 decision.decision.conflicting_ids, decision.decision.reason, decision.evidence_tier,
+                 decision.stops_search),
+                (before.decision.revision_id, before.decision.outcome, before.decision.supporting_ids,
+                 before.decision.conflicting_ids, before.decision.reason, before.evidence_tier, before.stops_search))
+            self.assertEqual(before.decision.corpus_id, self.corpus)        # the round-1 record is unchanged
+        stored = self.e5.ledger.get(DOCUMENT, "round:1:reassess")
+        self.assertEqual([item["reason_codes"] for item in stored["decisions"]],
+                         [list(earlier[gap].reason_codes) for gap in ("gap-v", "gap-p", "gap-r")])
+
+    def test_carried_forward_is_never_duplicated(self):  # T12-22
+        self.resolve(extra_codes=("carried_forward",))
+        codes = self.finalize()["gap-v"].reason_codes
+        self.assertEqual(codes.count("carried_forward"), 1)
+        self.assertEqual(len(codes), len(set(codes)))
+
+    def test_replay_of_a_finalized_run(self):  # T12-23
+        self.resolve()
+        first = {gap: item.model_dump(mode="json") for gap, item in self.finalize().items()}
+        rows = len(self.e5.ledger.entries(DOCUMENT))
+        again = Reconciler(self.e5.ledger, [self.verified, self.provisional, self.rejected])
+        self.assertEqual({gap: item.model_dump(mode="json") for gap, item in again.state.final.items()}, first)
+        replayed = again.finalize(NS(corpus_id="corpus-final", studies=self.data().studies), last_round=2,
+                                  stop_reason="max_rounds")
+        self.assertEqual({gap: item.model_dump(mode="json") for gap, item in replayed.items()}, first)
+        self.assertEqual(len(self.e5.ledger.entries(DOCUMENT)), rows)
+        for item in replayed.values():
+            self.assertEqual(len(item.reason_codes), len(set(item.reason_codes)))
 
 
 class CliTests(TestCase):

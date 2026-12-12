@@ -25,6 +25,10 @@
 | T12-18 | **Scope against the claim (live finding).** Inspect the instruction | Scope is judged against the claim; the research question is context only |
 | T12-19 | **The note rule fails only on contradiction (live finding).** `note_stance` is `mixed` or `not_established` on an otherwise upheld retain, and `contradicted` on a retain | `mixed` passes the note rule. `not_established` and the opposite stance fail it (`critic_reason_contradicts`). The same holds for a reject |
 | T12-20 | **Duplicate quotes (live finding).** One sentence cited through 3 evidence references on the same side | One `Q` entry, which keeps all 3 evidence IDs |
+| T12-21 | **Carry-forward keeps the codes (D-T12-1).** A verified retain, a provisional retain and a reject, each upheld in round 1 (one also from a `brief_truncated` call), finalized on a later corpus | Each final copy keeps its outcome, evidence IDs, tier, retention and revision, moves to the final corpus with stage `finalize`, and has its earlier codes in order followed by `carried_forward`: `adjudicated` and `counter_search_bounded` stay on both retains |
+| T12-22 | **No duplicate codes (D-T12-1).** A resolved decision that already carries `carried_forward` | The final copy carries it once |
+| T12-23 | **Replay of a finalized run (D-T12-1).** Rebuild the reconciler from the ledger and finalize again | The same final decisions and codes, no new ledger row, no duplicated code |
+| T12-24 | **End to end (D-T12-1).** S1 with an upholding adjudicator | The carried-forward G1, G2 and G5 keep `adjudicated`; G2 (provisional retain) keeps `counter_search_bounded`; each ends with `carried_forward`. The zero-call replay is identical |
 | T12-16 | **The CLI adjudicates.** `main` with a model that has no adjudicator route | The run reaches the adjudicator. There is no option to turn it off |
 
 ## Commands
@@ -59,6 +63,7 @@ T12-1 to T12-20 pass, the full offline suite passes, and the live validation and
 | 2026-12-12 | EV-T12 (after the live findings) | `unittest verification.test_adjudicator` | `Ran 30 tests — OK` | Adds T12-17 to T12-20 |
 | 2026-12-12 | EV-T12 (after the live findings) | `unittest discover -s tests` | `Ran 643 tests in 636.456s — OK (skipped=4)` | |
 | 2026-12-12 | `bf5be4a` (validation set 2; only docs changed) | `unittest discover -s tests` | `Ran 643 tests in 575.040s — OK (skipped=4)` | Run after the six set-2 live runs |
+| 2026-12-12 | D-T12-1 fix | `unittest discover -s tests -v` | `Ran 647 tests in 505.949s — OK (skipped=4)`: 647 collected, 643 passed, 4 skipped, 0 failed, 0 errors | Adds T12-21 to T12-24 (test_adjudicator: 34 tests). The 4 skips need the pinned offline MiniLM or BGE models (test_reranking 1, test_token_chunking 3), as before |
 
 ## Live validation (2026-12-12, owner approved, copied job folders only)
 
@@ -137,7 +142,7 @@ Notes on the audit labels:
 - **Checks.**
   - No check verified anything.
   - 11 checks ended `unresolved` / `iteration_limit`. 3 ended `evidence_found_unverified`: `clause_support_not_established`, `call_or_token_budget_or_unresolved_attempt` and `uncited_metric_terms`.
-  - Two checks reached their verify call (2a round 2, 4a round 1), which no EV-T11 check did.
+  - Two checks reached their verify call (2a round 2, 4a round 1). Two did in set 1 as well; no EV-T11 check did.
   - The 2 checks skipped for budget are recorded in their round's `checks` as `skipped` / `verification_budget`.
 
 **Comparison over the same six jobs**
@@ -149,9 +154,13 @@ Notes on the audit labels:
 | Calls a run (total) | 6–12 (59) | 9–15 (74) | 7–14 (64) |
 | Most calls in a round | 6 | 8 | 7 |
 | Seconds a run (mean) | 112–295 (216) | 190–387 (320) | 150–440 (277) |
-| Checks run / skipped for budget / verified | 19 / 0 / 0 | 19 / 4 / 0 | 16 / 2 / 0 |
+| Checks planned / run / skipped for budget / verified | 19 / 19 / 0 / 0 | 19 / 15 / 4 / 0 | 16 / 14 / 2 / 0 |
 
 EV-T11's one reject was in the separate probe job, which v1 and v2 both fail closed (section 2).
+
+**Count reconciliation (2026-12-12, from the persisted `logs/verify.json` of every run).**
+- *Checks.* A round's `checks` list holds every planned check, including those skipped for budget. "Planned" counts the list; "run" counts the checks that made at least one call. An earlier version of this table labelled the planned count "run" (16 for set 2), while the text said 14. Set 2: 16 planned, 14 run (12 with 1 call, 2 with 2 calls), 2 skipped (`verification_budget`). Set 1: 19 planned, 15 run (13 with 1 call, 2 with 2), 4 skipped. EV-T11, six jobs: 19 planned and run (each 1 call), 0 skipped; with the probe job, 23.
+- *EV-T11 decisions.* The EV-T11 record counts 14 final decisions over its **7** runs: 11 retain, 1 reject, 2 uncertain. The probe job contributed the reject and one uncertain (`context_limit`, before fix 3). It was a new job, not a DF-T9 copy, so it is not in the six-job comparison here, which is 11 retain, 0 reject, 1 uncertain (5b `refined_without_recheck`). Both figures match the persisted records; they differ only in scope.
 
 Per gap (the gap IDs come from the DF-T9 originals; the critic's claims differ between runs):
 
@@ -205,12 +214,36 @@ Per gap (the gap IDs come from the DF-T9 originals; the critic's claims differ b
 
 **New findings in set 2 (documented; nothing changed, owner decision needed)**
 
-- **D-T12-1 · A carried-forward retain loses its adjudication codes in the final result.** The reconciler's finalize step replaces the reason codes with `("carried_forward",)` (`reconciler.py`, `finalize`). The decision keeps `retention: verified`, and the round's adjudication record keeps `adjudicated` and `counter_search_bounded`. But the final decision no longer carries the R6 warning `counter_search_bounded`.
+- **D-T12-1 · A carried-forward retain loses its adjudication codes in the final result.** *Fixed after owner approval (2026-12-12); see section 6.* The reconciler's finalize step replaces the reason codes with `("carried_forward",)` (`reconciler.py`, `finalize`). The decision keeps `retention: verified`, and the round's adjudication record keeps `adjudicated` and `counter_search_bounded`. But the final decision no longer carries the R6 warning `counter_search_bounded`.
   - Affected: 6 of 10 final retains in set 2 and 4 of 4 in set 1 (all the early-stopped ones).
   - Proposed fix: keep the earlier codes, `("carried_forward", *earlier codes)`. This is a one-line change with a regression test.
 - **O-T12-1 · Unstable judgement on restated findings.** The same claim and the same quote (4a fbd0) gave `confirmed` / `entails` in round 1 and `contradicted` / `extraction_error` in round 2. The outcome was right in the end, but on P-2-type claims the adjudicator is not consistent.
 - **O-T12-2 · A valid "not a gap" reject cannot pass.** `extraction_error` is defined as "a source quote reports what the claim says is missing". So a reject arguing that the claim is a restated finding, not a gap, always fails `self_source_only`. Failing closed is safe, but such gaps end `uncertain` at best. This is part of P-2.
 - **O-T12-3 · Brief-local labels in refined claims.** In 5b 335b the critic's refinements name "S10" and then "S12", which are labels that exist only inside one brief. This is a pre-existing critic and refinement behaviour (EV-T07/T08), not an adjudicator defect. The revisions ended `uncertain`.
+
+### 6. D-T12-1 fix: offline re-finalization of the saved runs (no model, no live call)
+
+**Fix.** `Reconciler.finalize` keeps a resolved decision's earlier reason codes, in order, and adds `carried_forward` once, `tuple(dict.fromkeys((*codes, "carried_forward")))`. Outcome, evidence IDs, tier, retention, revision and reason are copied unchanged; only the corpus, round and stage move to the final corpus (EV-T08 rule 6, updated).
+
+**Tests.**
+- T12-21 to T12-24 pass. T12-21 (verified and provisional retains and a reject) and T12-24 (S1 end to end) fail on the code before the fix.
+- T12-22 (no duplicates) and T12-23 (replay of a finalized run) also pass before the fix. They guard the merge itself.
+- The EV-T08 assertions `("carried_forward",)` still hold: without adjudication a resolved decision has no earlier codes.
+
+**Saved runs.** A saved run's `final` entry is in its ledger, so replaying it returns the codes recorded at the time; the stored runs are immutable and were not changed. To show the fix on real data without any call, a throwaway script did the following for each run:
+- copied the run database to a temp file;
+- served its stored Engine 5 ledger rows, read-only, to the current `Reconciler`, with only the stored `final` entry hidden;
+- called `finalize` on the run's final corpus, keeping the write in memory.
+
+The outputs are in `.local/dt121-refinalize-2026-12-12/` (one JSON per run, plus `originals-before.sha256`).
+
+| Runs | Carried-forward retains | Old final codes | New final codes | Other decisions | Model-call rows |
+| --- | --- | --- | --- | --- | --- |
+| Set 2 (6 runs) | 6: 4a `d34d`, `6078`; 4b `6023`, `917e`; 5b `4800`, `ae4f` (all `verified`) | `carried_forward` | `adjudicated`, `counter_search_bounded`, `carried_forward` | 6 unchanged | unchanged in every run |
+| Set 1 (6 runs) | 4: 4a `d34d`; 4b `6023`, `917e`; 5b `ae4f` (all `verified`) | `carried_forward` | `adjudicated`, `counter_search_bounded`, `carried_forward` | 8 unchanged | unchanged in every run |
+
+- In every one of the 24 final decisions, every field other than `reason_codes` is identical to the stored one, including retention, revision, corpus, evidence and reason.
+- SHA-256 hashes of every original `jobs.sqlite3` and `logs/verify.json` matched before and after.
 
 ### Reproduce (live; needs owner approval and the OmniRoute gateway)
 

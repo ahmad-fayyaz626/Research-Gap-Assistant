@@ -42,7 +42,7 @@ Keep the per-gap state across rounds:
    - if its latest revision has a decision on `final_corpus_id`, that decision is final;
    - if its latest revision was created in the last reassessment (a late refine), it gets `uncertain` / `refined_without_recheck`;
    - otherwise it gets `uncertain` with `budget_exhausted`, `search_outage` (no page in any round) or `not_reached`.
-   - A gap resolved in round 1 is **re-stamped** on `final_corpus_id`. Its decision is copied with the same outcome, evidence and tier, stage `finalize` and reason code `carried_forward`. This is allowed because the evidence IDs still resolve in the superset corpus (EV-05 is checked again). It does not violate EV-06, because the revision is unchanged.
+   - A gap resolved in round 1 is **re-stamped** on `final_corpus_id`. Its decision is copied with the same outcome, evidence, tier and retention, stage `finalize`. It keeps its earlier reason codes in their order (for example `brief_truncated`, `adjudicated`, `counter_search_bounded`) and adds `carried_forward` once at the end (EV-T12 defect D-T12-1; before the fix the earlier codes were replaced). This is allowed because the evidence IDs still resolve in the superset corpus (EV-05 is checked again). It does not violate EV-06, because the revision is unchanged.
 7. **Persistence.** Each reassessment's new revisions and decisions are written with one `put_many` (`round:<r>:reassess`). Each finalization is written with one `put_many` (`final`). Replaying a write is a no-op.
 
 ## Files
@@ -71,6 +71,6 @@ Calling the model or the providers. The reconciler is pure logic plus ledger wri
 - `next_round(round, *, max_rounds, slots, remaining_calls)` is rule 5.
 - `finalize(final_data, *, last_round, stop_reason)` is rule 6.
   - The latest revision's last decision on the final corpus wins. A plan `needs_search` decision is not a final assessment.
-  - A resolved gap is re-stamped (`carried_forward`) after its evidence IDs are checked again in `final_data`. If they do not resolve, nothing is written.
+  - A resolved gap is re-stamped after its evidence IDs are checked again in `final_data`: its codes become the earlier codes plus `carried_forward`, with no duplicate. If they do not resolve, nothing is written.
   - When the run stopped early, a gap that is still active and whose final decision is `uncertain` gets a finalize-stage copy that adds the stop's code. The code is `budget_exhausted` for the budget stops, and `not_reached` for `rounds_limit` (`--rounds 1`) or `provider_quota`. After a natural end (`max_rounds`, `all_resolved`), nothing is added.
   - Otherwise, in this order: `refined_without_recheck` (created in a reassessment and never judged), `budget_exhausted` (stop reason `budget_exhausted`, `call_cap`, `study_cap` or `time_limit`), `search_outage` (never counter-searched with a page), else `not_reached`.

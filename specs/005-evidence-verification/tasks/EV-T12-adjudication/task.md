@@ -1,6 +1,6 @@
 # EV-T12 · Evidence adjudication of reject and retain decisions
 
-**Depends on:** EV-T11 · **Requirements:** EV-05, EV-H, EV-O (new, owner approved 2026-12-12), EV-C (unchanged) · **Status:** Implemented and live-validated 2026-12-12 (two full live sets). Budget decision B-T12: option 1, keep (owner, 2026-12-12). Awaiting owner review of validation set 2 and defect D-T12-1; no push or merge
+**Depends on:** EV-T11 · **Requirements:** EV-05, EV-H, EV-O (new, owner approved 2026-12-12), EV-C (unchanged) · **Status:** Implemented and live-validated 2026-12-12 (two full live sets). Budget decision B-T12: option 1, keep (owner, 2026-12-12). Defect D-T12-1 fixed (owner approved, 2026-12-12). Proposals P-2 and the study-label correction are written up in [proposals.md](proposals.md), not implemented. Awaiting owner review; no push or merge
 
 ## Why
 
@@ -114,8 +114,8 @@ A plan-stage `reject` that is not upheld becomes `uncertain`, with the revision'
 Read-only, over the 7 EV-T11 runs (`verification_on_demand` calls and the stored checks):
 
 - **Calls.** Every check made exactly 1 call, the read. No check reached its verify call, so 23 of the 46 reserved calls were unused.
-- **13 of 23: no claim.**
-  - In 11, the reader returned `claim: null` with a follow-up question, and the check ended `unresolved` / `iteration_limit` (`max_iterations=1`).
+- **15 of 23: no claim.** (Corrected 2026-12-12 from the persisted records; the first version said 13 and 11, which did not add up to 23.)
+  - In 13, the reader returned `claim: null` with a follow-up question, and the check ended `unresolved` / `iteration_limit` (`max_iterations=1`).
   - In 2, the output was not JSON (`invalid_output`).
 - **8 of 23: an absence claim.** The reader returned a claim such as "the study does not establish…" or "the supplied passages do not establish…". Engine 2's citation check rejected all 8 (`uncited_claim_terms`, `uncited_metric_terms`), because an absence claim uses terms the quotes do not contain. That check is built for positive claims.
 - **Cause.**
@@ -155,7 +155,8 @@ The adjudication reserve keeps one call for the reassessment's adjudication. Wit
 - **L-T12-3 · Gap well-formedness.** The adjudicator checks that the quotes support the claim text, not whether the claim is a well-formed gap (4a fbd0: a restated finding was upheld).
 - **L-T12-4 · Absence claims.** "X is not reported" claims confirmed only by an abstract stay `uncertain` (4b d980, 5b 4800). This is by design, since an abstract's silence is not the paper's, but it lowers the retain rate.
 - **L-T12-5 · More uncertainty (resolved by set 2).** Set 1 (v1) kept 4 of 12 gaps. Set 2 (v2, the same six jobs, unchanged budget) kept 10 of 12. The manual audit supports 9 of the 10 as gaps; no supported decision was failed closed. See [evaluation.md](evaluation.md), section 5.
-- **L-T12-7 · Carried-forward codes (defect D-T12-1, open).** A retain carried forward at finalize keeps its `retention` but its final reason codes become only `carried_forward`, so the R6 warning `counter_search_bounded` is missing from the final decision. It is still in the round's adjudication record. The proposed one-line fix keeps the earlier codes; it is not applied, pending owner approval.
+- **L-T12-7 · Carried-forward codes (defect D-T12-1, fixed 2026-12-12).** A retain carried forward at finalize used to lose its codes, and so the R6 warning `counter_search_bounded`. Finalize now keeps the earlier codes and adds `carried_forward` once (T12-21 to T12-24). Runs recorded before the fix keep their stored final codes, since a stored `final` is replayed as recorded; their round adjudication records hold the full codes.
+- **L-T12-9 · Brief-local labels in persisted text.** Critic and Engine 4 text can name studies and evidence by per-call labels ("S12", "E37"), which cannot be resolved reliably from the records. See [proposals.md](proposals.md).
 - **L-T12-8 · Restated findings are judged inconsistently (O-T12-1, O-T12-2).** The same claim and quote were `confirmed` in one round and `contradicted` in the next. A reject arguing "this is a finding, not a gap" cannot pass `self_source_only`. Both belong to proposal P-2.
 - **L-T12-6 · The checks (R9) are unchanged.** The claim-directed check question proposed above is not implemented.
 
@@ -174,6 +175,8 @@ The owner ruled that these three must not change within EV-T12. Each needs its o
 - **Proposal direction (not approved).** A claim-directed question, and a recorded negative answer ("not addressed") distinct from an unverified claim. See the R9 investigation above.
 
 ### P-2 · Reported findings restated as gaps (L-T12-3)
+
+The full technical proposal (cause, a no-extra-call design, Engine 4 vs Engine 5, fixtures and acceptance) is in [proposals.md](proposals.md).
 
 - **What happens.** The adjudicator checks that the quotes support the claim's wording. It does not check that the claim is a gap. A claim such as "study S reports that X improves Y" restates a finding; a supporting quote makes the adjudicator return `confirmed` / `entails`, and the retain is upheld (4a `fbd0`, round 1).
 - **Impact.** A retained "gap" may be a finding rather than missing knowledge, and is reported as if it were a gap. The adjudicator gives it no warning code.

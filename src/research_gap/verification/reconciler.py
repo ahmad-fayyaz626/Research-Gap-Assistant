@@ -272,9 +272,11 @@ class Reconciler:
                 cited = (*resolved.decision.supporting_ids, *resolved.decision.conflicting_ids)
                 if not set(cited) <= known:                                   # EV-05, checked again
                     raise ValueError(f"the evidence of {gap} does not resolve in the final corpus")
+                # Keep the earlier codes (e.g. adjudicated, counter_search_bounded); add carried_forward once.
+                codes = tuple(dict.fromkeys((*resolved.reason_codes, "carried_forward")))
                 decision = resolved.model_copy(update={
                     "decision": resolved.decision.model_copy(update={"corpus_id": corpus_id}),
-                    "round_number": last_round, "stage": "finalize", "reason_codes": ("carried_forward",)})
+                    "round_number": last_round, "stage": "finalize", "reason_codes": codes})
             else:
                 if latest.id in self.state.created and self.state.created[latest.id][1] == "reassess" and not own:
                     code, reason = "refined_without_recheck", "The refined revision was not checked again."
