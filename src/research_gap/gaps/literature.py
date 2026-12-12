@@ -29,12 +29,14 @@ from .decide import Investigate, Rebuild, _ledger_tokens, full_text_version, run
 from .reasoner import ReasonerOutcome, structured_call
 from .signals import extract_signals
 from .validator import UNIVERSAL_WORDING
+from .wording import incomplete
 
 GAPS_REVISION = "literature-gaps-v1"
 STRATEGY = "gap_discovery"
 _STRENGTH_ORDER = {"conflict_driven": 0, "moderate": 1, "tentative": 2}
 
 SYNTHESIS = (
+    "Write a complete scoped sentence under 300 characters and a complete testable question under 220. "
     "Propose at most five research gaps in the examined literature for the research idea. Ground every gap "
     "in the supplied signals and cite their IDs; use only what the signals and their quotes state. Each claim "
     "is a scoped statement about the examined studies only and never says that no research exists anywhere. "
@@ -99,8 +101,18 @@ def fallback_bundles(signals: tuple[GapSignal, ...], titles: dict, corpus_id: st
         else:
             claim = f"Within the examined studies, {names[0]} states: {value}."
             question = f"How can the gap stated by {names[0]} ({value}) be addressed and evaluated?"
-        rationale = "Quoted from the study: \"" + signal.quotes[0][:300] + "\""
-        bundles.append(_bundle(corpus_id=corpus_id, claim=claim[:400], rationale=rationale, question=question[:300],
+        quote = signal.quotes[0]
+        rationale = (f'Quoted from the study: "{quote}"' if len(quote) <= 550
+                     else "See the linked evidence for the full source passage.")
+        if len(claim) > 400 and signal.kind != "conflicting_findings":
+            claim = f"One examined study reports: {value}."
+        if len(question) > 300:
+            question = ("Under which conditions do the reported findings diverge?"
+                        if signal.kind == "conflicting_findings" else
+                        "How can the reported limitation be addressed and evaluated?")
+        if len(claim) > 400 or incomplete(signal.summary):
+            continue
+        bundles.append(_bundle(corpus_id=corpus_id, claim=claim, rationale=rationale, question=question,
                                attribution=signal.attribution, signals=[signal], identity=SIGNAL_FALLBACK,
                                support=None, examined=examined))
     return bundles
@@ -133,6 +145,9 @@ def _validate(reply: GapSynthesisReply, signals: tuple[GapSignal, ...], rejected
             continue
         if any(UNIVERSAL_WORDING.search(text) for text in (item.claim, item.rationale, item.question)):
             rejected.append(f"{context}:universal_absence_wording")
+            continue
+        if any(incomplete(text) for text in (item.claim, item.rationale, item.question)):
+            rejected.append(f"{context}:incomplete_statement")
             continue
         cited = [known[alias] for alias in dict.fromkeys(item.signals)]
         key = (frozenset(signal.signal_id for signal in cited), _normal(item.claim))

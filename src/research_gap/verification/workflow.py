@@ -154,7 +154,7 @@ def run_verification(*, repo: AcquisitionRepository, model: StrategyModel, setti
                      limits: VerificationLimits = VerificationLimits(), progress: Progress = lambda stage, detail: None,
                      clock: Callable[[], float] = time, wait: Callable[[float], None] = sleep,
                      acquisition_seconds: float = 120.0, overlap_index: bool = False, adjudicate: bool = True,
-                     rules: str | None = None) -> VerificationResult:
+                     close_refinements: bool = False, rules: str | None = None) -> VerificationResult:
     """`adjudicate` (EV-O, EV-T12): every reject and retain goes to the evidence adjudicator and fails
     closed to `uncertain` unless upheld. The CLI always adjudicates; `False` keeps the critic layer alone
     (as tested by EV-T09/T10). `rules` (EV-T13; Python only, the CLI has none): the rule set of a fresh
@@ -274,7 +274,10 @@ def run_verification(*, repo: AcquisitionRepository, model: StrategyModel, setti
             except Stop as stop:
                 stop_reason = stop.reason
                 break
-            opened = ledger.put(DOCUMENT, f"round:{round_number}:opened", {"calls_before": ledger.calls_used()})
+            opened = ledger.put(DOCUMENT, f"round:{round_number}:opened", {
+                "calls_before": ledger.calls_used(),
+                "final_review": close_refinements and round_number == limits.max_rounds,
+            })
         last_round = round_number
         outcome = ledger.get(DOCUMENT, f"round:{round_number}:outcome")
         if outcome is not None:                                          # a committed round replays
@@ -363,6 +366,7 @@ def run_verification(*, repo: AcquisitionRepository, model: StrategyModel, setti
             reassess = run_critic(repo, model, settings, stage="reassess", round_number=round_number,
                                   revisions=active, snapshot=snapshot, data=data, **brief_for(active, round_number),
                                   max_calls=round_left() - (1 if adjudicate and round_left() >= 2 else 0),
+                                  final_review=opened.get("final_review", False),
                                   counter_searched=searched(), documents=documents, labels=rule_set.labels)
             critic_failed |= reassess.error is not None
             reassess = adjudicated(reassess, round_left(), round_number)

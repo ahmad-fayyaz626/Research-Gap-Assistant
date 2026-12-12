@@ -55,7 +55,7 @@ def main(argv: list[str] | None = None) -> int:
     from ..acquisition.fetcher import PdfFetcher, core_download_key
     from ..acquisition.repository import AcquisitionRepository
     from ..acquisition.service import AcquisitionService
-    from ..embeddings import LocalSentenceEncoder
+    from ..acquisition.encoder import JobEncoder
     from ..jobs.contracts import JobIds
     from ..jobs.repository import JobRepository
     from ..jobs.worker import WorkerBusy
@@ -68,7 +68,7 @@ def main(argv: list[str] | None = None) -> int:
 
     repo = AcquisitionRepository(JobRepository(args.database), JobIds(session_id=args.session_id, job_id=args.job_id))
     chunks = ChunkConfig.model_validate(_verify_lock(LOCK)["chunk_config"])
-    embedder = LocalSentenceEncoder(*chunks.embedding_identity.split("@"))
+    embedder = JobEncoder(*chunks.embedding_identity.split("@"))
     index = PassageIndex.persistent(repo, chunks, embedder, args.vector_path)
     load_model_environment()
     acquisition_config = AcquisitionConfig(storage_root=args.storage, retry_deadlines=False, fallback_pages=args.fallback_pages)
@@ -83,7 +83,7 @@ def main(argv: list[str] | None = None) -> int:
                                                    burst=args.burst)
             options = dict(repo=repo, acquisition=acquisition, index=index, model=model, settings=settings,
                            index_config_key=chunks.key, config=config, progress=_progress,
-                           overlap_index=not args.sequential_index,
+                           overlap_index=not args.sequential_index, balance_screening=True,
                            warm=lambda: embedder.encode_passages(["warm-up"], max_content_tokens=chunks.max_tokens))
             if args.through == "compare":
                 from ..comparison.__main__ import _summary

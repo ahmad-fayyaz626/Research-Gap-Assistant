@@ -122,7 +122,7 @@ def needs_indexing(discovery, repo, index):
 def prepare(*, repo: AcquisitionRepository, acquisition, index, model, settings: StrategySettings,
             index_config_key: str, config: FastPathConfig = FastPathConfig(),
             progress: Progress = lambda stage, detail: None, warm: Callable[[], None] | None = None,
-            overlap_index: bool = False) -> Prepared:
+            overlap_index: bool = False, balance_screening: bool = False) -> Prepared:
     """`warm`, when given, runs in a background thread during screening and acquisition (for example
     loading the local embedding model) and is joined before indexing."""
     job = repo.jobs.view(repo.ids)
@@ -137,7 +137,9 @@ def prepare(*, repo: AcquisitionRepository, acquisition, index, model, settings:
         warming.start()
 
     started = monotonic()
-    screening = run_preliminary_profiles(repo, model, settings, sentence_references=True, limit=config.screened)
+    options = {"balance": True} if balance_screening else {}
+    screening = run_preliminary_profiles(repo, model, settings, sentence_references=True, limit=config.screened,
+                                         **options)
     timings.append(StageUsage(stage="screen", calls=screening.usage.calls, input_tokens=screening.usage.input_tokens,
                               output_tokens=screening.usage.output_tokens, seconds=round(monotonic() - started, 2)))
     screened = tuple(sorted(paper.study_id for paper in screening.papers))
@@ -202,10 +204,11 @@ def prepare(*, repo: AcquisitionRepository, acquisition, index, model, settings:
 def run_fast_path(*, repo: AcquisitionRepository, acquisition, index, model, settings: StrategySettings,
                   index_config_key: str, config: FastPathConfig = FastPathConfig(),
                   progress: Progress = lambda stage, detail: None,
-                  warm: Callable[[], None] | None = None, overlap_index: bool = False) -> DecisionResult:
+                  warm: Callable[[], None] | None = None, overlap_index: bool = False,
+                  balance_screening: bool = False) -> DecisionResult:
     ready = prepare(repo=repo, acquisition=acquisition, index=index, model=model, settings=settings,
                     index_config_key=index_config_key, config=config, progress=progress, warm=warm,
-                    overlap_index=overlap_index)
+                    overlap_index=overlap_index, balance_screening=balance_screening)
 
     def investigate(check: VerificationCheck, calls: int):
         request = EvidenceRequest(study_id=check.study_id, version_id=check.version_id, question=check.question,

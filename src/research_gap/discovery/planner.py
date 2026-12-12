@@ -1,6 +1,8 @@
 """Validate model proposals and supply the approved deterministic fallback."""
 
 import json
+import sys
+from time import perf_counter
 import re
 from typing import Protocol
 
@@ -188,6 +190,28 @@ class OmniRoute:
             raise ModelUnavailable("model_response_unavailable") from None
 
     def chat(self, model: str, payload: dict, timeout: float) -> dict:
+        """Record gateway latency separately from local rate pacing. Never log prompts."""
+        started = perf_counter()
+        outcome = "failed"
+        try:
+            result = self._chat(model, payload, timeout)
+            outcome = "received"
+            return result
+        except ModelUnavailable as error:
+            if isinstance(error.__context__, httpx.TimeoutException):
+                outcome = "timeout"
+            elif isinstance(error, ModelRateLimited):
+                outcome = "rate_limited"
+            elif isinstance(error, ModelRouteMismatch):
+                outcome = "route_mismatch"
+            raise
+        finally:
+            schema = payload.get("response_format", {}).get("json_schema", {}).get("name", "discovery")
+            print(json.dumps({"event": "model_call", "schema": schema, "outcome": outcome,
+                              "seconds": round(perf_counter() - started, 3),
+                              "timeout_seconds": round(timeout, 3)}), file=sys.stderr, flush=True)
+
+    def _chat(self, model: str, payload: dict, timeout: float) -> dict:
         """Dispatch a concrete approved route and check the returned model identity."""
         if model not in self.models:
             raise ModelRouteMismatch("omniroute_requested_unapproved_model")

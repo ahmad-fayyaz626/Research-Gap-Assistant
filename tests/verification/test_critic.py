@@ -299,6 +299,27 @@ class ValidatorTests(Case):
         verified = self.decided(self.validate([item(2, "retain", [b_lim])])[0], "G2").decision
         self.assertEqual((verified.evidence_tier, verified.stops_search), ("verified", True))
 
+    def test_visible_reason_cutoff_is_disclosed(self):
+        entry = item(3, "uncertain", reason="The supplied text does not establish whether,")
+        rows, _ = self.validate([entry])
+        result = self.decided(rows, "G3").decision.decision
+        self.assertEqual(result.outcome, "uncertain")
+        self.assertIn("incomplete", result.reason)
+
+    def test_cutoff_and_final_round_cannot_create_an_unchecked_revision(self):
+        alias = self.alias("D", "limitations", "background noise")
+        for final, claim, code in [
+            (False, "The evidence does not establish whether,", "incomplete_statement"),
+            (True, "Performance under loud noise remains unclear.", "refinement_requires_recheck"),
+        ]:
+            entry = item(3, "refine", [alias], refined=dict(claim=claim, rationale="Noise is relevant.",
+                                                          question="Does noise affect accuracy?"))
+            rows, _ = validate_items([entry], stage="reassess", round_number=2, revisions=self.revisions,
+                                     brief=self.brief, data=self.job.data, final_review=final)
+            result = self.decided(rows, "G3")
+            self.assertIsNone(result.refined)
+            self.assertEqual(result.decision.reason_codes, (code,))
+
     def test_universal_wording_in_a_refinement_is_refused(self):  # T07-10
         d_lim = self.alias("D", "limitations", "background noise")
         refined = {"claim": "No prior work has studied noise below 10 dB.", "rationale": "Scoped.",

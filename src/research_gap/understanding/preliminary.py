@@ -472,9 +472,15 @@ def ranked_subset(discovery, limit: int | None):
     return tuple(study for study in discovery.selected if study.id in chosen)
 
 
+def balanced_width(count: int) -> int:
+    """Spread remaining abstracts across the same number of five-paper calls."""
+    groups = (count + 4) // 5
+    return (count + groups - 1) // groups if groups else 0
+
+
 def run_preliminary_profiles(repo: AcquisitionRepository, model: StrategyModel,
                              settings: StrategySettings, *, sentence_references: bool = False,
-                             limit: int | None = None) -> PreliminaryRun:
+                             limit: int | None = None, balance: bool = False) -> PreliminaryRun:
     """Screen the scored versions without acquiring files or opening a vector index.
 
     With `sentence_references` a new run uses screening_v3 on the `limit` top-ranked studies and sends
@@ -533,8 +539,11 @@ def run_preliminary_profiles(repo: AcquisitionRepository, model: StrategyModel,
         available = [(sid, record) for sid, record in papers if record.abstract and record.abstract.strip()]
         build = _payload_sentences if sentences else _payload
         batches = []
+        # An unfinished pre-M5 run must keep its original operation IDs and batches.
+        balanced = sentences and store.plan("@screening", "balanced", balance and strategy not in scopes)
         while available:
-            batch = available[:3 if legacy else 5]
+            width = balanced_width(len(available)) if balanced else (3 if legacy else 5)
+            batch = available[:width]
             while True:
                 payload = build(settings, batch)
                 inputs = model.input_size(payload)

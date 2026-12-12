@@ -42,7 +42,7 @@ def build(args, settings):
     from ..acquisition.service import AcquisitionService
     from ..discovery.providers import Arxiv, Core, OpenAlex
     from ..discovery.ranking import LocalEmbeddings
-    from ..embeddings import LocalSentenceEncoder
+    from ..acquisition.encoder import JobEncoder
     from ..jobs.contracts import JobIds
     from ..jobs.repository import JobRepository
     from ..rag.contracts import ChunkConfig
@@ -57,7 +57,7 @@ def build(args, settings):
         raise ValueError("set RG_EMBEDDING_MODEL and RG_EMBEDDING_REVISION to a locally available model")
     repo = AcquisitionRepository(JobRepository(args.database), JobIds(session_id=args.session_id, job_id=args.job_id))
     chunks = ChunkConfig.model_validate(_verify_lock(LOCK)["chunk_config"])
-    embedder = LocalSentenceEncoder(*chunks.embedding_identity.split("@"))
+    embedder = JobEncoder(*chunks.embedding_identity.split("@"))
     index = PassageIndex.persistent(repo, chunks, embedder, args.vector_path)
     acquisition_config = AcquisitionConfig(storage_root=args.storage, retry_deadlines=False, fallback_pages=0)
     acquisition = AcquisitionService(repo, acquisition_config,
@@ -100,7 +100,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         with run_slot(args.database), build(args, settings) as parts:
             # One run at a time per job database (a second command gets WorkerBusy).
-            result = run_verification(**parts, limits=limits, progress=_progress,
+            result = run_verification(**parts, limits=limits, progress=_progress, close_refinements=True,
                                       acquisition_seconds=args.acquisition_seconds, overlap_index=not args.sequential_index)
     except (WorkerBusy, ValueError) as error:
         print(json.dumps({"error": str(error)}), file=sys.stderr)

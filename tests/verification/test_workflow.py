@@ -388,7 +388,12 @@ class CliTests(Case):
         self.assertEqual((code, len(result["rounds"]), result["stop_reason"]), (0, 1, "rounds_limit"))
         self.assertEqual((result["final"]["gap-G4"]["decision"]["outcome"], result["final"]["gap-G4"]["reason_codes"]),
                          ("uncertain", ["not_reached"]))
-        self.assertEqual(result["final"]["gap-G3"]["reason_codes"], ["refined_without_recheck"])
+        # The CLI refuses a new revision once there is no search round left.
+        final = result["final"]["gap-G3"]
+        self.assertEqual(final["decision"]["outcome"], "uncertain")
+        self.assertEqual(final["reason_codes"], ["refinement_requires_recheck", "not_reached"])
+        self.assertFalse(any(r["gap_id"] == "gap-G3" and r["previous_revision_id"]
+                             for r in result["revisions"]))
         self.assertEqual([json.loads(line)["stage"] for line in stderr.splitlines()], [*STAGES, "finish"])
 
     def test_rounds_three_is_refused(self):  # T09-13

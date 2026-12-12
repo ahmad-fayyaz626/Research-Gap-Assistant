@@ -180,9 +180,9 @@ class ScreeningRunTests(unittest.TestCase):
 
         self.assertEqual([s.id for s in ranked_subset(discovery, 7)], [f"s{i}" for i in range(2, 9)])
         with self.completed(discovery):
-            run = run_preliminary_profiles(self.repo, Model(), settings, sentence_references=True, limit=7)
+            run = run_preliminary_profiles(self.repo, Model(), settings, sentence_references=True, limit=7, balance=True)
             self.assertEqual(sorted(sum(sent, [])), [f"s{i}" for i in range(2, 9)])
-            self.assertEqual(len(sent), 2)
+            self.assertEqual(sorted(map(len, sent)), [3, 4])
             self.assertEqual(run.unscreened_study_ids, ("s0", "s1"))
             self.assertEqual([p.study_id for p in run.papers], [f"s{i}" for i in range(2, 9)])
             self.assertTrue(all(p.status == "screened" for p in run.papers))
