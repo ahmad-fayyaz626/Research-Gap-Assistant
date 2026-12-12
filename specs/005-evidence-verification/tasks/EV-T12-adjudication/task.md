@@ -1,6 +1,6 @@
 # EV-T12 · Evidence adjudication of reject and retain decisions
 
-**Depends on:** EV-T11 · **Requirements:** EV-05, EV-H, EV-O (new, owner approved 2026-12-12), EV-C (unchanged) · **Status:** Implemented and live-validated 2026-12-12. Awaiting owner review: budget decision B-T12, no push or merge
+**Depends on:** EV-T11 · **Requirements:** EV-05, EV-H, EV-O (new, owner approved 2026-12-12), EV-C (unchanged) · **Status:** Implemented and live-validated 2026-12-12 (two full live sets). Budget decision B-T12: option 1, keep (owner, 2026-12-12). Awaiting owner review of validation set 2 and defect D-T12-1; no push or merge
 
 ## Why
 
@@ -133,7 +133,11 @@ Live audit details: [evaluation.md](evaluation.md).
 - The fixed adjudicator then agreed with the manual audit on 17 of 18 decisions, and gave the same upheld verdicts on two passes.
 - It upheld no reject. Every proposed reject in the sample was unsupported.
 
-### Budget finding B-T12 (owner decision needed; nothing changed)
+### Budget finding B-T12 (owner decided 2026-12-12: option 1, keep)
+
+**Owner decision (2026-12-12).** Keep the budget policy unchanged: at most 8 calls a round and 16 a run, the adjudication reserve kept, and plan-stage rejects still adjudicated. Evidence integrity takes priority over extra full-text checks; the current sample does not justify a higher budget or weaker adjudication. Every check skipped for budget is recorded: it stays in the round's `checks` with `status: skipped` and `reason: verification_budget` (`gaps/decide.py run_checks`), and every validation report counts them. No code changed for this decision.
+
+The analysis behind the decision:
 
 The adjudication reserve keeps one call for the reassessment's adjudication. With it, the checks get `min(4, round_left − 2)` calls instead of `min(4, round_left − 1)`. A check starts only with at least 2 calls left (read and verify).
 - **Effect.** In the live runs a round often had 3 calls for checks. The first check used 1 call, which left 1, so the second check was skipped (`verification_budget`). This happened in 4 of 12 rounds (2a r2, 5a r1, 5a r2, 5b r1); EV-T11 had none.
@@ -150,8 +154,36 @@ The adjudication reserve keeps one call for the reassessment's adjudication. Wit
 - **L-T12-2 · Small sample.** 18 audited decisions from 6 runs on 3 topics, audited by one reviewer (the AI, not the owner). The accuracy numbers are indicative, not experimental results.
 - **L-T12-3 · Gap well-formedness.** The adjudicator checks that the quotes support the claim text, not whether the claim is a well-formed gap (4a fbd0: a restated finding was upheld).
 - **L-T12-4 · Absence claims.** "X is not reported" claims confirmed only by an abstract stay `uncertain` (4b d980, 5b 4800). This is by design, since an abstract's silence is not the paper's, but it lowers the retain rate.
-- **L-T12-5 · More uncertainty.** Fewer retains (4 vs 11) partly reflects v1's defects, which v2 fixes. Full end-to-end runs with v2 were not repeated: the controlled re-adjudication measured v2, and the budget decision B-T12 would change the workflow again.
+- **L-T12-5 · More uncertainty (resolved by set 2).** Set 1 (v1) kept 4 of 12 gaps. Set 2 (v2, the same six jobs, unchanged budget) kept 10 of 12. The manual audit supports 9 of the 10 as gaps; no supported decision was failed closed. See [evaluation.md](evaluation.md), section 5.
+- **L-T12-7 · Carried-forward codes (defect D-T12-1, open).** A retain carried forward at finalize keeps its `retention` but its final reason codes become only `carried_forward`, so the R6 warning `counter_search_bounded` is missing from the final decision. It is still in the round's adjudication record. The proposed one-line fix keeps the earlier codes; it is not applied, pending owner approval.
+- **L-T12-8 · Restated findings are judged inconsistently (O-T12-1, O-T12-2).** The same claim and quote were `confirmed` in one round and `contradicted` in the next. A reject arguing "this is a finding, not a gap" cannot pass `self_source_only`. Both belong to proposal P-2.
 - **L-T12-6 · The checks (R9) are unchanged.** The claim-directed check question proposed above is not implemented.
+
+## Limitations that need separate proposals (owner instruction, 2026-12-12)
+
+The owner ruled that these three must not change within EV-T12. Each needs its own proposal and approval before any implementation.
+
+### P-1 · Full-text checks ask the open question and accept only positive claims
+
+- **What happens.** A check asks the gap's open research question of a newly found full text. The reader's answer then passes Engine 2's citation check only if it is a positive claim whose terms appear in the quotes. A "the study does not report X" answer is always rejected (`uncited_claim_terms`, `uncited_metric_terms`), and a reader that finds nothing usually asks a follow-up and ends `iteration_limit`.
+- **Impact on finding genuine gaps.**
+  - A check can only ever produce counter-evidence (a positive finding that would weaken a gap). It can never produce verified evidence that a new study leaves the gap open. So the full-text checks cannot raise a gap from `provisional` to `verified` retention; only the critic's own full-text citations can.
+  - A real counterexample is found only if the new study answers the open question directly. A study that reports a partial or differently phrased result that contradicts the claim is likely missed, so a false gap can survive as `provisional`.
+  - Because "found nothing" is recorded as `unresolved` / `evidence_found_unverified`, not as a negative result, the checks add cost (1 call each) without adding information in either direction. With the adjudication reserve (B-T12), this also means a second check in a round is sometimes skipped.
+  - Net effect: the retain decisions rest on the critic's reading of abstracts and the original full texts. The checks are a narrow safety net against a direct counterexample, not evidence for a gap.
+- **Proposal direction (not approved).** A claim-directed question, and a recorded negative answer ("not addressed") distinct from an unverified claim. See the R9 investigation above.
+
+### P-2 · Reported findings restated as gaps (L-T12-3)
+
+- **What happens.** The adjudicator checks that the quotes support the claim's wording. It does not check that the claim is a gap. A claim such as "study S reports that X improves Y" restates a finding; a supporting quote makes the adjudicator return `confirmed` / `entails`, and the retain is upheld (4a `fbd0`, round 1).
+- **Impact.** A retained "gap" may be a finding rather than missing knowledge, and is reported as if it were a gap. The adjudicator gives it no warning code.
+- **Proposal direction (not approved).** A well-formedness check of the claim (absence, conflict or limitation form) before or within adjudication, either a deterministic shape rule or an extra field in the adjudicator reply. Both change the decision rules (EV-O) and need approval.
+
+### P-3 · Partial exposure to the critic's reasoning (L-T12-1)
+
+- **What happens.** The adjudicator never sees the proposed outcome, the side of a quote or the critic's tier. But the same call reads the critic's reason (`reviewer_note`) after the evidence, and the note often implies the outcome.
+- **Impact.** Confirmation bias is reduced, not removed. The quote assessment (`relevance`, `scope`, `gap_status`, `strength`) could still be pulled toward the note. The deterministic rules limit the damage: a reject still needs a direct, same-scope contradicting quote, and a note that contradicts the decision fails it.
+- **Proposal direction (not approved).** A second, note-free call per critic call for the evidence assessment, with the note compared only afterwards. That doubles adjudication calls (up to 4 a round) and conflicts with the 8-call round cap that the owner kept (B-T12), so it needs a budget decision first.
 
 ## Files
 
@@ -171,7 +203,7 @@ Changing the check question (proposed above), a second adjudication call for ful
 
 ## Done when
 
-- [ ] Every case in [evaluation.md](evaluation.md) passes, and so does the full offline suite.
-- [ ] Live validation on copied job folders is recorded. It covers the EV-T11 probe reject and the previously tested ideas 2, 4 and 5, runs a and b.
-- [ ] A manually reviewed evidence audit is recorded, with semantic accuracy, decision stability, calls, runtime, coverage and limitations.
+- [x] Every case in [evaluation.md](evaluation.md) passes, and so does the full offline suite.
+- [x] Live validation on copied job folders is recorded. It covers the EV-T11 probe reject and the previously tested ideas 2, 4 and 5, runs a and b (set 1 with v1, set 2 with v2).
+- [x] A manually reviewed evidence audit is recorded, with semantic accuracy, decision stability, calls, runtime, coverage and limitations.
 - [ ] Nothing is pushed or merged before the owner reviews the results.

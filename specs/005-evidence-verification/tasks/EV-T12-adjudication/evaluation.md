@@ -58,6 +58,7 @@ T12-1 to T12-20 pass, the full offline suite passes, and the live validation and
 | 2026-12-12 | EV-T12 (before the live findings) | `unittest discover -s tests` | `Ran 639 tests in 716.705s — OK (skipped=4)` | The EV-T09/T10 tests are unchanged, and they run the critic alone (`adjudicate=False`) |
 | 2026-12-12 | EV-T12 (after the live findings) | `unittest verification.test_adjudicator` | `Ran 30 tests — OK` | Adds T12-17 to T12-20 |
 | 2026-12-12 | EV-T12 (after the live findings) | `unittest discover -s tests` | `Ran 643 tests in 636.456s — OK (skipped=4)` | |
+| 2026-12-12 | `bf5be4a` (validation set 2; only docs changed) | `unittest discover -s tests` | `Ran 643 tests in 575.040s — OK (skipped=4)` | Run after the six set-2 live runs |
 
 ## Live validation (2026-12-12, owner approved, copied job folders only)
 
@@ -113,6 +114,104 @@ Notes on the audit labels:
 - **5b 4800 (both rounds):** first labelled "supported, failed by truncation". On reading the full passage, the claim's "extreme non-IID hospital data" clause appears in no quote, so `uncertain` is defensible. v1 reached that answer for the wrong reason (it never saw the passage); v2 sees the full passage and gives the right reason.
 - **4a fbd0 round 1:** the claim restates a reported finding ("ensembles improved prediction for some services"). The gap itself is only in the question (the size of the gain). v2 upholds the retain because the quote confirms the claim's text. The audit labels it not supported, because the retained text is not a gap. The adjudicator checks that evidence supports a claim, not whether the claim is well formed as a gap (limitation L-T12-3).
 
+### 5. Validation set 2: full runs with adjudicator v2 (owner approved 2026-12-12)
+
+**Conditions.**
+- Owner decision B-T12 option 1: the budget is unchanged.
+- Code at `bf5be4a`. No prompt, rule, dataset or acceptance criterion changed during the runs.
+- Each run used a new folder `.local/live-ev12v2-<x>-2026-12-12`, copied from the untouched `.local/live-dft9-<x>-2026-12-12`, and was then replayed.
+- Set 1 (section 1) and the EV-T11 runs (`.local/live-ev-<x>-2026-12-12`) are kept unchanged.
+- Model: `chatgpt/gpt-6-luna` through OmniRoute.
+
+| Run | Calls (per round) | Adjudication calls | Seconds (run / wall) | Final decisions | Checks: run / skipped for budget | Status | Replay |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 2a | 11 (4, 7) | 1 | 246 / 253 | 1 retain (verified) | 1 / 1 (round 2) | partial (CORE failed in round 1) | identical, 0 calls |
+| 4a | 14 (7, 7) | 3 | 440 / 444 | 2 retain (verified), 1 uncertain | 2 / 1 (round 2) | partial (CORE partial in round 1) | identical, 0 calls |
+| 5a | 7 (7) | 1 | 150 / 157 | 1 retain (provisional) | 2 / 0 | complete | identical, 0 calls |
+| 2b | 7 (7) | 1 | 190 / 197 | 1 retain (verified) | 2 / 0 | complete | identical, 0 calls |
+| 4b | 13 (7, 6) | 2 | 319 / 324 | 3 retain (2 verified, 1 provisional) | 3 / 0 | complete | identical, 0 calls |
+| 5b | 12 (7, 5) | 1 | 318 / 323 | 2 retain (verified), 1 uncertain | 4 / 0 | complete | identical, 0 calls |
+| **Total** | **64** (7–14 a run, at most 7 a round) | **9** (15 items, 0 errors) | 150–440, mean 277 | **10 retain (8 verified, 2 provisional), 0 reject, 2 uncertain** | 14 / 2 | | 6 / 6 identical |
+
+- **Replay.** The replay command wrote byte-identical JSON with the same `model_calls` total, so it made no new calls.
+- **Checks.**
+  - No check verified anything.
+  - 11 checks ended `unresolved` / `iteration_limit`. 3 ended `evidence_found_unverified`: `clause_support_not_established`, `call_or_token_budget_or_unresolved_attempt` and `uncited_metric_terms`.
+  - Two checks reached their verify call (2a round 2, 4a round 1), which no EV-T11 check did.
+  - The 2 checks skipped for budget are recorded in their round's `checks` as `skipped` / `verification_budget`.
+
+**Comparison over the same six jobs**
+
+| Measure | EV-T11 (no adjudication) | EV-T12 set 1 (v1) | EV-T12 set 2 (v2) |
+| --- | --- | --- | --- |
+| Retain / reject / uncertain | 11 / 0 / 1 | 4 / 0 / 8 | 10 / 0 / 2 |
+| Retention verified / provisional | n/a | 4 / 0 | 8 / 2 |
+| Calls a run (total) | 6–12 (59) | 9–15 (74) | 7–14 (64) |
+| Most calls in a round | 6 | 8 | 7 |
+| Seconds a run (mean) | 112–295 (216) | 190–387 (320) | 150–440 (277) |
+| Checks run / skipped for budget / verified | 19 / 0 / 0 | 19 / 4 / 0 | 16 / 2 / 0 |
+
+EV-T11's one reject was in the separate probe job, which v1 and v2 both fail closed (section 2).
+
+Per gap (the gap IDs come from the DF-T9 originals; the critic's claims differ between runs):
+
+| Gap | EV-T11 | Set 1 | Set 2 |
+| --- | --- | --- | --- |
+| 2a 8ac4 | retain | uncertain (`refined_without_recheck`) | retain, verified |
+| 4a d34d | retain | retain, verified | retain, verified |
+| 4a 6078 | retain | uncertain (`refined_without_recheck`) | retain, verified |
+| 4a fbd0 | retain | uncertain | uncertain |
+| 5a 1de2 | retain | uncertain (`scope_mismatch`, defect T12-18) | retain, provisional |
+| 2b 704b | retain | uncertain (`critic_reason_contradicts`, defect T12-19) | retain, verified |
+| 4b 6023 | retain | retain, verified | retain, verified |
+| 4b 917e | retain | retain, verified | retain, verified |
+| 4b d980 | retain | uncertain | retain, provisional |
+| 5b 4800 | uncertain | uncertain | retain, verified |
+| 5b 335b | retain | uncertain | uncertain (`refined_without_recheck`) |
+| 5b ae4f | retain | retain, verified | retain, verified |
+
+**Manual evidence audit (all 15 adjudications, with the full text of every merged quote).** The reviewer is the AI, not the owner.
+
+| Gap, round, stage | Proposed → result | Evidence (study, location) | Audit label | Agrees |
+| --- | --- | --- | --- | --- |
+| 2a 8ac4 r2 reassess | retain → upheld, verified | PaperQA, arXiv 2312.07559v2 p. 9: authors assume the papers are correct and call journal name and citation count unfaithful quality signals | Supported: an author-stated limitation | yes |
+| 2b 704b r1 reassess | retain → upheld, verified | the same passage | Supported | yes |
+| 4a d34d r1 reassess | retain → upheld, verified | W4392234433 p. 21: edge direction not adequately considered; a directed model is planned | Supported: a limitation and future work | yes |
+| 4a 6078 r1 reassess | retain → upheld, verified | the same passage, its last sentences (temporal information, dynamic GNN) | Supported | yes |
+| 4a fbd0 r1 reassess | retain → upheld, provisional | W2998369447 abstract: "performance dropped … improved with simple ensemble techniques for some services" | **Not a gap: a restated finding** (P-2) | **no** (false uphold) |
+| 4a fbd0 r2 plan | reject → not upheld (`self_source_only`) | the same abstract | The critic's argument ("restates a finding") is right; under EV-O a source-only reject needs `extraction_error`, which is defined for claims of something missing, so it fails closed | yes by rule (see O-T12-2) |
+| 4a fbd0 r2 reassess | retain → not upheld (`evidence_does_not_confirm`) | the same abstract | Correctly failed | yes |
+| 4b 6023 r1 reassess | retain → upheld, verified | W2998369447 p. 7: label propagation and spreading named as future work | Supported | yes |
+| 4b 917e r1 reassess | retain → upheld, verified | W4392234433 p. 21 | Supported | yes |
+| 4b d980 r1 reassess | retain → upheld, provisional | W7166807604 abstract: "limited benefits on non-graph models … complementary gains for graph-based models in a model-dependent manner" | **Not a gap: a restated finding** (P-2) | **no** |
+| 4b d980 r2 reassess | retain → upheld, provisional | the same abstract | **Not a gap** (P-2) | **no** |
+| 5a 1de2 r1 reassess | retain → upheld, provisional | W4414946870 and W7168150577 abstracts: communication costs and efficiency named as open challenges | Supported at abstract tier; provisional is right | yes |
+| 5b 4800 r1 reassess | retain → upheld, verified | W7211913511 p. 15, two merged passages: ">50 clients, asynchronous updates, … straggler handling" as future priorities | Supported (the claim no longer has set 1's unsupported non-IID clause) | yes |
+| 5b ae4f r1 reassess | retain → upheld, verified | W7211913511 p. 15: simulation, modest dataset, external validation pending, >10,000 images as a priority | Supported | yes |
+| 5b 335b r1 reassess | retain → not upheld (`evidence_does_not_confirm`, `exceeds_evidence`, `irrelevant_evidence`) | the same p. 15 passages, which say nothing about communication costs | Correctly failed: an absence claim with no quote on the subject | yes |
+
+- **Agreement:** 12 of 15 adjudications agree with the audit. All 3 disagreements are upholds of a restated finding, the known limitation L-T12-3 / P-2.
+- **Final retains:** 9 of 10 are supported gaps (8 verified, 1 provisional). The tenth, 4b d980 (provisional), is a restated finding.
+- **Final uncertain:** both are correct.
+  - 4a fbd0: a restated finding, failed by the adjudicator in round 2.
+  - 5b 335b: an unsupported absence claim, failed in round 1. Its refinements were then not rechecked (`refined_without_recheck`).
+- **Supported decisions failed closed:** 0, so no valid retain was downgraded.
+- **Rejects:** 1 proposed, 0 upheld.
+- **Earlier defects recurred:** none.
+  - T12-17 (truncation): no decision failed on missing text, and the reasons for 4a p. 21 and 5b p. 15 cite text beyond 600 characters.
+  - T12-18: no `scope_mismatch` code.
+  - T12-19: no `critic_reason_contradicts` code.
+  - T12-20: duplicates were merged (2 quotes carry 2 evidence IDs each), and no sentence was repeated.
+
+**New findings in set 2 (documented; nothing changed, owner decision needed)**
+
+- **D-T12-1 · A carried-forward retain loses its adjudication codes in the final result.** The reconciler's finalize step replaces the reason codes with `("carried_forward",)` (`reconciler.py`, `finalize`). The decision keeps `retention: verified`, and the round's adjudication record keeps `adjudicated` and `counter_search_bounded`. But the final decision no longer carries the R6 warning `counter_search_bounded`.
+  - Affected: 6 of 10 final retains in set 2 and 4 of 4 in set 1 (all the early-stopped ones).
+  - Proposed fix: keep the earlier codes, `("carried_forward", *earlier codes)`. This is a one-line change with a regression test.
+- **O-T12-1 · Unstable judgement on restated findings.** The same claim and the same quote (4a fbd0) gave `confirmed` / `entails` in round 1 and `contradicted` / `extraction_error` in round 2. The outcome was right in the end, but on P-2-type claims the adjudicator is not consistent.
+- **O-T12-2 · A valid "not a gap" reject cannot pass.** `extraction_error` is defined as "a source quote reports what the claim says is missing". So a reject arguing that the claim is a restated finding, not a gap, always fails `self_source_only`. Failing closed is safe, but such gaps end `uncertain` at best. This is part of P-2.
+- **O-T12-3 · Brief-local labels in refined claims.** In 5b 335b the critic's refinements name "S10" and then "S12", which are labels that exist only inside one brief. This is a pre-existing critic and refinement behaviour (EV-T07/T08), not an adjudicator defect. The revisions ended `uncertain`.
+
 ### Reproduce (live; needs owner approval and the OmniRoute gateway)
 
 ```bash
@@ -122,6 +221,7 @@ python -m research_gap.verification --database .local/live-ev12-$x-2026-12-12/jo
   --session-id <session> --job-id <job> --storage .local/live-ev12-$x-2026-12-12/sources \
   --vector-path .local/live-ev12-$x-2026-12-12/vectors > logs/verify.json
 # the same command again: replay (0 new calls, identical JSON)
+# set 2 used the same commands with the folder .local/live-ev12v2-$x-2026-12-12
 ```
 
 The probe check and the controlled re-adjudication used throwaway scripts. Each ran on a temp copy of a run database, rebuilt the critic round from the stored proposals and that round's snapshot, and called `adjudicator.adjudicate` with the live model. They are not part of the product.
