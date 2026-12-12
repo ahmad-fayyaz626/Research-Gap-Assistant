@@ -1,6 +1,6 @@
 # EV-T08 · Revision chain and reconciler
 
-**Depends on:** EV-T07 · **Requirements:** EV-04, EV-06, EV-07, EV-08, EV-H(4), EV-N · **Status:** Not started
+**Depends on:** EV-T07 · **Requirements:** EV-04, EV-06, EV-07, EV-08, EV-H(4), EV-N · **Status:** Done (2026-12-12)
 
 ## Goal
 
@@ -56,5 +56,21 @@ Calling the model or the providers. The reconciler is pure logic plus ledger wri
 
 ## Done when
 
-- [ ] Every case in [evaluation.md](evaluation.md) passes, and so does the full suite.
-- [ ] `evaluation.md` and `tasks.md` are updated.
+- [x] Every case in [evaluation.md](evaluation.md) passes, and so does the full suite.
+- [x] `evaluation.md` and `tasks.md` are updated.
+
+**As built.**
+- `Reconciler(ledger, starting(gaps))` takes the first revision of each gap in the `GapDiscoveryResult` order. It rebuilds `ReconcilerState` from the ledger: `revisions`, `decisions`, `active`, `resolved`, `searched`, `created` (refined revision → round and stage), `final`, `queries` and `gap_order`.
+- Ledger entries under `@verification`. Each is written once, and the first stored payload wins:
+  - `round:<r>:plan` holds the plan decisions, the refined revisions and the round's queries;
+  - `round:<r>:searched` holds the search's `counter_searched` (`mark_searched(round, ids)`);
+  - `round:<r>:reassess` holds the decisions and the refined revisions;
+  - `final` holds the decisions added by finalization and the final map.
+- `apply_plan` and `apply_reassess` refuse a critic round that does not judge exactly the active revisions, that mixes corpora, or that belongs to another round.
+  - A plan refinement's queries are pointed at the new revision. Without a counter query, `keyword_query` builds one from the refined question (`discovery.planner.keyword_terms`, cut to 160 characters).
+- `next_round(round, *, max_rounds, slots, remaining_calls)` is rule 5.
+- `finalize(final_data, *, last_round, stop_reason)` is rule 6.
+  - The latest revision's last decision on the final corpus wins. A plan `needs_search` decision is not a final assessment.
+  - A resolved gap is re-stamped (`carried_forward`) after its evidence IDs are checked again in `final_data`. If they do not resolve, nothing is written.
+  - When the run stopped early, a gap that is still active and whose final decision is `uncertain` gets a finalize-stage copy that adds the stop's code. The code is `budget_exhausted` for the budget stops, and `not_reached` for `rounds_limit` (`--rounds 1`) or `provider_quota`. After a natural end (`max_rounds`, `all_resolved`), nothing is added.
+  - Otherwise, in this order: `refined_without_recheck` (created in a reassessment and never judged), `budget_exhausted` (stop reason `budget_exhausted`, `call_cap`, `study_cap` or `time_limit`), `search_outage` (never counter-searched with a page), else `not_reached`.
