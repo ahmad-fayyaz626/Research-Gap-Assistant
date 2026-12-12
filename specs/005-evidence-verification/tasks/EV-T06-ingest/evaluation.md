@@ -15,11 +15,11 @@
 | T06-7 | After commit | A new `corpus_id` whose document set is a strict superset of the previous one. The previous snapshot is unchanged |
 | T06-8 | Engine 3 rebuild | The new snapshot has rows for the new studies, with titles, their `abstract_stated` cells and their full-text verified claims, where present |
 | T06-9 | Corpus `c0` after ingestion | Its `input_digest` and its stored snapshot are unchanged (EV-L invariant) |
-| T06-10 | Crash after admission, before indexing; then re-run | No new admission rows, no duplicate documents, indexing completes, and the corpus ID is the same as without the crash |
+| T06-10 | Crash after admission, before indexing; then re-run | No new admission rows, no duplicate documents, no second download, indexing completes, and the corpus holds exactly the documents committed before the crash. (Comparing the corpus ID with a separate crash-free job is not possible: a test PDF's bytes, and so its document ID, contain a creation time.) |
 | T06-11 | Crash during screening (one batch settled, one pending); re-run | The settled batch replays. The pending one is counted (unresolved) and retried within the cap |
 | T06-12 | Outage round (empty selection) | No calls, no admission, and the corpus is unchanged |
 | T06-13 | Attempted vs analysed | A study whose PDF failed and that has no abstract observation counts as attempted but not analysed |
-| T06-14 | A PDF from an arXiv location listed on a non-arXiv version | Not attached to that version (exact-version rule) |
+| T06-14 | A PDF from an arXiv location listed on a non-arXiv version | Not attached to that version (exact-version rule). The rule is enforced where the record is built: OpenAlex lists a PDF only for an open `publishedVersion`, so a submitted arXiv PDF never becomes an OpenAlex PDF location. Acquisition attaches a PDF to the version that lists it, and an arXiv record's own PDF route is built from its own ID |
 
 ## Commands
 
@@ -37,4 +37,5 @@ T06-1 to T06-14 pass, and the full suite passes.
 
 | Date | Commit | Command | Result | Note |
 | --- | --- | --- | --- | --- |
-| | | | | |
+| 2026-12-12 | EV-T06 commit on `feature/engine-5` | `unittest discover -s tests/verification -t tests -p "test_ingest.py" -v` | 13 / 13 OK | T06-1 to T06-14 (T06-7, T06-8 and T06-9 share one test), plus a model-route check for `screen_studies` |
+| 2026-12-12 | same | `unittest discover -s tests -v` | `Ran 531 tests — OK (skipped=4)` | 518 + 13 new |

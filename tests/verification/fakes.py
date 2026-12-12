@@ -141,7 +141,8 @@ class PdfServer:
         self.pages, self.requests = pages, []
 
     def __call__(self, request):
-        url = str(request.url)
+        # The fetcher connects to the pinned IP address and sends the original host in the Host header.
+        url = str(request.url.copy_with(host=request.headers.get("host", request.url.host)))
         self.requests.append(url)
         if url in self.pages:
             return httpx.Response(200, headers={"Content-Type": "application/pdf"}, content=pdf_bytes(self.pages[url]))
@@ -149,3 +150,26 @@ class PdfServer:
 
     def transport(self):
         return httpx.MockTransport(self)
+
+
+class CriticModel:
+    """Answers critic calls in order from `replies`: a dict (sent as JSON), a raw string (for invalid
+    output) or a callable taking the sent payload. Records every payload."""
+
+    def __init__(self, settings, replies=(), identity="critic-fixture"):
+        self.route, self.identity, self.settings = settings.model, identity, settings
+        self.input_size = WireSizeBound().input_size
+        self.replies, self.payloads = list(replies), []
+
+    def sent(self, number=-1) -> dict:
+        return json.loads(self.payloads[number]["messages"][1]["content"])
+
+    def complete(self, payload, timeout):
+        self.payloads.append(payload)
+        if not self.replies:
+            raise AssertionError("unexpected critic call")
+        reply = self.replies.pop(0)
+        if callable(reply):
+            reply = reply(json.loads(payload["messages"][1]["content"]))
+        content = reply if isinstance(reply, str) else json.dumps(reply)
+        return InferenceReply(content=content, served_model=self.settings.model, input_tokens=10, output_tokens=10)

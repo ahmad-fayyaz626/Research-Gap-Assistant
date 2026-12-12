@@ -27,7 +27,7 @@ Each task records its own results in its `evaluation.md`. This file collects the
 | EV-T03 | [ledger](tasks/EV-T03-ledger/evaluation.md) | Done 2026-12-12 (12 tests) |
 | EV-T04 | [registry and seam](tasks/EV-T04-registry-seam/evaluation.md) | Done 2026-12-12 (14 tests; live-copy digests identical) |
 | EV-T05 | [search](tasks/EV-T05-search/evaluation.md) | Done 2026-12-12 (18 tests) |
-| EV-T06 | [ingest](tasks/EV-T06-ingest/evaluation.md) | Not started |
+| EV-T06 | [ingest](tasks/EV-T06-ingest/evaluation.md) | Done 2026-12-12 (13 tests) |
 | EV-T07 | [critic](tasks/EV-T07-critic/evaluation.md) | Not started |
 | EV-T08 | [reconciler](tasks/EV-T08-reconciler/evaluation.md) | Not started |
 | EV-T09 | [workflow and CLI](tasks/EV-T09-workflow/evaluation.md) | Not started |

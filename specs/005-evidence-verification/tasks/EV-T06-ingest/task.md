@@ -1,6 +1,6 @@
 # EV-T06 · Ingestion of critic studies
 
-**Depends on:** EV-T04, EV-T05 · **Requirements:** EV-03, EV-04 (corpus advance and rebuild), EV-D, EV-I (screen calls), EV-09 · **Status:** Not started
+**Depends on:** EV-T04, EV-T05 · **Requirements:** EV-03, EV-04 (corpus advance and rebuild), EV-D, EV-I (screen calls), EV-09 · **Status:** Done (2026-12-12)
 
 ## Goal
 
@@ -57,5 +57,17 @@ The checks (EV-T09). Re-reading old abstract-only studies (needs the `source_doc
 
 ## Done when
 
-- [ ] Every case in [evaluation.md](evaluation.md) passes, and so does the full suite.
-- [ ] `evaluation.md` and `tasks.md` are updated.
+- [x] Every case in [evaluation.md](evaluation.md) passes, and so does the full suite.
+- [x] `evaluation.md` and `tasks.md` are updated.
+
+**As built.**
+- `screen_studies(repo, model, settings, studies, *, round_number, max_calls, remaining_calls, strategy="verification_screening")`.
+  - The configuration is `stable_key("critic-screening-v1", model.identity, settings)`.
+  - Calls are stored under document `@screening:round<r>`. For this, `_screen_batch` gained a `document` keyword, with the default `@screening`, so the fast path is unchanged.
+  - The round may use `min(max_calls, its own earlier calls + remaining_calls)` calls, and pending and unresolved rows count. Batches with a settled reply replay first, at no cost. The other batches are dispatched in order while calls remain, and the rest become `unresolved` / `screening_budget`.
+  - The store's time window is not shortened to 300 s, unlike fast-path screening. Round 2 may start more than 300 s after round 1.
+- `ingest_round(...) -> Ingested(round: IngestRound, snapshot, data)`.
+  - Full-text tries: counter-query studies first, then the selection order, limited to studies with an open PDF location, at most 4 tries, with a target of 2 full texts.
+  - The corpus after a round is the corpus of every committed document of the job. `run_studies` is called without an exclusion.
+  - `full_text` lists only parsed full texts. `analysed` lists admitted studies with an `abstract_stated` or factual cell in the new snapshot.
+- The test harness (`tests/verification/harness.py`) indexes new documents under the job's own index key (`PinnedEncoder`), so Engine 3 sees them.

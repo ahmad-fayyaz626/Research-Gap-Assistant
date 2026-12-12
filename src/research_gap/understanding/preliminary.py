@@ -360,7 +360,8 @@ def _payload_sentences(settings, batch):
             for sid, record in batch]}, SentenceBatchReply)
 
 
-def _screen_batch(store, model, settings, batch, payload, inputs, *, legacy=False, sentences=False):
+def _screen_batch(store, model, settings, batch, payload, inputs, *, legacy=False, sentences=False,
+                  document="@screening"):
     operation = ("screening_upgrade:" if legacy else "screening:") + stable_key(str(payload))
     if legacy:
         with store.jobs.connect() as db:
@@ -384,14 +385,14 @@ def _screen_batch(store, model, settings, batch, payload, inputs, *, legacy=Fals
     if inputs + settings.output_tokens > settings.context_tokens:
         return {}, "context_limit"
     for _ in range(settings.retries + 1):
-        reply = store.checkpoint("@screening", operation)
+        reply = store.checkpoint(document, operation)
         if reply is not None:
             interpret = _interpret_sentences if sentences else _interpret
             return (interpret(reply.content, batch), None) if not reply.error else ({}, reply.error)
         remaining = store.started + settings.seconds - time()
         if remaining <= 0:
             break
-        attempt = store.reserve("@screening", operation, tuple(sid for sid, _ in batch), inputs,
+        attempt = store.reserve(document, operation, tuple(sid for sid, _ in batch), inputs,
                                 settings.job_calls)
         if attempt is None:
             break
@@ -562,6 +563,85 @@ def run_preliminary_profiles(repo: AcquisitionRepository, model: StrategyModel,
                              evidence_level="abstract" if any(p.status == "screened" for p in results.values()) else "none")
         store.plan("@screening", relevance_key, annotate_question_relevance(run, discovery.idea))
         return PreliminaryRun.model_validate(store.plan("@screening", "result", run.model_dump(mode="json")))
+
+
+CRITIC_SCREENING_REVISION = "critic-screening-v1"
+CRITIC_SCREENING_BATCH = 5
+
+
+def screen_studies(repo: AcquisitionRepository, model: StrategyModel, settings: StrategySettings, studies,
+                   *, round_number: int, max_calls: int, remaining_calls: int,
+                   strategy: str = CRITIC_SCREENING) -> PreliminaryRun:
+    """Sentence-reference screening of an explicit list of critic studies (Engine 5, EV-T06).
+
+    Uses the fast path's screening payload and batch call, in batches of 5, up to `model.burst` batches
+    at once, under its own strategy with one configuration per job. The round may dispatch at most
+    `min(max_calls, its own earlier calls + remaining_calls)` calls; pending and unresolved calls count.
+    Batches that cannot be dispatched are recorded as `unresolved` with `screening_budget`. A study
+    without an abstract is `no_abstract` and costs no call. The round result is stored once
+    (`@screening:round<r>` / `result:round<r>`) and replayed with zero calls."""
+    if model.route != settings.model:
+        raise ValueError("screening requires the configured model route")
+    document, key = f"@screening:round{round_number}", f"result:round{round_number}"
+    papers = [(study.id, next(record for record in study.versions if record.version_id == study.scored_version_id))
+              for study in studies]
+    if len({sid for sid, _ in papers}) != len(papers):
+        raise ValueError("screening requires unique studies")
+    config = stable_key(CRITIC_SCREENING_REVISION, model.identity, settings.model_dump_json())
+    with worker_slot(repo.jobs.path):
+        probe = StrategyStore(repo, strategy, config, settings)
+        saved = probe.plan(document, key)
+        if saved is not None:
+            return _decode_saved_screening(saved)
+        with repo.jobs.connect() as db:
+            used_all, used_round = db.execute("""SELECT count(*), count(CASE WHEN document_id=? THEN 1 END)
+                FROM engine2_strategy_calls WHERE session_id=? AND job_id=? AND strategy=?""",
+                                              (document, *repo.scope, strategy)).fetchone()
+        round_cap = max(0, min(max_calls, used_round + max(0, remaining_calls)))
+        # The store's job-wide cap admits exactly this round's remaining calls.
+        bounded = settings.model_copy(update={"job_calls": used_all - used_round + round_cap})
+        store = StrategyStore(repo, strategy, config, bounded)
+        results = {sid: _empty(sid, record, "no_abstract") for sid, record in papers}
+        available = [(sid, record) for sid, record in papers if record.abstract and record.abstract.strip()]
+        batches = []
+        while available:
+            batch = available[:CRITIC_SCREENING_BATCH]
+            while True:
+                payload = _payload_sentences(bounded, batch)
+                inputs = model.input_size(payload)
+                if inputs + bounded.output_tokens <= bounded.context_tokens or len(batch) == 1:
+                    break
+                batch = batch[:-1]
+            available = available[len(batch):]
+            batches.append((batch, payload, inputs))
+        # Batches with a settled reply replay at no cost; the others are dispatched in order while calls remain.
+        free = [item for item in batches
+                if store.checkpoint(document, "screening:" + stable_key(str(item[1]))) is not None]
+        slots = max(0, round_cap - used_round)
+        dispatch = free + [item for item in batches if item not in free][:slots]
+        skipped = [item for item in batches if item not in dispatch]
+
+        def screen(item):
+            batch, payload, inputs = item
+            return _screen_batch(store, model, bounded, batch, payload, inputs, sentences=True, document=document)
+
+        workers = min(getattr(model, "burst", 1), len(dispatch))
+        if workers > 1:
+            with ThreadPoolExecutor(max_workers=workers) as pool:
+                outcomes = list(pool.map(screen, dispatch))
+        else:
+            outcomes = [screen(item) for item in dispatch]
+        for (batch, _, _), (rows, reason) in zip(dispatch, outcomes):
+            for sid, record in batch:
+                results[sid] = rows.get(sid) or _empty(sid, record, "unresolved", reason)
+        for batch, _, _ in skipped:
+            for sid, record in batch:
+                results[sid] = _empty(sid, record, "unresolved", "screening_budget")
+        run = PreliminaryRun(session_id=repo.scope[0], job_id=repo.scope[1], model=model.identity,
+                             papers=tuple(results[sid] for sid, _ in papers), usage=store.usage(document),
+                             evidence_level="abstract" if any(p.status == "screened" for p in results.values())
+                             else "none")
+        return PreliminaryRun.model_validate(store.plan(document, key, run.model_dump(mode="json")))
 
 
 def load_preliminary_profiles(repo: AcquisitionRepository) -> PreliminaryRun | None:
