@@ -38,4 +38,5 @@ T05-1 to T05-15 pass, and the full suite passes.
 
 | Date | Commit | Command | Result | Note |
 | --- | --- | --- | --- | --- |
-| | | | | |
+| 2026-12-12 | EV-T05 commit on `feature/engine-5` | `unittest discover -s tests/verification -t tests -p "test_search.py" -v` | 18 / 18 OK | T05-1 to T05-15 (T05-5 and T05-11 have two tests each), plus per-revision coverage: a revision counts as counter-searched only when its counter query got a page |
+| 2026-12-12 | same | `unittest discover -s tests -v` | `Ran 518 tests — OK (skipped=4)` | 500 + 18 new |

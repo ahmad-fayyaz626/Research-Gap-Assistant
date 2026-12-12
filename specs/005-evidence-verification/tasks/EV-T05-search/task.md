@@ -1,6 +1,6 @@
 # EV-T05 · Critic search and study-slot selection
 
-**Depends on:** EV-T03, EV-T04 · **Requirements:** EV-01, EV-02 (filters), EV-03, EV-08, EV-09, EV-J, EV-K, F4, F5 · **Status:** Not started
+**Depends on:** EV-T03, EV-T04 · **Requirements:** EV-01, EV-02 (filters), EV-03, EV-08, EV-09, EV-J, EV-K, F4, F5 · **Status:** Done (2026-12-12)
 
 ## Goal
 
@@ -63,5 +63,14 @@ Admission, screening and acquisition (EV-T06). Planning the queries (EV-T07).
 
 ## Done when
 
-- [ ] Every case in [evaluation.md](evaluation.md) passes, and so does the full suite.
-- [ ] `evaluation.md` and `tasks.md` are updated.
+- [x] Every case in [evaluation.md](evaluation.md) passes, and so does the full suite.
+- [x] `evaluation.md` and `tasks.md` are updated.
+
+**As built.**
+- `CriticSearch(repo, ledger, request, providers, ranker, limits, *, clock, wait).run(round, queries, revisions, *, seconds) -> SearchRound`. The result is stored as `@verification / round:<r>:selection`, in one `put_many` with the registry entry (`@critic_studies / round:<r>`).
+- Searches run one query at a time across the providers, one page each. Identical terms from two revisions share one search, and its hits count for both. Spacing, retries, the arXiv 10 s back-off and the 18-call cap follow the discovery rules. The cap counts this round's `["critic", r, ...]` rows, interrupted rows included.
+- What a provider receives: the stored date and language filters, page size 25, and the query terms in place of the idea text. Neither the idea nor a gap claim can reach a provider.
+- CORE without a key is blocked before dispatch, so it uses no reservation (`unattempted` / `credential_error`).
+- `SearchRound` also records `counter_searched` and `searched` (revision IDs whose counter query, or any query, got a page), `attempted_before` and `slots`. EV-T07 uses `counter_searched` for the retain guard.
+- A hit group that matches two existing studies is excluded (`matches_several_existing_studies`) and never merged. A group with a positive ranker score only is selectable (`no_positive_relevance`, as in discovery).
+- `selection_reason` per `revision_id:side`: `selected`, `no_new_hits`, `no_provider_page`, or `round_cap` / `global_cap` when some of the query's new hits did not fit.
