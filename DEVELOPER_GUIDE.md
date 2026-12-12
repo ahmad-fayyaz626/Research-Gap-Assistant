@@ -49,7 +49,7 @@ Full requirements: [decision-first spec](specs/platform/decision-first/spec.md) 
 | Engine 3 Comparison | Done; RC-T07 layer 4 (real-data audit) is still open | [003](specs/003-research-comparison/spec.md) |
 | Engine 4 Gap discovery | Done on the fast path | [004](specs/004-gap-discovery/spec.md) |
 | Decision-first fast path | DF-T0..DF-T9 done; DF-T11 proposed | [decision-first](specs/platform/decision-first/tasks.md) |
-| Engine 5 Evidence verification | Not started; the amendment EV-A..EV-F is approved | [005](specs/005-evidence-verification/spec.md) |
+| Engine 5 Evidence verification | Planned on branch `feature/engine-5`: EV-T00 readiness review done, EV-T01..EV-T11 specified with per-task evaluations; no code yet | [005](specs/005-evidence-verification/spec.md), [tasks](specs/005-evidence-verification/tasks.md) |
 | Workflow orchestration, backend API, frontend, evaluation | Not started; specs are ready | [platform](specs/platform/README.md) |
 
 ---
@@ -246,12 +246,13 @@ Read the **decision-first amendment** at the top of the [Engine 5 spec](specs/00
 
 - Engine 5 is an **opt-in command** run after the fast path (for example `python -m research_gap.verification`). The verdict never waits for it.
 - Its input is the stored `GapDiscoveryResult`: the first `CandidateRevision`s with their `GapMetadata`, the `corpus_id` and `final_snapshot_id`.
-- The budget is at most 16 Luna calls and about 8 minutes for 2 rounds. **EV-T00 comes first:** one live probe measures one critic round, then the EV-C numbers are fixed.
+- The budget is at most 16 Luna calls and about 8 minutes for 2 rounds (8 calls per round, EV-I). The numbers stay provisional, in `VerificationLimits`, until the live probe in **EV-T11** fixes them. A critic round must exist before it can be measured, so the probe moved from EV-T00 to the end.
+- Before coding, read the [planning review](specs/005-evidence-verification/spec.md#planning-review-2026-12-12). Findings F1–F7 show where the shortlist-only readers, the per-strategy ledger and the study IDs would break Engine 5. Rules EV-G–EV-N say how to handle them. Every task has a folder under `specs/005-evidence-verification/tasks/` with `task.md` and `evaluation.md`.
 - It reuses fast-path parts (providers, sentence screening, selective full text, indexer, on-demand reader, Engine 3 rebuild). Do not build new ones.
 - 20 study slots remain (45 − 25), exactly 2 rounds of 10.
 - A `Decision` on abstract evidence alone is labelled abstract tier (EV-E).
 - Constraint: `AcquisitionService.run` admits only discovery-shortlist studies, up to 25. `repository.admit(limit)` supports 45, so Engine 5 needs a way to admit critic hits.
-- Tasks EV-T01..EV-T07 are in [005 tasks](specs/005-evidence-verification/tasks.md). The acceptance trace is `edge-latency-v1` (`gap-v1` flips to `reject` on `expanded-v2`).
+- Tasks EV-T00..EV-T11 are in [005 tasks](specs/005-evidence-verification/tasks.md). The acceptance traces are `edge-latency-v1`, where `gap-v1` flips to `reject` on `expanded-v2`, and the new dataset `engine5-critic-v1` (EV-T02).
 
 ### 7.4 Workflow orchestration → backend API → frontend
 

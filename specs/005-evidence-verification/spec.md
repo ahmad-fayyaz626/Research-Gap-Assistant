@@ -1,6 +1,6 @@
 # 005 — Evidence Verification
 
-**Status:** Not started. The requirements below stand. The decision-first amendment that follows was approved by the owner on 2026-12-12. The EV-C budget values are fixed after the first live probe (EV-T00).
+**Status:** Planned on branch `feature/engine-5` (2026-12-12). No code yet. The requirements below stand. The decision-first amendment that follows was approved by the owner on 2026-12-12. The [planning review](#planning-review-2026-12-12) adds build rules EV-G to EV-N; the owner approved EV-H and EV-L on 2026-12-12. The EV-C budget values stay provisional until the live probe (EV-T11).
 
 ## Decision-first amendment (approved 2026-12-12)
 
@@ -24,6 +24,35 @@ Engines 1–4 now run as the [decision-first fast path](../platform/decision-fir
 - **One document per study.** `source_documents` keeps one document per study (primary key session, job, study). An existing abstract-only study cannot be re-read in full text in the same job without a coordinated SQLite migration and owner approval. Engine 5 can add new studies, but cannot upgrade old ones.
 - **Rate limits.** Luna allows six dispatches per rolling 62 s, with up to 5 in flight. The included route only. A payment or quota error stops dispatch.
 - **Shared contracts.** `CandidateRevision` and `Decision` in `contracts.py` already fit and need no change.
+
+## Planning review (2026-12-12)
+
+The plan was checked line by line against the code on `feature/engine-3` (commit `70d4692`). The amendment above still holds, but the code has seven gaps that it does not address:
+
+| # | Finding in the code | Consequence for Engine 5 |
+| --- | --- | --- |
+| F1 | Six readers accept only the discovery shortlist: `preliminary._shortlist`, `resolve_abstract_span`, `investigate_paper`, the Engine 3 adapter (`selected`, titles, abstract observations), and `AcquisitionService.run` (limit 25). | A critic study would have no title, no abstract observations in Engine 3, and no on-demand check. Every reader needs one shared seam that also returns critic studies. |
+| F2 | `load_preliminary_profiles` returns one screening result per job (`ORDER BY strategy DESC LIMIT 1`). `run_preliminary_profiles` replays a committed `screening_v3` run whatever study list it is given. | Screening critic abstracts needs its own strategy, and the loader must merge the critic results. |
+| F3 | `StrategyStore` allows one configuration per (job, strategy), and refuses to reserve once `settings.seconds` (22 500 s) has passed since that strategy's **first** start. `on_demand` started during the fast path. | If Engine 5 runs more than about 6 hours after the fast path, every check through `on_demand` is refused. Checks need their own strategy. |
+| F4 | Discovery study IDs are `uuid5` of the group's arXiv family, DOI or first version. The same paper found through another provider can get another ID. | Removing duplicates by `study_id` alone would miss repeats and spend study slots twice (EV-03). Matching must use the RD-05 identity keys. |
+| F5 | The discovery `Journal` only opens for a *running* discovery job. | Critic searches need their own journal. It can reuse the `discovery_attempts` table. |
+| F6 | `StrategyStore` limits calls per strategy. The fast path adds the stages up itself. | The 16-call cap spans several strategies, so Engine 5 must count it from the ledger. |
+| F7 | Engine 3's adapter lists shortlisted studies outside the corpus in its digest (`outside`). | If critic studies joined that list, the digest of the fast path's own corpus would change. The fast-path replay would then rebuild a different snapshot. |
+
+### Build rules EV-G to EV-N
+
+| ID | Rule | Status |
+| --- | --- | --- |
+| EV-G · Evidence IDs | `Decision.supporting_ids` and `conflicting_ids` are Engine 3 evidence IDs. These are resolved claim citations (`CitedSpan.evidence_id`) or the abstract spans of `abstract_stated` observations. Each one must resolve in `load_comparison_input(repo, corpus_id=Decision.corpus_id)`. The document set of `Decision.corpus_id` must contain the documents of the revision's own `corpus_id` (EV-05). The model sees short aliases (`E1`…) built as in `gaps/brief.py`. It never sees raw IDs. | Clarifies EV-05; no approval needed |
+| EV-H · Decision rules | (1) **reject** needs at least one conflicting ID. (2) **retain** needs at least one supporting ID. It also needs at least one counter search for this revision that returned a provider page (`complete` or `partial` coverage). Without one, it is downgraded to `uncertain` with `retain_without_counter_search` (EV-08). There is no retain before the first search. (3) **Tier:** a decision is `verified` only when every ID on its decisive side is a verified Engine 3 claim citation. The decisive side is the conflicting side for reject and the supporting side for retain and refine. Otherwise it is `abstract` (EV-E). An abstract-tier reject is allowed but labelled, as *not novel* is in DF-B. (4) **Early stop:** reject always stops the gap. Retain stops it only at `verified` tier or with support from at least two distinct studies. A weaker retain keeps the gap active while budget remains. | **Approved by the owner 2026-12-12** (evidence policy) |
+| EV-I · Call plan per round | Each round makes at most 8 calls: 1 `critic_plan`, up to 2 screening batches, up to 2 checks of 2 calls each, and 1 `critic_reassess`. That is 16 over 2 rounds. `critic_plan` also performs EV-02's assessment against existing evidence, so there is no separate initial call. It may reject or refine before the search, but never retain. The numbers stay provisional until EV-T11. | Within approved EV-C |
+| EV-J · Search bounds | Per active revision and round: 1 counter query (required) and at most 1 supporting query. At most 6 queries per round, 1 page per provider per query, page size 25. Searches use the job's stored `DiscoveryRequest` filters for date and language. Hits are selected round-robin across active revisions, counter-query hits first. Within a revision they are ordered by local ranker score against the revision's claim and question. The caps are at most 10 new studies per round and `45 − attempted` overall. | Implementation choice within EV-01/EV-02 |
+| EV-K · Study identity | A critic hit is an *existing* study, and uses no slot, when it shares any of these with a study on the shortlist or in the critic registry: a version ID, a normalized DOI, an arXiv key, or an exact normalized title with the same set of author surnames (RD-05). A title match with other authors is a new study, recorded as `ambiguous`. Distinct studies are never merged. | Applies the approved RD-05 |
+| EV-L · Integration seams | (1) `job_studies(repo)` returns the shortlist followed by the critic registry. Every F1 reader uses it. (2) `load_preliminary_profiles` merges the per-round results of the `verification_screening` strategy. (3) `investigate_paper(..., strategy="on_demand")` gains a parameter, and Engine 5 uses `verification_on_demand`. The Engine 3 adapter reads answers from both strategies. (4) `AcquisitionService.run_studies(studies, ..., limit=45)` admits critic studies, while `run` keeps its limit of 25. **Invariant:** for a job without Engine 5 data, and for any corpus without critic documents, `load_comparison_input` returns the same `input_digest` as before (F7). | **Approved by the owner 2026-12-12** (cross-engine change; the `--fixture`, `--discover` and fast-path replays must not change) |
+| EV-M · Storage | No new SQLite tables. Engine 5 writes to the strategy ledger: `verification` for plans, reassessments, revisions, decisions, round outcomes and the result, plus `verification_screening` and `verification_on_demand`. It writes provider attempts to `discovery_attempts` under `critic:` operation keys. Each write is idempotent (insert-or-ignore on a deterministic key). One reassessment's revisions and decisions are written in one transaction. Elapsed time is the sum of the stage durations recorded at each commit, plus the current invocation's time. | Implementation choice within EV-09 |
+| EV-N · Output and immutability | Engine 5 stores one `VerificationResult` per job (`@verification`, key `result:` + gaps result key). It never changes the stored `DecisionResult` or `GapDiscoveryResult`. If there are no candidates (gap status `empty` or `failed`), it finishes at once with zero calls. Re-running a finished job makes zero calls and returns the stored result. | Implementation choice |
+
+**Out of scope for Engine 5.** Upgrading an existing abstract-only study to full text needs the `source_documents` migration (DF-T11 decision). Engine 5 adds new studies and checks only documents that are already readable.
 
 ## Start here
 

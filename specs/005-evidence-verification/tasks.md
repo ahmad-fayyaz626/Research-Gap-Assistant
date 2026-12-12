@@ -1,32 +1,59 @@
 # Engine 5 — implementation tasks
 
-**Status:** Not started.
+**Status (2026-12-12):** Planned on branch `feature/engine-5`. EV-T00 is done; the owner approved EV-H and EV-L on 2026-12-12. No code has been written.
 
-**Before EV-T01.**
+Every task has its own folder under [tasks/](tasks/), which holds two files:
 
-- **EV-T00 · Measure.** The [decision-first amendment](spec.md#decision-first-amendment-approved-2026-12-12) (EV-A to EV-F) was approved on 2026-12-12. One live probe on a finished fast-path job then measures the calls and time of one critic round, and the values in EV-C are fixed from it.
-- **Storage.** EV-T01's SQLite tables are optional: start with the shared strategy ledger, as Engine 4 did (see the [plan](plan.md#building-on-the-fast-path)).
-- **Entry points.** EV-T04 needs the new acquisition entry point for critic studies, and a screening call that accepts an explicit study list.
+- `task.md` — the goal, the inputs and outputs, the files touched, the design, what is out of scope, and the *done when* list.
+- `evaluation.md` — the test cases with their IDs, the exact commands, the pass rule and a results table. Fill in the table when the task is done.
 
-Tasks are listed in dependency order.
+## The loop for every task
 
-| Task | Depends on | Deliverable and pass condition | Verification |
-| --- | --- | --- | --- |
-| EV-T01 · Contracts & SQLite verification ledger | Engines 1–4 | Define `verification/contracts.py` (`VerificationLimits`, `CriticQueryPlan`, `RoundOutcome`, `VerificationResult`) and additive `verification_rounds`, `critic_attempts`, `revisions`, `decisions` SQLite tables. Verify fresh and existing DB migrations. | `test_contracts.py`, `test_workflow.py` |
-| EV-T02 · Balanced critic planner & verdict validator | EV-T01 | Implement `CriticModel` structured interface generating supporting + counterexample queries while preserving date/language filters, and validate `Decision` disjointness, non-empty evidence rules, and `corpus_id` membership. | `test_critic.py` |
-| EV-T03 · Claim refinement chain & recheck guard | EV-T01, EV-T02 | Implement `refine` -> new `CandidateRevision(previous_revision_id=...)` transitions and prove an old revision's verdict never auto-validates the narrowed wording. | `test_reconciler.py` |
-| EV-T04 · Shared ingestion & study-slot deduplication | EV-T01, DP-T06, RG-T07, RU-T06 | Filter critic search hits against existing `study_attempts`, route only genuinely new unique studies (`<= 10`/round, `<= 45` total) through Milestone 4 and Engine 2, and preserve query provenance. | `test_workflow.py` |
-| EV-T05 · Corpus advancement & cross-candidate reassessment | EV-T03, EV-T04, RC-T06 | Mint incremented `CorpusSnapshot`, trigger Engine 3 matrix/graph rebuild, and reassess all active candidates so new evidence found for one gap can resolve another. | `test_reconciler.py` |
-| EV-T06 · Early stop, outage honesty & bounded LangGraph loop | EV-T02–T05 | Wire the 2-round LangGraph critic workflow; stop early on decisive `reject`/`retain`, keep outage-blocked candidates `uncertain`, and enforce global call/token/time/study caps. | `test_workflow.py` |
-| EV-T07 · Crash-restart replay & `edge-latency-v1` trace | EV-T06 | Interrupt worker mid-Round 1 and mid-reassessment; resume without duplicating study slots, revisions, or charges; verify `edge-latency-v1` flips `gap-v1` to `reject` on `expanded-v2`. | `test_workflow.py` |
+Follow [DEVELOPER_GUIDE.md §5](../../DEVELOPER_GUIDE.md#5-how-to-work-spec-driven-development-with-an-ai-coding-agent):
 
-## Acceptance review
+1. Check the task's dependencies.
+2. Read its `task.md`.
+3. Close any spec gaps.
+4. Write the tests from `evaluation.md`.
+5. Implement.
+6. Run the full suite.
+7. Fill in `evaluation.md` and set the status here.
+8. Commit with the task ID in the message.
 
-| Specification | Tasks supplying evidence |
+Do not start a task whose rule is waiting for owner approval.
+
+## Tasks (in dependency order)
+
+| Task | Depends on | Deliverable | Pass condition (short) | Status |
+| --- | --- | --- | --- | --- |
+| [EV-T00 · Readiness review](tasks/EV-T00-readiness/task.md) | Engines 1–4 | Code review, the EV-G to EV-N rules, this plan, branch | EV-H and EV-L approved by the owner | Done (approved 2026-12-12) |
+| [EV-T01 · Contracts and limits](tasks/EV-T01-contracts/task.md) | EV-T00 | `verification/contracts.py` | Each invariant is enforced, and each bad shape is rejected | Not started |
+| [EV-T02 · Frozen dataset `engine5-critic-v1`](tasks/EV-T02-dataset/task.md) | EV-T01 | `evaluation/datasets/engine5-critic-v1.json` with expected outcomes written before the logic | It loads and validates; expected outcomes cover all 4 outcomes, a refinement, a cross-candidate flip, an outage and caps | Not started |
+| [EV-T03 · Input loader and verification ledger](tasks/EV-T03-ledger/task.md) | EV-T01 | `verification/store.py` | Reads the fast-path result without a model; a call counter that spans strategies; idempotent writes; persisted time | Not started |
+| [EV-T04 · Critic study registry and shortlist seam](tasks/EV-T04-registry-seam/task.md) | EV-T03, **EV-L approved** | `registry.py`, `job_studies`, edits to the F1 readers and to `investigate_paper(strategy=)` | No change for jobs without Engine 5 data (same `input_digest`, all old tests pass); critic studies are visible to every reader | Not started |
+| [EV-T05 · Critic search and study-slot selection](tasks/EV-T05-search/task.md) | EV-T03, EV-T04 | `verification/search.py` | Write-ahead provider journal; coverage per source; EV-K dedupe; ≤ 10 per round; ≤ 45 in total; fair selection | Not started |
+| [EV-T06 · Ingestion of critic studies](tasks/EV-T06-ingest/task.md) | EV-T04, EV-T05 | `verification/ingest.py`, `screen_studies`, `run_studies` | New studies are screened (≤ 2 calls), admitted (limit 45), ≤ 2 full texts, indexed, a new `corpus_id`, the Engine 3 rebuild | Not started |
+| [EV-T07 · Critic calls and decision validator](tasks/EV-T07-critic/task.md) | EV-T01, EV-T03, **EV-H approved** | `verification/critic.py` | Both calls are reserved and replay with zero calls; the EV-05, EV-G and EV-H rules are enforced; tiers are labelled | Not started |
+| [EV-T08 · Revision chain and reconciler](tasks/EV-T08-reconciler/task.md) | EV-T07 | `verification/reconciler.py` | Refine creates a new revision that is rechecked; cross-candidate flips; early stop; finalize; `edge-latency-v1` trace | Not started |
+| [EV-T09 · Workflow controller, checks and CLI](tasks/EV-T09-workflow/task.md) | EV-T05, EV-T06, EV-T08 | `workflow.py`, `__main__.py` | 2 rounds end to end offline; ≤ 8 calls per round; ≤ 16 in total; replay makes 0 calls | Not started |
+| [EV-T10 · Crash replay and offline acceptance](tasks/EV-T10-acceptance/task.md) | EV-T09 | `test_replay.py` and the acceptance runs | EV-V01 to EV-V05 pass on `engine5-critic-v1` and `edge-latency-v1` | Not started |
+| [EV-T11 · Live probe and fixing EV-C](tasks/EV-T11-live/task.md) | EV-T10, **live approval** | Live runs on public topics | Measured calls and time, EV-C fixed, Milestone 7 recorded | Not started |
+
+The old EV-T00 ("a live probe first") moved to EV-T11. A critic round cannot be measured before it exists. Until EV-T11, the per-round numbers live in one place, `VerificationLimits`, so the probe can change them without touching any logic.
+
+## Mapping to the requirements
+
+| Requirement | Tasks that supply the evidence |
 | --- | --- |
-| EV-01, EV-07 · 2-round / 10-per-round / 45-total caps & early stopping | EV-T04, EV-T06 |
-| EV-02, EV-03, EV-08 · Dual-sided search, shared pipeline & outage honesty | EV-T02, EV-T04, EV-T06 |
-| EV-04, EV-05, EV-06 · Corpus reconciliation, 4 verdicts & refinement rechecks | EV-T02, EV-T03, EV-T05, EV-T07 |
-| EV-09 · Write-ahead reservations & replay safety | EV-T01, EV-T07 |
+| EV-01 caps (2 rounds, 10 per round, 45 in total, calls, time) | EV-T01, EV-T05, EV-T09, EV-T10 |
+| EV-02 assess first; dual-sided queries; filters | EV-T05, EV-T07 |
+| EV-03 dedupe; shared pipeline | EV-T04, EV-T05, EV-T06 |
+| EV-04 new corpus; rebuild; reassess all | EV-T06, EV-T08 |
+| EV-05 Decision invariants and corpus membership | EV-T01, EV-T07 |
+| EV-06 refinement chain and recheck | EV-T08 |
+| EV-07 early stop | EV-T08, EV-T09 |
+| EV-08 outage honesty | EV-T05, EV-T07, EV-T10 |
+| EV-09 write-ahead and replay | EV-T03, EV-T05, EV-T09, EV-T10 |
+| EV-A to EV-F (amendment), EV-G to EV-N (planning review) | As listed in each `task.md` |
 
-Close Milestone 7 after offline workflow tests, `edge-latency-v1` end-to-end verification, and crash-replay gates pass and are recorded in [verification.md](verification.md).
+Close Milestone 7 only when EV-T10 and EV-T11 are recorded in [verification.md](verification.md).
