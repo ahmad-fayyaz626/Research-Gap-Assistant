@@ -1,6 +1,10 @@
 # Frontend — verification and handoff
 
-**Status:** Planned. Implementation and tests have not run.
+**Status** Local dashboard implemented. See [launch guide](../../../frontend/README.md). Fresh hosted validation remains pending.
+
+## Local acceptance on 2026-12-13
+
+Production build and strict TypeScript checks passed. Three API tests passed against temporary SQLite jobs. Playwright tested submission, clarification, progress, reload, preview controls, bookmarking, escaping and empty candidates with simulated CLI boundaries. Chromium opened both saved runs, inspected a quoted full-text passage and visited matrix, graph, coverage and activity views. Mobile layout was checked at 390 pixels. No fresh provider calls were made. The local build uses hash routes and a separate dashboard entry point. The original acceptance cases below remain the design reference.
 
 ## How the Frontend works
 

@@ -1,6 +1,6 @@
 # P3 — Frontend (Research Dashboard)
 
-**Status:** Not started. The decision-first amendment below was approved by the owner on 2026-12-12.
+**Status** Local dashboard implemented. See [launch guide](../../../frontend/README.md). Fresh hosted validation remains pending.
 
 ## Decision-first amendment (approved 2026-12-12)
 
@@ -63,3 +63,4 @@ Exercise these cases using component/integration tests against mocked API respon
 1. **Polling cadence.** Poll `JobView` every `1.5s` while `queued`/`running`, stop during `awaiting_clarification` or terminal states (`completed`/`failed`), and load `/report` once on stage advances or terminal completion.
 2. **Qualitative presentation.** Display critic outcomes (`Retain`, `Refine`, `Reject`, `Uncertain`) and qualitative gap labels without inventing synthetic numerical novelty scores.
 3. **Visual hierarchy.** Keep coverage warnings and `author_reported` vs `analyst_inference` labels prominent above detailed tables.
+The local presentation build also supports read-only M3 and M4 demonstration folders, with live results kept separate.

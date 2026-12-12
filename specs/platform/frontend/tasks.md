@@ -1,6 +1,6 @@
 # Frontend — implementation tasks
 
-**Status:** Proposed. Implementation has not started.
+**Status** Local dashboard implemented. See [launch guide](../../../frontend/README.md). Fresh hosted validation remains pending.
 
 Tasks are listed in dependency order.
 
@@ -23,3 +23,4 @@ Tasks are listed in dependency order.
 | FE-04, FE-05, FE-06 · Matrix, graph, gaps/decisions & end-to-end citation trace | FE-T04, FE-T05, FE-T06, FE-T07 |
 
 Close Milestone 8 after `npm test`, `npm run build`, XSS checks, and the local end-to-end walkthrough pass and are recorded in [verification.md](verification.md).
+Test new submission, progress, reload, clarification, archived evidence, safe rendering and mobile layouts.

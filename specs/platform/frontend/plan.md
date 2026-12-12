@@ -1,6 +1,6 @@
 # Frontend — implementation plan
 
-**Status:** Proposed for team review. Implementation has not started.
+**Status** Local dashboard implemented. See [launch guide](../../../frontend/README.md). Fresh hosted validation remains pending.
 
 ## Delivery boundary
 
@@ -84,3 +84,7 @@ Set-Location frontend
 npm test
 npm run build
 ```
+
+## Local delivery
+
+A separate localhost dashboard entry point serves the compiled frontend and runs existing CLI processes serially against isolated job directories. Persist stage progress and expose scoped read-only projections. Explicitly distinguish saved demonstrations from new live runs. Support restart after errors without repeating successful work. Test without initiating hosted model calls.
