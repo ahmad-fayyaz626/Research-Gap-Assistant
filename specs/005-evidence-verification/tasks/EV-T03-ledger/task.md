@@ -1,6 +1,6 @@
 # EV-T03 · Input loader and verification ledger
 
-**Depends on:** EV-T01 · **Requirements:** EV-B, EV-09, EV-M, EV-N, F6 · **Status:** Not started
+**Depends on:** EV-T01 · **Requirements:** EV-B, EV-09, EV-M, EV-N, F6 · **Status:** Done (2026-12-12)
 
 ## Goal
 
@@ -44,5 +44,11 @@ The call logic (EV-T07), the search journal (EV-T05).
 
 ## Done when
 
-- [ ] Every case in [evaluation.md](evaluation.md) passes, and so does the full suite.
-- [ ] `evaluation.md` and `tasks.md` are updated.
+- [x] Every case in [evaluation.md](evaluation.md) passes, and so does the full suite.
+- [x] `evaluation.md` and `tasks.md` are updated.
+
+**As built.**
+- `VerificationLedger(repo, model_identity, settings, *, clock=time)`. The configuration is `stable_key("verification-v1", model_identity, settings.model_dump_json())`, so it is the same one `structured_call` derives. `VerificationLimits` is therefore not part of it.
+- Stage times are stored as `@verification / elapsed:<round>:<stage>` (insert-or-ignore, so a replayed stage keeps its first value). `elapsed()` does not count a stage recorded in the same invocation twice.
+- `FastPathInput.request` is the stored `DiscoveryRequest`, or `None` when the job has no discovery run row. `settings_fingerprint` is the stored configuration of the `gap_discovery` run.
+- `load_fast_path` also refuses a job with no stored decision, or with several.

@@ -34,4 +34,5 @@ T03-1 to T03-11 pass, and the full suite passes.
 
 | Date | Commit | Command | Result | Note |
 | --- | --- | --- | --- | --- |
-| | | | | |
+| 2026-12-12 | EV-T03 commit on `feature/engine-5` | `unittest discover -s tests/verification -t tests -p "test_store.py" -v` | 12 / 12 OK | T03-1 to T03-11, plus a check that the ledger configuration equals the one `structured_call` derives for revision `verification-v1` |
+| 2026-12-12 | same | `unittest discover -s tests -v` | `Ran 486 tests — OK (skipped=4)` | 474 + 12 new; no existing test changed |
