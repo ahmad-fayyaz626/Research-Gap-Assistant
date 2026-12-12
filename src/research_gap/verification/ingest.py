@@ -7,6 +7,7 @@ from its stored round result, acquisition from the committed sources, indexing f
 status and Engine 3 from its stored snapshot.
 """
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from time import monotonic
 
@@ -67,7 +68,9 @@ def ingest_round(*, repo: AcquisitionRepository, round_number: int, search: Sear
                  settings: StrategySettings, acquisition: AcquisitionService, index: PassageIndex,
                  index_config_key: str, ledger: VerificationLedger, corpus_before: str, snapshot_before,
                  data_before, limits: VerificationLimits = VerificationLimits(),
-                 acquisition_seconds: float = 120.0) -> Ingested:
+                 acquisition_seconds: float = 120.0,
+                 progress: Callable[[str, dict], None] = lambda stage, detail: None) -> Ingested:
+    """`progress` receives one line per stage (screen, acquire, index, rebuild), each with its seconds."""
     if search.round_number != round_number:
         raise ValueError("the selection belongs to another round")
     if acquisition.repository.scope != repo.scope or index.repository.scope != repo.scope:
@@ -81,16 +84,26 @@ def ingest_round(*, repo: AcquisitionRepository, round_number: int, search: Sear
                              snapshot_id=snapshot_before.snapshot_id, screen_calls=0, seconds=0)
         return Ingested(result, snapshot_before, data_before)
 
+    marks = [monotonic()]
+
+    def lap() -> float:
+        marks.append(monotonic())
+        return round(marks[-1] - marks[-2], 3)
+
     screening = screen_studies(repo, model, settings, studies, round_number=round_number,
                                max_calls=limits.max_screen_calls,
                                remaining_calls=limits.max_luna_calls - ledger.calls_used())
+    progress("screen", {"studies": len(studies), "calls": screening.usage.calls, "seconds": lap()})
     tries = full_text_order(search, limits.max_full_text_tries_per_round)
     batch = acquisition.run_studies(studies, seconds=acquisition_seconds, full_text_studies=tries,
                                     full_text_target=limits.max_full_text_per_round, limit=45)
     if batch.time_limit_reached or batch.corpus is None:
         raise ValueError("acquisition incomplete; resume the same job")
+    progress("acquire", {"admitted": len(batch.outcomes), "tried": list(tries), "corpus_id": batch.corpus.id,
+                         "seconds": lap()})
     with worker_slot(repo.jobs.path):
         statuses = [index.index(outcome) for outcome in batch.outcomes]
+    progress("index", {"indexed": sum(item.status == "indexed" for item in statuses), "seconds": lap()})
 
     corpus_after = batch.corpus.id
     if corpus_after == corpus_before:
@@ -99,6 +112,7 @@ def ingest_round(*, repo: AcquisitionRepository, round_number: int, search: Sear
         snapshot, _ = ComparisonEngine().run(repo, corpus_after, index_config_key)
         with worker_slot(repo.jobs.path):
             data = load_comparison_input(repo, corpus_id=corpus_after, index_config_key=index_config_key)
+    progress("rebuild", {"snapshot_id": snapshot.snapshot_id, "rows": len(snapshot.matrix.rows), "seconds": lap()})
 
     admitted = tuple(outcome.study_id for outcome in batch.outcomes)
     rows = {row.study_id: row for row in snapshot.matrix.rows}

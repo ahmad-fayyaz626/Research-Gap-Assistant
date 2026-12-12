@@ -1,5 +1,6 @@
 """Deterministic offline stand-ins for Engine 5 tests: clock, providers, ranker, models, PDFs, index."""
 
+import functools
 import json
 import threading
 
@@ -127,7 +128,10 @@ class ScreeningModel:
                 self.active -= 1
 
 
+@functools.lru_cache(maxsize=None)
 def pdf_bytes(text: str) -> bytes:
+    """One byte string per text and process: a new PDF carries its creation time, so without the cache two
+    jobs of one test would get different document IDs for the same page."""
     import pymupdf
     with pymupdf.open() as pdf:
         pdf.new_page().insert_text((36, 62), text, fontsize=9)
@@ -173,3 +177,114 @@ class CriticModel:
             reply = reply(json.loads(payload["messages"][1]["content"]))
         content = reply if isinstance(reply, str) else json.dumps(reply)
         return InferenceReply(content=content, served_model=self.settings.model, input_tokens=10, output_tokens=10)
+
+
+class ScriptedCritic:
+    """Answers critic calls from a scenario script. Revisions are recognised by their claim (refined claims
+    get a prime per refinement), and evidence references by study title, field, quote and optional tier,
+    so the reply uses the aliases of the payload it was sent."""
+
+    def __init__(self, script: dict, *, strict: bool = True):
+        """The script round is inferred from the payload (the latest first appearance of any of its revisions
+        in the script), not from a call count, because a resumed run replays earlier calls without a call.
+        `strict=False` drops a reference the payload does not show, as a model can only cite what it sees."""
+        from verification import fixtures
+        data = fixtures.load()
+        self.script, self.strict = script, strict
+        self.titles = {item["label"]: item["title"] for item in data["starting"]["studies"]}
+        self.titles.update({item["label"]: item["record"]["title"] for item in data["pool"]["studies"]})
+        self.claims = {item["claim"]: item["gap"] for item in data["candidates"]}
+        for round_entry in script["rounds"]:
+            for stage in ("plan", "reassess"):
+                for entry in round_entry[stage]:
+                    if entry.get("refined"):
+                        self.claims[entry["refined"]["claim"]] = entry["gap"] + "'"
+
+    def _alias(self, ref: dict, studies: list) -> str | None:
+        if "alias" in ref:
+            return ref["alias"]
+        # Titles may repeat (S3's X is a title-only twin of F): search every study with the title.
+        evidence = [item for study in studies if study["title"] == self.titles[ref["study"]]
+                    for item in study["evidence"]]
+        matches = [item["id"] for item in evidence if item["field"] == ref["field"]
+                   and ref["quote_contains"] in item["quote"] and item["tier"] == ref.get("tier", item["tier"])]
+        if len(matches) != 1:
+            if not self.strict and not matches:
+                return None
+            raise LookupError(f"scripted reference matches {len(matches)} payload entries: {ref}")
+        return matches[0]
+
+    def _round(self, stage: str, labels: set[str]) -> int:
+        first = {}
+        for number, round_entry in enumerate(self.script["rounds"]):
+            for entry in round_entry[stage]:
+                first.setdefault(entry["gap"], number)
+        return max((first[label] for label in labels if label in first), default=0)
+
+    def __call__(self, stage: str, sent: dict) -> dict:
+        labels = {self.claims.get(revision["claim"]) for revision in sent["revisions"]}
+        round_number = self._round(stage, labels)
+        entries = {entry["gap"]: entry for entry in self.script["rounds"][round_number][stage]}
+        items = []
+        for revision in sent["revisions"]:
+            entry = entries.get(self.claims.get(revision["claim"]))
+            if entry is None:
+                continue
+            refined = entry.get("refined") or {}
+            items.append({"revision": revision["number"], "outcome": entry["outcome"],
+                          "supporting": [alias for ref in entry["supporting"]
+                                         if (alias := self._alias(ref, sent["studies"])) is not None],
+                          "conflicting": [alias for ref in entry["conflicting"]
+                                          if (alias := self._alias(ref, sent["studies"])) is not None],
+                          "reason": entry["reason"], "refined_claim": refined.get("claim"),
+                          "refined_rationale": refined.get("rationale"), "refined_question": refined.get("question"),
+                          "queries": [{"side": query["side"], "terms": query["terms"], "facet": query["facet"]}
+                                      for query in entry["queries"]]})
+        return {"items": items}
+
+
+class RoutedModel:
+    """One model identity for every Engine 5 call, as in the live CLI: critic calls go to `critic`,
+    screening to a `ScreeningModel`, and on-demand reading and verification answer with the first
+    `sentences` entry found in the ranked passages (fully supported)."""
+
+    def __init__(self, settings, critic, observations, sentences=(), *, identity="critic-fixture", burst=1,
+                 fail=None):
+        self.route, self.identity, self.burst, self.settings = settings.model, identity, burst, settings
+        self.input_size = WireSizeBound().input_size
+        self.critic, self.sentences, self.fail = critic, tuple(sentences), fail
+        self.screening = ScreeningModel(settings, observations)
+        self.log: list[tuple[str, dict]] = []
+        self.lock = threading.Lock()
+
+    def kinds(self) -> list[str]:
+        return [kind for kind, _ in self.log]
+
+    def complete(self, payload, timeout):
+        sent = json.loads(payload["messages"][1]["content"])
+        system = payload["messages"][0]["content"]
+        kind = ("screen" if "papers" in sent else "read" if "ranked_passages" in sent
+                else "verify" if "claim_clauses" in sent
+                else "plan" if "Never return retain" in system else "reassess")
+        with self.lock:
+            self.log.append((kind, sent))
+        if self.fail is not None and (reply := self.fail(kind, sent)) is not None:
+            return reply
+        if kind == "screen":
+            return self.screening.complete(payload, timeout)
+        if kind in {"plan", "reassess"}:
+            answer = self.critic(kind, sent)
+        elif kind == "read":
+            hit, sentence = next(((item, text) for item in sent["ranked_passages"] for text in self.sentences
+                                  if text in item["text"]), (sent["ranked_passages"][0], None))
+            answer = {"claim": sentence or hit["text"], "evidence_ids": [hit["id"]], "follow_up": None}
+        else:
+            spans = []
+            for passage in sent["evidence"]:
+                quote = next((text for text in self.sentences if text in passage["text"]), passage["text"])
+                spans.append({"passage_id": passage["id"], "quote": quote, "qualifier": None})
+            answer = {"verdict": "fully_supported", "reason": "Quoted.", "scope_qualifiers": [], "uncovered_parts": [],
+                      "narrower_claim": None, "narrowing_quote": None,
+                      "clauses": [{"claim": clause, "spans": spans} for clause in sent["claim_clauses"]]}
+        return InferenceReply(content=json.dumps(answer), served_model=self.settings.model, input_tokens=10,
+                              output_tokens=10)

@@ -1,0 +1,332 @@
+"""The Engine 5 controller (EV-T09): at most 2 rounds of plan, search, ingest, checks and reassessment.
+
+Every stage replays from the ledger, so a finished job replays with zero calls and a resumed job
+continues where it stopped. Budgets are enforced here before each stage: at most 8 Luna calls per
+round and 16 in all (pending and unresolved calls count), one call always kept back for the round's
+reassessment, at most `max_seconds` of persisted time, and no dispatch after a quota or payment stop.
+"""
+
+import sqlite3
+from collections.abc import Callable, Sequence
+from contextlib import closing, contextmanager
+from pathlib import Path
+from time import monotonic, sleep, time
+
+from ..acquisition.repository import AcquisitionRepository
+from ..comparison.engine import ComparisonEngine
+from ..comparison.engine2_adapter import load_comparison_input
+from ..comparison.repository import ComparisonRepository
+from ..gaps.contracts import VerificationCheck
+from ..gaps.decide import full_text_version, run_checks
+from ..jobs.worker import WorkerBusy, worker_slot
+from ..understanding.on_demand import EvidenceBudget, EvidenceRequest, investigate_paper
+from ..understanding.preliminary import critic_studies
+from ..understanding.strategy_contracts import StrategyModel, StrategySettings
+from .contracts import MAX_ROUNDS, MAX_TOTAL_STUDIES, RoundOutcome, VerificationLimits, VerificationResult
+from .critic import corpus_documents, run_critic, scoped_brief
+from .ingest import ANALYSED_STATUSES, ingest_round
+from .reconciler import Reconciler, starting
+from .search import CriticSearch, SearchRound, attempted_studies
+from .store import DOCUMENT, ELAPSED, ON_DEMAND_STRATEGY, VerificationLedger, load_fast_path
+
+Progress = Callable[[str, dict], None]
+HALTING_ERRORS = ("served_model_mismatch", "usage_unavailable", "usage_limit_exceeded", "route_not_qualified",
+                  "provider_quota_or_rate_limit")
+
+
+class Stop(Exception):
+    """A budget, time or quota stop before a dispatching stage. The run finalizes."""
+
+    def __init__(self, reason: str):
+        super().__init__(reason)
+        self.reason = reason
+
+
+@contextmanager
+def run_slot(database: Path):
+    """One Engine 5 run per job database. Stage writes still take the short `worker_slot`, which is not
+    re-entrant, so the whole run holds this separate lock instead."""
+    lock_path = database.with_name(f"{database.name}.verification-lock")
+    with closing(sqlite3.connect(lock_path, timeout=0, isolation_level=None)) as lock:
+        try:
+            lock.execute("BEGIN IMMEDIATE")
+        except sqlite3.OperationalError as error:
+            if error.sqlite_errorcode == sqlite3.SQLITE_BUSY:
+                raise WorkerBusy("An evidence verification run is already active for this database.") from error
+            raise
+        try:
+            yield
+        finally:
+            lock.rollback()
+
+
+def halted(repo: AcquisitionRepository) -> bool:
+    """The job-wide quota or payment stop of `StrategyStore`: no further dispatch."""
+    marks = ",".join("?" * len(HALTING_ERRORS))
+    with repo.jobs.connect() as db:
+        return db.execute(f"""SELECT 1 FROM engine2_strategy_calls WHERE session_id=? AND job_id=?
+            AND json_extract(reply, '$.error') IN ({marks}) LIMIT 1""",
+                          (*repo.scope, *HALTING_ERRORS)).fetchone() is not None
+
+
+def analysed_count(snapshot) -> int:
+    return sum(any(cell.status in ANALYSED_STATUSES for cell in row.cells.values()) for row in snapshot.matrix.rows)
+
+
+def _snapshot(repo, snapshot_id: str):
+    with worker_slot(repo.jobs.path):
+        snapshot = ComparisonRepository(repo).get(snapshot_id)
+    if snapshot is None:
+        raise ValueError(f"the recorded snapshot is missing: {snapshot_id}")
+    return snapshot
+
+
+def _data(repo, corpus_id: str, index_config_key: str):
+    with worker_slot(repo.jobs.path):
+        return load_comparison_input(repo, corpus_id=corpus_id, index_config_key=index_config_key)
+
+
+def check_list(search: SearchRound, data, revisions: dict, limit: int) -> list[VerificationCheck]:
+    """New studies of the round with indexed full text: counter-query studies first, then the selection
+    order. The question is that of the revision whose query found the study; the field is `findings` for
+    a counter-query study and `limitations` for a supporting-query study."""
+    selected = [study.id for study in search.selected]
+    countered = [study for study in selected if any(hit.endswith(":counter") for hit in search.hits.get(study, ()))]
+    ordered = [*countered, *(study for study in selected if study not in countered)]
+    checks = []
+    for study in ordered:
+        version = full_text_version(data, study)
+        if version is None:
+            continue
+        hits = search.hits.get(study, ())
+        hit = next((item for item in hits if item.endswith(":counter")), hits[0] if hits else None)
+        if hit is None:
+            continue
+        revision_id, _, side = hit.rpartition(":")
+        counter = side == "counter"
+        checks.append(VerificationCheck(study_id=study, version_id=version,
+                                        field="findings" if counter else "limitations",
+                                        question=revisions[revision_id].question,
+                                        purpose="counterexample" if counter else "candidate"))
+        if len(checks) == limit:
+            break
+    return checks
+
+
+def run_verification(*, repo: AcquisitionRepository, model: StrategyModel, settings: StrategySettings,
+                     acquisition, index, index_config_key: str, providers: Sequence, ranker,
+                     limits: VerificationLimits = VerificationLimits(), progress: Progress = lambda stage, detail: None,
+                     clock: Callable[[], float] = time, wait: Callable[[float], None] = sleep,
+                     acquisition_seconds: float = 120.0) -> VerificationResult:
+    fast = load_fast_path(repo)                                          # "run the fast path first"
+    ledger = VerificationLedger(repo, model.identity, settings, clock=clock)
+    key = "result:" + fast.gaps_key
+    stored = ledger.get(DOCUMENT, key)
+    if stored is not None:                                               # EV-N: replay, zero calls
+        result = VerificationResult.model_validate(stored)
+        progress("finish", {"status": result.status, "replayed": True, "calls": 0})
+        return result
+    gaps = fast.gaps
+    snapshot = _snapshot(repo, gaps.snapshot_id)
+    data = _data(repo, gaps.corpus_id, index_config_key)
+    base = dict(session_id=repo.scope[0], job_id=repo.scope[1], gaps_key=fast.gaps_key,
+                starting_corpus_id=gaps.corpus_id, starting_snapshot_id=gaps.snapshot_id, model=model.identity)
+    if gaps.status in {"empty", "failed"} or not gaps.candidates:
+        attempted = attempted_studies(repo)
+        result = VerificationResult(**base, final_corpus_id=gaps.corpus_id, final_snapshot_id=gaps.snapshot_id,
+                                    status="empty", stop_reason="no_candidates", attempted_studies=attempted,
+                                    analyzed_studies=min(attempted, analysed_count(snapshot)),
+                                    remaining_study_slots=MAX_TOTAL_STUDIES - attempted)
+        result = VerificationResult.model_validate(ledger.put(DOCUMENT, key, result.model_dump(mode="json")))
+        progress("finish", {"status": result.status, "calls": 0})
+        return result
+    if fast.request is None:
+        raise ValueError("the discovery request of this job is missing")
+
+    reconciler = Reconciler(ledger, starting(gaps))
+    examined = {bundle.revision.gap_id: bundle.metadata.examined_study_ids for bundle in gaps.candidates}
+    search_engine = CriticSearch(repo, ledger, fast.request, providers, ranker, limits, clock=clock, wait=wait)
+    documents = corpus_documents(repo)
+    rounds: list[RoundOutcome] = []
+    stop_reason = None
+    last_round = 0
+    critic_failed = False
+
+    def remaining() -> int:
+        return max(0, limits.max_luna_calls - ledger.calls_used())
+
+    def gate() -> None:
+        """Before a dispatching stage: the quota stop and the time cap."""
+        if halted(repo):
+            raise Stop("provider_quota")
+        if ledger.elapsed() >= limits.max_seconds:
+            raise Stop("time_limit")
+
+    def report(stage: str, round_number: int, seconds: float, **detail) -> None:
+        ledger.record_stage(stage, round_number, seconds)
+        progress(stage, {"round": round_number, **detail, "seconds": round(seconds, 3)})
+
+    def brief_for(revisions):
+        studies = {study for revision in revisions for study in examined.get(revision.gap_id, ())}
+        return scoped_brief(snapshot, data, fast.idea, revisions, examined=studies,
+                            critic_ids=[study.id for study in critic_studies(repo)])
+
+    def searched() -> set[str]:
+        return {revision for revision, value in reconciler.state.searched.items() if value}
+
+    for round_number in range(1, limits.max_rounds + 1):
+        opened = ledger.get(DOCUMENT, f"round:{round_number}:opened")
+        if opened is None:
+            if round_number > 1:
+                if not reconciler.state.active:
+                    break
+                if not reconciler.next_round(round_number - 1, max_rounds=limits.max_rounds,
+                                             slots=MAX_TOTAL_STUDIES - attempted_studies(repo),
+                                             remaining_calls=remaining()):
+                    break
+            if not reconciler.state.active:
+                break
+            try:
+                gate()
+            except Stop as stop:
+                stop_reason = stop.reason
+                break
+            opened = ledger.put(DOCUMENT, f"round:{round_number}:opened", {"calls_before": ledger.calls_used()})
+        last_round = round_number
+        outcome = ledger.get(DOCUMENT, f"round:{round_number}:outcome")
+        if outcome is not None:                                          # a committed round replays
+            rounds.append(RoundOutcome.model_validate(outcome))
+            pinned = ledger.get(DOCUMENT, f"round:{round_number}:snapshot")
+            snapshot = _snapshot(repo, pinned["snapshot_id"])
+            data = _data(repo, pinned["corpus_id"], index_config_key)
+            continue
+        calls_before = opened["calls_before"]
+
+        def round_left() -> int:
+            return max(0, min(limits.max_calls_per_round - (ledger.calls_used() - calls_before), remaining()))
+
+        corpus_before = data.corpus_id
+        try:
+            # 1. plan (1 call; one call stays back for the reassessment)
+            gate()
+            started = monotonic()
+            active = reconciler.state.active_revisions()
+            plan = run_critic(repo, model, settings, stage="plan", round_number=round_number, revisions=active,
+                              snapshot=snapshot, data=data, brief=brief_for(active),
+                              max_calls=max(0, round_left() - 1), counter_searched=searched(), documents=documents)
+            critic_failed |= plan.error is not None
+            queries = reconciler.apply_plan(round_number, plan)
+            report("plan", round_number, monotonic() - started, calls=plan.calls, queries=len(queries),
+                   error=plan.error)
+
+            # 2. search (provider calls only)
+            gate()
+            started = monotonic()
+            revisions = {revision.id: revision for revision in reconciler.state.active_revisions()}
+            search = search_engine.run(round_number, queries, revisions,
+                                       seconds=max(1.0, limits.max_seconds - ledger.elapsed()))
+            reconciler.mark_searched(round_number, search.counter_searched)
+            report("search", round_number, monotonic() - started, provider_calls=search.provider_calls,
+                   selected=len(search.selected), coverage=search.coverage)
+
+            # 3. screen, acquire, index, rebuild (screening <= 2 calls)
+            gate()
+            reserve = limits.model_copy(update={"max_luna_calls": max(0, limits.max_luna_calls - 1)})
+            ingested = ingest_round(repo=repo, round_number=round_number, search=search, model=model,
+                                    settings=settings, acquisition=acquisition, index=index,
+                                    index_config_key=index_config_key, ledger=ledger, corpus_before=corpus_before,
+                                    snapshot_before=snapshot, data_before=data, limits=reserve,
+                                    acquisition_seconds=acquisition_seconds,
+                                    progress=lambda stage, detail: report(stage, round_number,
+                                                                          detail.pop("seconds"), **detail))
+            snapshot, data = ingested.snapshot, ingested.data
+
+            # 4. checks (<= 2, 2 calls each; written ahead of the first dispatch)
+            gate()
+            started = monotonic()
+            planned = ledger.get(DOCUMENT, f"round:{round_number}:checks")
+            if planned is None:
+                listed = check_list(search, data, {item.id: item for item in reconciler.state.revisions},
+                                    limits.max_checks_per_round)
+                planned = ledger.put(DOCUMENT, f"round:{round_number}:checks",
+                                     [item.model_dump(mode="json") for item in listed])
+            checks = [VerificationCheck.model_validate(item) for item in planned]
+
+            def investigate(check: VerificationCheck, calls: int):
+                request = EvidenceRequest(study_id=check.study_id, version_id=check.version_id,
+                                          question=check.question, field=check.field,
+                                          budget=EvidenceBudget(max_calls=min(calls, 2), max_iterations=1))
+                return investigate_paper(index, request, model, settings, strategy=ON_DEMAND_STRATEGY)
+            budget = max(0, min(2 * limits.max_checks_per_round, round_left() - 1))
+            checks = run_checks(checks, data, investigate, budget) if checks else []
+            if any(item.calls or item.status == "verified" for item in checks):
+                snapshot, _ = ComparisonEngine().run(repo, data.corpus_id, index_config_key)
+                data = _data(repo, data.corpus_id, index_config_key)
+            pinned = ledger.put(DOCUMENT, f"round:{round_number}:snapshot",
+                                {"corpus_id": data.corpus_id, "snapshot_id": snapshot.snapshot_id})
+            if pinned["snapshot_id"] != snapshot.snapshot_id:
+                snapshot = _snapshot(repo, pinned["snapshot_id"])
+            report("check", round_number, monotonic() - started, checks=len(checks),
+                   calls=sum(item.calls for item in checks),
+                   verified=sum(item.status == "verified" for item in checks))
+
+            # 5. reassess every active revision on the round's final corpus (1 call)
+            if halted(repo):
+                raise Stop("provider_quota")
+            started = monotonic()
+            active = reconciler.state.active_revisions()
+            reassess = run_critic(repo, model, settings, stage="reassess", round_number=round_number,
+                                  revisions=active, snapshot=snapshot, data=data, brief=brief_for(active),
+                                  max_calls=round_left(), counter_searched=searched(), documents=documents)
+            critic_failed |= reassess.error is not None
+            reconciler.apply_reassess(round_number, reassess)
+            report("reassess", round_number, monotonic() - started, calls=reassess.calls, error=reassess.error)
+        except Stop as stop:
+            stop_reason = stop.reason
+            break
+
+        result_round = RoundOutcome(
+            round_number=round_number, queries=queries, coverage=search.coverage,
+            provider_calls=search.provider_calls, hits=len(search.hits), existing_hits=len(search.existing),
+            ambiguous_hits=len(search.ambiguous), new_studies_attempted=len(ingested.round.admitted),
+            new_studies_analyzed=len(ingested.round.analysed), full_text_studies=ingested.round.full_text,
+            corpus_id_before=corpus_before, corpus_id_after=data.corpus_id, snapshot_id_after=snapshot.snapshot_id,
+            checks=tuple(checks), early_stopped_gap_ids=reconciler.state.stopped_in(round_number),
+            calls=ledger.calls_used() - calls_before,
+            seconds=round(sum(item["seconds"] for item in ledger.entries(
+                DOCUMENT, f"{ELAPSED}{round_number}:").values()), 3))
+        rounds.append(RoundOutcome.model_validate(ledger.put(DOCUMENT, f"round:{round_number}:outcome",
+                                                             result_round.model_dump(mode="json"))))
+
+    if stop_reason is None:
+        if not reconciler.state.active:
+            stop_reason = "all_resolved"
+        elif last_round >= limits.max_rounds:
+            stop_reason = "max_rounds" if limits.max_rounds == MAX_ROUNDS else "rounds_limit"
+        elif remaining() < 2:
+            stop_reason = "call_cap"
+        elif ledger.elapsed() >= limits.max_seconds:
+            stop_reason = "time_limit"
+        else:
+            stop_reason = "study_cap"
+    final = reconciler.finalize(data, last_round=max(last_round, 0), stop_reason=stop_reason)
+    state = reconciler.state
+    usage = ledger.usage()
+    attempted = attempted_studies(repo)
+    # Partial: stopped by time or quota, a critic call gave no usable reply, or a provider search failed
+    # (EV-08: an outage is reported, never hidden behind "complete").
+    searched_badly = any(value.status in {"failed", "partial"} for item in rounds for value in item.coverage.values())
+    status = ("partial" if stop_reason in {"time_limit", "provider_quota"} or critic_failed or searched_badly
+              else "complete")
+    result = VerificationResult(
+        **base, final_corpus_id=data.corpus_id, final_snapshot_id=snapshot.snapshot_id,
+        revisions=tuple(state.revisions), decisions=tuple(state.decisions), final=final, rounds=tuple(rounds),
+        status=status, stop_reason=stop_reason, attempted_studies=attempted,
+        analyzed_studies=min(attempted, analysed_count(snapshot)), remaining_study_slots=MAX_TOTAL_STUDIES - attempted,
+        model_calls=usage.calls, input_tokens=usage.input_tokens, output_tokens=usage.output_tokens,
+        unresolved_calls=usage.unresolved_calls, provider_calls=sum(item.provider_calls for item in rounds),
+        elapsed_seconds=round(ledger.elapsed(), 3), estimated_cost=usage.estimated_cost)
+    result = VerificationResult.model_validate(ledger.put(DOCUMENT, key, result.model_dump(mode="json")))
+    progress("finish", {"status": result.status, "stop_reason": result.stop_reason, "calls": result.model_calls,
+                        "rounds": len(result.rounds)})
+    return result

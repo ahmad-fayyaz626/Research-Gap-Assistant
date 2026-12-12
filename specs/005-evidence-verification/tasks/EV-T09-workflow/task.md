@@ -1,6 +1,6 @@
 # EV-T09 · Workflow controller, checks and CLI
 
-**Depends on:** EV-T05, EV-T06, EV-T08 · **Requirements:** EV-01, EV-04, EV-07, EV-09, EV-A, EV-C/EV-I, EV-N · **Status:** Not started
+**Depends on:** EV-T05, EV-T06, EV-T08 · **Requirements:** EV-01, EV-04, EV-07, EV-09, EV-A, EV-C/EV-I, EV-N · **Status:** Done (2026-12-12)
 
 ## Goal
 
@@ -70,6 +70,35 @@ The interruption matrix and the formal acceptance run (EV-T10). Live runs (EV-T1
 
 ## Done when
 
-- [ ] Every case in [evaluation.md](evaluation.md) passes, and so does the full suite.
-- [ ] `python -m research_gap.verification --help` works.
-- [ ] `evaluation.md` and `tasks.md` are updated.
+- [x] Every case in [evaluation.md](evaluation.md) passes, and so does the full suite.
+- [x] `python -m research_gap.verification --help` works.
+- [x] `evaluation.md` and `tasks.md` are updated.
+
+**As built.**
+- `run_verification(*, repo, model, settings, acquisition, index, index_config_key, providers, ranker, limits, progress, clock, wait, acquisition_seconds) -> VerificationResult`. One model and one settings object serve the critic, the screening and the checks, as in the CLI.
+- **Starting point.** The gaps result's stored snapshot, and `load_comparison_input` of its corpus.
+- **Ledger markers.** All are written once, and the first stored payload wins:
+  - `round:<r>:opened` holds `calls_before` and is written when a round opens. On resume, an opened round continues even if the round 2 rule would now say no.
+  - `round:<r>:checks` is written ahead of the first check.
+  - `round:<r>:snapshot` pins the corpus and snapshot after the checks. A later rebuild may differ, because verified answers join the Engine 3 input.
+  - `round:<r>:outcome` holds the `RoundOutcome`.
+  - `result:<gaps key>` holds the `VerificationResult`.
+- **Calls.**
+  - Each round's calls are `calls_used() - calls_before`, capped at `max_calls_per_round`. The total is capped at `max_luna_calls`.
+  - The plan gets `round_left - 1` and the checks `min(4, round_left - 1)`, where `round_left = min(round cap left, total left)`.
+  - Screening runs with `max_luna_calls - 1`, so one call is always left for the reassessment.
+- **Stops.**
+  - Before each dispatching stage, `halted()` (the `StrategyStore` quota/payment errors, job-wide) and `elapsed() >= max_seconds` stop the run, which then finalizes. A started stage finishes.
+  - The stop reason is one of `all_resolved`, `max_rounds`, `rounds_limit` (`--rounds 1`), `call_cap`, `time_limit`, `provider_quota` or `study_cap`.
+  - The status is `partial` after a time or quota stop or when a critic call failed. Otherwise it is `complete`, or `empty` with no candidates.
+- **Checks.**
+  - `check_list` takes the round's new studies with indexed full text. Counter-query studies come first, then the selection order, up to `max_checks_per_round`.
+  - The question is that of the revision whose query found the study (the counter hit first). The field is `findings` for a counter hit and `limitations` for a supporting hit.
+  - The checks run through `gaps.decide.run_checks` and `investigate_paper(strategy="verification_on_demand")`, with `EvidenceBudget(max_calls=min(calls, 2), max_iterations=1)`.
+- **Progress.** `ingest_round` gained an optional `progress` hook that prints screen, acquire, index and rebuild separately. Every stage's seconds are persisted with `record_stage`.
+- **CLI.**
+  - `settings_from_environment()` reads `RG_ENGINE2_SETTINGS`, the fast path's settings, and refuses unless `billing_mode == "included_plan"`.
+  - `build(args, settings)` wires the index, acquisition and `OmniRouteExtraction` as `python -m research_gap.gaps` does, and the providers and `LocalEmbeddings` ranker as `jobs.worker --discover` does.
+  - `--rounds` accepts 1 or 2.
+  - The whole run holds `run_slot(database)`, a separate `<db>.verification-lock`, because `worker_slot` is not re-entrant and each stage write takes it briefly. A second run gets `WorkerBusy`, and the CLI exits 1.
+  - `__main__` reads no credential itself. The adapters read them from the environment, and nothing prints them.

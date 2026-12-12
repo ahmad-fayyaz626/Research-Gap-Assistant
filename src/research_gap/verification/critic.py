@@ -14,10 +14,10 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 
 from ..acquisition.repository import AcquisitionRepository, stable_key
-from ..comparison.contracts import ComparisonInput, ComparisonSnapshot
+from ..comparison.contracts import FACTUAL_STATUSES, ComparisonInput, ComparisonSnapshot
 from ..contracts import CandidateRevision, Decision
 from ..gaps.brief import QUOTE_LADDER, build_brief
-from ..gaps.contracts import DecisionBrief
+from ..gaps.contracts import DecisionBrief, EvidenceRef
 from ..gaps.reasoner import structured_call
 from ..gaps.validator import UNIVERSAL_WORDING
 from ..understanding.strategy_contracts import StrategyModel, StrategySettings
@@ -83,7 +83,40 @@ def scoped_brief(snapshot: ComparisonSnapshot, data: ComparisonInput, idea: str,
     full = build_brief(snapshot, data, idea)
     cited = {evidence_id for revision in revisions for evidence_id in revision.evidence_ids}
     studies = {*examined, *critic_ids, *(item.study_id for item in full.evidence if cited & set(item.evidence_ids))}
-    return build_brief(snapshot, data, idea, tuple(sorted(studies))) if studies else full
+    brief = build_brief(snapshot, data, idea, tuple(sorted(studies))) if studies else full
+    return with_hidden_abstract(brief, snapshot, data)
+
+
+def with_hidden_abstract(brief: DecisionBrief, snapshot: ComparisonSnapshot, data: ComparisonInput) -> DecisionBrief:
+    """Engine 5 brief rule: a field with a verified claim also lists the field's resolved abstract
+    statements that no verified claim of the field quotes, as `abstract` tier. `gaps/brief.py` lists only
+    the claims of a factual cell (and Decision G keeps such statements out of abstract edges), but they
+    are still evidence of the corpus (EV-G), and the critic needs them to judge other gaps (EV-04):
+    checking one finding of a study must not hide its other findings. New aliases follow the existing
+    ones, so the existing numbering does not change."""
+    rows = {row.study_id: row for row in snapshot.matrix.rows}
+    quoted = {}
+    for item in brief.evidence:
+        quoted.setdefault((item.study_id, item.field), []).extend(item.quotes)
+    extra = []
+    for study in data.studies:
+        if study.study_id not in brief.titles or study.study_id not in rows:
+            continue
+        scored = {item.version_id for item in study.versions if "scored" in item.roles}
+        for item in sorted(study.observations, key=lambda entry: (entry.field, entry.version_id, entry.span.start)):
+            cell = rows[study.study_id].cells.get(item.field)
+            if (cell is None or cell.status not in FACTUAL_STATUSES or item.version_id not in scored
+                    or not item.span.resolved or item.span.kind != "abstract_span"):
+                continue
+            if any(item.span.quote in quote for quote in quoted.get((study.study_id, item.field), ())):
+                continue
+            extra.append(EvidenceRef(alias=f"E{len(brief.evidence) + len(extra) + 1}", study_id=study.study_id,
+                                     version_id=item.version_id, field=item.field, tier="abstract",
+                                     value=item.value, evidence_ids=(item.span.evidence_id,),
+                                     quotes=(item.span.quote,), location="abstract"))
+    if not extra:
+        return brief
+    return brief.model_copy(update={"evidence": (*brief.evidence, *extra)})
 
 
 def critic_payload(brief: DecisionBrief, revisions: list[CandidateRevision], quote_characters: int, *,

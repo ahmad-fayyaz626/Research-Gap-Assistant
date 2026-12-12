@@ -6,7 +6,7 @@
 
 | ID | Case | Expected |
 | --- | --- | --- |
-| T09-1 | **S1 end to end, 2 rounds** | The final outcomes match the S1 expected block (G1 reject verified, G2 retain, G3 → G3′ retain, G4 uncertain, G5 reject via N1) |
+| T09-1 | **S1 end to end, 2 rounds** | The final outcomes match the S1 expected block (G1 reject verified, G2 retain, G3 → G3′ retain, G4 uncertain, G5 reject via N1). The comparison covers the revision, outcome, tier, stop flag, reason codes and decisive studies of every gap. A verified citation quotes its passage cut at a fixed length, so the frozen sentence must be contained in it, and new studies are compared as sets. It also covers the per-round query counts, attempted studies, full texts, checks and early stops, plus 12 attempted, 33 slots left and 8 calls |
 | T09-2 | Calls per round and in total (S1) | Round 1 ≤ 8, round 2 ≤ 8, total ≤ 16. The totals equal `ledger.calls_used()` |
 | T09-3 | Stage order | Progress lines appear in order: plan, search, screen, acquire, index, rebuild, check, reassess (per round), then finish |
 | T09-4 | **Replay** of a finished job | 0 model calls, 0 provider calls, and identical JSON output |
@@ -14,10 +14,10 @@
 | T09-6 | Fast path not run | Exit 1, `{"error": "run the fast path first"}` |
 | T09-7 | Checks: 3 new full-text studies in a round | 2 checks, 2 calls each, counter-query studies first. A third check is never dispatched |
 | T09-8 | Budget left = 3 before checks | 1 check (2 calls), and 1 call is kept for the reassessment |
-| T09-9 | Total cap: a fake ledger already holds 15 Engine 5 calls | Only the reassessment (1 call) runs, then finalize. Never 17 |
-| T09-10 | Time cap: the fake clock passes `max_seconds` after round 1 | Round 2 is not opened. Finalize gives `uncertain` / `budget_exhausted` for the active gaps |
+| T09-9 | Total cap: a fake ledger already holds 15 Engine 5 calls | Only the reassessment (1 call) runs, then finalize. Never 17. *As tested:* `max_luna_calls=1`, which gives the same arithmetic (1 call left). Counting pre-existing rows of all three strategies is covered by EV-T03 (T03-6) |
+| T09-10 | Time cap: the fake clock passes `max_seconds` after round 1 | Round 2 is not opened. Finalize gives `uncertain` / `budget_exhausted` for the active gaps. G3′, refined in round 1's reassessment, is `refined_without_recheck` (EV-T08 rule 6). The status is `partial` |
 | T09-11 | Quota stop (a settled `provider_quota_or_rate_limit` row) | No further dispatch. Finalize |
-| T09-12 | `--rounds 1` | Only round 1. The active gaps end `uncertain` (`not_reached`) |
+| T09-12 | `--rounds 1` | Only round 1. The active gaps end `uncertain` (`not_reached`), and G3′ is `refined_without_recheck`. The stop reason is `rounds_limit` |
 | T09-13 | `--rounds 3` | Rejected by the parser |
 | T09-14 | Second concurrent invocation | `WorkerBusy`, exit 1 |
 | T09-15 | The `billing_mode` is not `included_plan` | Refused, as in the fast path |
@@ -42,4 +42,7 @@ T09-1 to T09-18 pass, `--help` works, and the full suite passes.
 
 | Date | Commit | Command | Result | Note |
 | --- | --- | --- | --- | --- |
-| | | | | |
+| 2026-12-12 | EV-T09 commit on `feature/engine-5` | `unittest discover -s tests/verification -t tests -p "test_workflow.py" -v` | 19 / 19 OK | T09-1 to T09-18, plus the brief rule test (a check must not hide a study's other abstract statements) |
+| 2026-12-12 | same | `python -m research_gap.verification --help` | Usage printed | `--rounds {1,2}` |
+| 2026-12-12 | same | `unittest discover -s tests/verification -t tests` | 138 OK | All Engine 5 tests after the brief rule and the ingest progress hook |
+| 2026-12-12 | same | `unittest discover -s tests -v` | `Ran 607 tests — OK (skipped=4)` (run together with EV-T10's 19 tests) | 569 + 19 new |

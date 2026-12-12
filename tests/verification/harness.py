@@ -61,11 +61,31 @@ class Engine5Job:
         self.clock = Clock()
         self.settings = field_settings(job_calls=30)
         self.server = PdfServer({**pool_pdfs(), **(pdfs or {})})
-        config = AcquisitionConfig(storage_root=directory / "sources", per_host_interval=0)
+        self._wire()
+
+    def _wire(self) -> None:
+        config = AcquisitionConfig(storage_root=self.directory / "sources", per_host_interval=0)
         self.acquisition = AcquisitionService(self.repo, config, PdfFetcher(
             config, transport=self.server.transport(), resolver=lambda *_: ("8.8.8.8",)))
         self.index = PassageIndex.persistent(self.repo, chunk_config("pinned-key"), PinnedEncoder(),
-                                             directory / "vectors")
+                                             self.directory / "vectors")
+
+    @classmethod
+    def reopen(cls, other: "Engine5Job") -> "Engine5Job":
+        """The same job, database and directories with fresh objects, as after a process restart."""
+        from research_gap.acquisition.repository import AcquisitionRepository
+        from research_gap.jobs.repository import JobRepository
+
+        self = cls.__new__(cls)
+        self.directory, self.scenario, self.job = other.directory, other.scenario, other.job
+        self.repo = AcquisitionRepository(JobRepository(other.job.database), other.job.ids)
+        self.critic_settings, self.settings = other.critic_settings, other.settings
+        self.ledger = VerificationLedger(self.repo, self.CRITIC_IDENTITY, self.critic_settings)
+        self.request = load_fast_path(self.repo).request
+        self.clock = Clock(other.clock.now)
+        self.server = PdfServer(dict(other.server.pages))
+        self._wire()
+        return self
 
     # --- search ----------------------------------------------------------------------------------------
     def plan_queries(self, round_index=0, gaps=None, script=None) -> tuple[CriticQuery, ...]:

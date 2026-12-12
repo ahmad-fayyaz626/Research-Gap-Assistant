@@ -90,6 +90,7 @@ Creating revisions and choosing which ones stay active (EV-T08). Running the rou
 - `scoped_brief(snapshot, data, idea, revisions, examined=(), critic_ids=())` limits the brief to the examined studies, the studies of the revisions' cited evidence, and the critic studies (EV-G).
   - `critic_payload` sends the idea, the numbered revisions with their cited aliases, and per study a label `S<n>`, the title, the aliased evidence and the unknown fields. No study, document, revision, gap, evidence, corpus or snapshot identifier is sent (T07-20).
   - Quotes are shortened along `QUOTE_LADDER` (400, 250, 150) only when the request would not fit. Every alias is kept.
+  - Added in EV-T09: `with_hidden_abstract` also lists, for a field with a verified claim, the field's resolved abstract statements that no verified claim quotes, as `abstract` tier and with new aliases after the existing ones (spec EV-G). The S1 trace needs this: after N1's full-text check verifies its energy finding, G5 is still rejected on N1's abstract `42 kB` statement.
 - `validate_items(...) -> (judgements, rejected)` applies rules 1 to 10 in order. It also enforces these:
   - An item for an unknown revision number, or a repeated item, is dropped (`unknown_revision`, `duplicate_item`).
   - A model-given `uncertain` has no reason code, as `engine5-critic-v1` S1 and S7 expect.
