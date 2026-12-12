@@ -49,7 +49,7 @@ Full requirements: [decision-first spec](specs/platform/decision-first/spec.md) 
 | Engine 3 Comparison | Done; RC-T07 layer 4 (real-data audit) is still open | [003](specs/003-research-comparison/spec.md) |
 | Engine 4 Gap discovery | Done on the fast path | [004](specs/004-gap-discovery/spec.md) |
 | Decision-first fast path | DF-T0..DF-T9 done; DF-T11 proposed | [decision-first](specs/platform/decision-first/tasks.md) |
-| Engine 5 Evidence verification | Built on branch `feature/engine-5` (EV-T00..EV-T10, 2026-12-12) and tested offline. EV-V01..EV-V05 pass on `engine5-critic-v1` and `edge-latency-v1`. The live probe EV-T11 is pending owner approval | [005](specs/005-evidence-verification/spec.md), [tasks](specs/005-evidence-verification/tasks.md) |
+| Engine 5 Evidence verification | Built on branch `feature/engine-5` (EV-T00..EV-T11, 2026-12-12). EV-V01..EV-V05 pass offline. Live: 7 runs, at most 12 calls and 356 s, EV-C fixed unchanged. Limitations in its verification.md | [005](specs/005-evidence-verification/spec.md), [tasks](specs/005-evidence-verification/tasks.md) |
 | Workflow orchestration, backend API, frontend, evaluation | Not started; specs are ready | [platform](specs/platform/README.md) |
 
 ---
@@ -246,7 +246,7 @@ Read the **decision-first amendment** at the top of the [Engine 5 spec](specs/00
 
 - Engine 5 is an **opt-in command** run after the fast path (for example `python -m research_gap.verification`). The verdict never waits for it.
 - Its input is the stored `GapDiscoveryResult`: the first `CandidateRevision`s with their `GapMetadata`, the `corpus_id` and `final_snapshot_id`.
-- The budget is at most 16 Luna calls and about 8 minutes for 2 rounds (8 calls per round, EV-I). The numbers stay provisional, in `VerificationLimits`, until the live probe in **EV-T11** fixes them. A critic round must exist before it can be measured, so the probe moved from EV-T00 to the end.
+- The budget is at most 16 Luna calls and about 8 minutes for 2 rounds (8 calls per round, EV-I). The live probe and stability runs (**EV-T11**, 2026-12-12) fixed them unchanged: at most 6 calls a round and 12 a run were used, in 115–356 s.
 - Before coding, read the [planning review](specs/005-evidence-verification/spec.md#planning-review-2026-12-12). Findings F1–F7 show where the shortlist-only readers, the per-strategy ledger and the study IDs would break Engine 5. Rules EV-G–EV-N say how to handle them. Every task has a folder under `specs/005-evidence-verification/tasks/` with `task.md` and `evaluation.md`.
 - It reuses fast-path parts (providers, sentence screening, selective full text, indexer, on-demand reader, Engine 3 rebuild). Do not build new ones.
 - 20 study slots remain (45 − 25), exactly 2 rounds of 10.

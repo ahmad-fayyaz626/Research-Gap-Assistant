@@ -1,6 +1,6 @@
 # EV-T11 · Live probe and fixing EV-C
 
-**Depends on:** EV-T10, **owner approval for live calls** · **Requirements:** EV-C (fix the numbers), EV-A, EV-08 (real outages) · **Status:** Not started
+**Depends on:** EV-T10, **owner approval for live calls** · **Requirements:** EV-C (fix the numbers), EV-A, EV-08 (real outages) · **Status:** Done (2026-12-12)
 
 ## Goal
 
@@ -40,7 +40,12 @@ The controlled experiment (Milestone 9), and the orchestration `--full` mode.
 
 ## Done when
 
-- [ ] The probe and the 6 stability runs are recorded.
-- [ ] EV-C is fixed and dated.
-- [ ] The audit is recorded.
-- [ ] Every Milestone 7 checklist item in `verification.md` is ticked or carries a written limitation.
+- [x] The probe and the 6 stability runs are recorded.
+- [x] EV-C is fixed and dated.
+- [x] The audit is recorded.
+- [x] Every Milestone 7 checklist item in `verification.md` is ticked or carries a written limitation.
+
+**As built.**
+- The stability runs used copies of the DF-T9 jobs of ideas 2, 4 and 5, which had the stable verdicts. Their fast-path results are therefore the recorded ones, and the originals were not touched.
+- The probe found 3 defects, fixed spec-first before the stability runs (T03-12, T06-15, T07-21/22, T09-19).
+- EV-C is kept: at most 6 calls a round and 12 a run, 356 s at most. The audit was an AI self-review of 5 decisions in 3 runs, with 1 not supported. That case is recorded as a limitation for an owner decision.

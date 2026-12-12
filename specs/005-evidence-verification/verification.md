@@ -1,6 +1,6 @@
 # Engine 5 — verification and handoff
 
-**Status (2026-12-12):** EV-T00 to EV-T10 are done and tested offline. EV-V01 to EV-V05 pass on the frozen fixtures. EV-T11 (live probe, fixing EV-C) has not started and needs the owner's approval for live calls. The planning baseline on `feature/engine-5` (code identical to `70d4692`) was `Ran 450 tests in 216.287s — OK (skipped=4)`. The offline suite after EV-T10 is `Ran 607 tests in 519.984s — OK (skipped=4)`.
+**Status (2026-12-12):** EV-T00 to EV-T10 are done and tested offline. EV-V01 to EV-V05 pass on the frozen fixtures. EV-T11 (live probe and 6 stability runs, owner approved) is done: EV-C is fixed unchanged. The probe found 3 defects, each fixed spec-first before the stability runs. The planning baseline on `feature/engine-5` (code identical to `70d4692`) was `Ran 450 tests in 216.287s — OK (skipped=4)`. The offline suite after EV-T10 was `Ran 607 tests in 519.984s — OK (skipped=4)`. After the EV-T11 fixes (`4e187b3`) it is `Ran 613 tests in 339.110s — OK (skipped=4)`.
 
 ## How Engine 5 works
 
@@ -32,7 +32,7 @@ Each task records its own results in its `evaluation.md`. This file collects the
 | EV-T08 | [reconciler](tasks/EV-T08-reconciler/evaluation.md) | Done 2026-12-12 (18 tests) |
 | EV-T09 | [workflow and CLI](tasks/EV-T09-workflow/evaluation.md) | Done 2026-12-12 (19 tests) |
 | EV-T10 | [acceptance and replay](tasks/EV-T10-acceptance/evaluation.md) | Done 2026-12-12 (19 tests) |
-| EV-T11 | [live](tasks/EV-T11-live/evaluation.md) | Not started |
+| EV-T11 | [live](tasks/EV-T11-live/evaluation.md) | Done 2026-12-12 (1 probe + 6 stability runs; 3 fixes with 6 new tests) |
 
 ## Milestone checks
 
@@ -43,7 +43,7 @@ Each task records its own results in its `evaluation.md`. This file collects the
 | EV-V03 · Cross-candidate reassessment | Evidence found for one gap changes another gap's verdict | EV-03, EV-04 | T08-4, T10-V03 | **Pass** offline 2026-12-12. G5's own counter query found nothing new (`no_new_hits`). N1, found by G1's counter query, rejects G5 |
 | EV-V04 · Global limits and early stop | No round 2 searches for resolved gaps. Existing studies use 0 slots. 2 rounds, 10 per round and 45 in total hold strictly | EV-01, EV-02, EV-07 | T05-9…12, T08-5, T10-V04 | **Pass** offline 2026-12-12. Round 2 queries only for G3′ and G4. S3: 3 existing copies, 1 ambiguous new study (X) and 5 attempted. S4: 25 + 10 + 10 = 45, 0 slots left, 2 rounds |
 | EV-V05 · Outage honesty and crash replay | A total outage gives no `retain`. Resuming after a crash at each point (P1–P11) duplicates nothing | EV-08, EV-09 | T05-6, T07-7, T10-P1…P11, T10-V05 | **Pass** offline 2026-12-12. S5: all `uncertain`, G2 `retain_without_counter_search`, every source `failed`, status `partial`, 4 calls. P1–P11: no duplicate rows, ≤ uninterrupted + 1 calls, ≤ 16. A crash on the last allowed call ends that stage honestly incomplete (P6 at the default cap, P8). See EV-T10 |
-| EV-C · Budget fixed | Live probe and stability runs measured; numbers fixed | EV-C | EV-T11 | — |
+| EV-C · Budget fixed | Live probe and stability runs measured; numbers fixed | EV-C | EV-T11 | **Fixed unchanged** 2026-12-12. At most 6 calls a round and 12 a run. 115–356 s. Zero-call identical replay in 7 of 7 runs |
 
 ## Report decisions and coverage separately
 
@@ -65,8 +65,52 @@ $env:PYTHONPATH = (Resolve-Path src).Path
 
 ## Record before merging
 
-- [ ] Tested commit, commands and pass and fail counts are recorded here.
+- [x] Tested commit, commands and pass and fail counts are recorded here (offline: `4e187b3`, 613 OK, 4 skipped; live: see below).
 - [x] Every emitted `CandidateRevision` and `Decision` passes `contracts.py`, and every evidence ID resolves in its corpus (T10-A1, offline: S1, S3, S4, S5 and S6).
 - [x] The `--fixture`, `--discover` and fast-path replays are unchanged (T04-15, T10-A2, T09-16; offline).
-- [ ] The demo path is traced end to end: cited passage → counter search → final critic decision on `final_corpus_id`.
-- [ ] Remaining limitations are recorded before Milestone 7 is closed.
+- [x] The demo path is traced end to end: cited passage → counter search → final critic decision on `final_corpus_id`. In live run 2a: PaperQA's verified limitation (`arxiv:2312.07559v2`, p. 9), then the counter query "scientific question answering source reliability assessment answer accuracy calibration" (10 new studies), then `retain` (verified) on the round-1 corpus. It replays with 0 calls.
+- [x] Remaining limitations are recorded before Milestone 7 is closed (below).
+
+## Live runs (EV-T11, 2026-12-12, owner approved)
+
+These are live-provider demonstrations, not experimental results. Full table: [EV-T11 evaluation](tasks/EV-T11-live/evaluation.md).
+
+```powershell
+$env:PYTHONPATH = (Resolve-Path src).Path
+# probe: submit, then worker --discover --once, then research_gap.gaps, then:
+.\.venv\Scripts\python -m research_gap.verification --database "$D/jobs.sqlite3" --session-id <s> --job-id <j> `
+  --storage "$D/sources" --vector-path "$D/vectors" > "$D/logs/verify.json" 2> "$D/logs/verify.log"
+# run the same command again: replay (0 calls, identical JSON)
+```
+
+- **Runs.**
+  - 1 probe: a new job on idea 4, Engine 5 at `ec7c6d2`.
+  - 6 stability runs: copies of the DF-T9 jobs of ideas 2, 4 and 5, runs a and b, at `4e187b3`.
+- **Budget.**
+  - At most 6 calls a round and 12 a run, against 8 and 16.
+  - Wall time 115–356 s, median 270 s.
+  - 45 attempted studies in 4 runs, 44 in 1. Never more than 10 new studies a round.
+  - The replay was identical with 0 calls in 7 of 7 runs.
+- **Outcomes.**
+  - 14 final decisions: 11 `retain` (8 verified), 1 `reject` and 2 `uncertain`.
+  - Ideas 2 and 4 gave the same outcomes in runs a and b. Idea 5's fast path gave 1 gap in a and 3 in b.
+- **Coverage.**
+  - The probe's arXiv search was `partial`, then `failed` (timeout, 429), so its status is `partial`.
+  - Every stability run had complete coverage.
+- **Defects found and fixed (spec, then test, then code):**
+  - The loader refused every live job: T03-12, `ec7c6d2`.
+  - Partially parsed full texts went unreported: T06-15.
+  - A 20-study brief could not fit the context: T07-21, T07-22 and T09-19, `4e187b3`. The fix's study omission was used live in 4 round-2 reassessments, and each was answered.
+- **Audit (AI self-review, not an independent human review).**
+  - 5 decisions in 3 runs. All 5 citations resolve to the exact version, location and offsets.
+  - 4 of the 5 are supported by their quotes. The probe's `reject` is not: the quotes describe the basis study but do not settle the gap, and the critic's own reason says so.
+
+## Remaining limitations (Milestone 7)
+
+- **Semantic support is not checked by rule.** EV-05 validates identity, tier, corpus and search rules, not that quotes settle a `reject`/`retain` (probe audit). Proposed for an owner decision: a DF-T8-style judgement of decisive evidence, or refusing a `reject` that cites only the gap's own basis study.
+- **The round checks verified nothing live.** 23 checks gave 0 verified, all `unresolved` or `evidence_found_unverified`, and they use 2 calls a round. The verified tiers come from the fast path's limitation reads.
+- **Most retains restate a reported limitation.** A retain means the counter search (10–20 new studies) found nothing against it. That is search-bounded, not proof of absence.
+- **Study omission.** A large round-2 brief leaves out the earlier round's studies (`brief_truncated`). Those studies were judged in round 1, but a round-2 decision does not see them.
+- **Small sample.** 3 ideas × 2 runs plus 1 probe, on the included Luna route only. Live results vary with provider results; never report them as an experiment.
+- **arXiv rate limits** made the probe's coverage partial. It is reported, never hidden.
+
