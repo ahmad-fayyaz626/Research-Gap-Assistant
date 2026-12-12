@@ -11,7 +11,7 @@ from the model.
 import json
 import re
 from collections.abc import Callable, Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from ..acquisition.repository import AcquisitionRepository, stable_key
 from ..comparison.contracts import FACTUAL_STATUSES, ComparisonInput, ComparisonSnapshot
@@ -68,6 +68,7 @@ class CriticRound:
     output_tokens: int = 0
     seconds: float = 0.0
     quote_characters: int | None = None
+    omitted: tuple[str, ...] = ()        # studies left out of the request to fit the context (T07-21)
 
     def by_revision(self) -> dict[str, Judgement]:
         return {item.revision.id: item for item in self.judgements}
@@ -119,8 +120,12 @@ def with_hidden_abstract(brief: DecisionBrief, snapshot: ComparisonSnapshot, dat
     return brief.model_copy(update={"evidence": (*brief.evidence, *extra)})
 
 
+OMITTED_NOTE = ("Studies of the corpus left out of this request to fit the model context. Their absence here is "
+                "not absence of evidence.")
+
+
 def critic_payload(brief: DecisionBrief, revisions: list[CandidateRevision], quote_characters: int, *,
-                   context: dict | None = None) -> dict:
+                   context: dict | None = None, omitted: int = 0) -> dict:
     """What the model receives: the idea, the numbered revisions with the aliases of their cited evidence,
     and per study a short label, the title and the aliased evidence. No raw identifier is sent."""
     labels = {study_id: f"S{number}" for number, study_id in enumerate(brief.titles, 1)}
@@ -137,18 +142,55 @@ def critic_payload(brief: DecisionBrief, revisions: list[CandidateRevision], quo
                              for item in brief.evidence if item.study_id == study_id],
                 "unknown_fields": list(brief.unknown_fields.get(study_id, ()))}
                for study_id, title in brief.titles.items()]
-    return {"idea": brief.idea, "revisions": numbered, "studies": studies}
+    payload = {"idea": brief.idea, "revisions": numbered, "studies": studies}
+    if omitted:
+        payload["omitted_studies"] = {"count": omitted, "note": OMITTED_NOTE}
+    return payload
+
+
+def _fits(evidence, model, settings, stage) -> bool:
+    size = model.input_size(build_payload(settings, INSTRUCTIONS[stage], evidence, SCHEMAS[stage]))
+    return size + settings.output_tokens <= settings.context_tokens
+
+
+def restricted(brief: DecisionBrief, studies: Iterable[str]) -> DecisionBrief:
+    """The brief with only `studies`, in the brief's own order; aliases are kept as they are."""
+    keep = set(studies)
+    return brief.model_copy(update={
+        "titles": {study: title for study, title in brief.titles.items() if study in keep},
+        "evidence": tuple(item for item in brief.evidence if item.study_id in keep),
+        "unknown_fields": {study: fields for study, fields in brief.unknown_fields.items() if study in keep}})
 
 
 def fitted_payload(brief, revisions, model, settings, stage, context=None) -> tuple[dict, int]:
     """The payload with the longest quote cut whose request fits the context (QUOTE_LADDER). Every alias is
     kept. If none fits, the shortest is returned and `structured_call` refuses it as `context_limit`."""
+    evidence, limit, _, _ = fitted_request(brief, revisions, model, settings, stage, context)
+    return evidence, limit
+
+
+def fitted_request(brief, revisions, model, settings, stage, context=None, priority=None):
+    """`fitted_payload`, plus a last rung when `priority` (study IDs, keep first) is given: at the shortest
+    cut, whole studies are left out from the end of the order until the request fits. Studies whose
+    evidence a revision cites come first and are never left out. Returns the payload, the quote cut, the
+    brief the model sees and the left-out studies (in priority order)."""
     for limit in QUOTE_LADDER:
         evidence = critic_payload(brief, revisions, limit, context=context)
-        size = model.input_size(build_payload(settings, INSTRUCTIONS[stage], evidence, SCHEMAS[stage]))
-        if size + settings.output_tokens <= settings.context_tokens:
-            return evidence, limit
-    return evidence, QUOTE_LADDER[-1]
+        if _fits(evidence, model, settings, stage):
+            return evidence, limit, brief, ()
+    limit = QUOTE_LADDER[-1]
+    if priority is None:
+        return evidence, limit, brief, ()
+    cited = {evidence_id for revision in revisions for evidence_id in revision.evidence_ids}
+    pinned = [study for study in brief.titles if any(cited & set(item.evidence_ids) for item in brief.evidence
+                                                     if item.study_id == study)]
+    order = list(dict.fromkeys([*pinned, *(study for study in priority if study in brief.titles), *brief.titles]))
+    for keep in range(len(order) - 1, len(pinned) - 1, -1):
+        reduced = restricted(brief, order[:keep])
+        candidate = critic_payload(reduced, revisions, limit, context=context, omitted=len(order) - keep)
+        if _fits(candidate, model, settings, stage):
+            return candidate, limit, reduced, tuple(order[keep:])
+    return evidence, limit, brief, ()
 
 
 # --- the validator ---------------------------------------------------------------------------------
@@ -287,9 +329,11 @@ def run_critic(repo: AcquisitionRepository, model: StrategyModel, settings: Stra
                round_number: int, revisions: list[CandidateRevision], snapshot: ComparisonSnapshot,
                data: ComparisonInput, brief: DecisionBrief, max_calls: int, counter_searched: Iterable[str] = (),
                context: dict | None = None,
-               documents: Callable[[str], Iterable[str]] | None = None) -> CriticRound:
+               documents: Callable[[str], Iterable[str]] | None = None,
+               priority: Iterable[str] | None = None) -> CriticRound:
     """One critic call over at most 5 revisions. `max_calls` is what the round and the 16-call cap still
-    allow. A settled reply replays without a call even when no call is left."""
+    allow. A settled reply replays without a call even when no call is left. With `priority`, a brief too
+    large for the context leaves out its lowest-priority studies (`fitted_request`)."""
     if len(revisions) > MAX_REVISIONS_PER_CALL:
         raise ValueError("a critic call takes at most 5 revisions")
     if (snapshot.session_id, snapshot.job_id, snapshot.corpus_id) != (*repo.scope, data.corpus_id):
@@ -297,7 +341,8 @@ def run_critic(repo: AcquisitionRepository, model: StrategyModel, settings: Stra
     if not revisions:
         return CriticRound(stage, round_number, ())
     document = f"@verification:{stage}:r{round_number}"
-    evidence, limit = fitted_payload(brief, revisions, model, settings, stage, context)
+    evidence, limit, brief, omitted = fitted_request(brief, revisions, model, settings, stage, context,
+                                                     None if priority is None else tuple(priority))
     payload = build_payload(settings, INSTRUCTIONS[stage], evidence, SCHEMAS[stage])
     operation = f"{stage}:" + stable_key(str(payload))
     attempts = 1 if _settled(repo, document, operation) else max(0, min(1 + settings.retries, max_calls))
@@ -310,13 +355,21 @@ def run_critic(repo: AcquisitionRepository, model: StrategyModel, settings: Stra
                                                      ["critic_unavailable", error],
                                                      f"The critic call gave no usable reply ({error})."))
                       for revision in revisions]
-        return CriticRound(stage, round_number, tuple(judgements), (), error, outcome.calls, outcome.input_tokens,
-                           outcome.output_tokens, outcome.seconds, limit)
+        return CriticRound(stage, round_number, _truncated(judgements, omitted), (), error, outcome.calls,
+                           outcome.input_tokens, outcome.output_tokens, outcome.seconds, limit, omitted)
     judgements, rejected = validate_items(outcome.reply.items, stage=stage, round_number=round_number,
                                           revisions=revisions, brief=brief, data=data,
                                           counter_searched=counter_searched, documents=documents)
-    return CriticRound(stage, round_number, tuple(judgements), tuple(rejected), None, outcome.calls,
-                       outcome.input_tokens, outcome.output_tokens, outcome.seconds, limit)
+    return CriticRound(stage, round_number, _truncated(judgements, omitted), tuple(rejected), None, outcome.calls,
+                       outcome.input_tokens, outcome.output_tokens, outcome.seconds, limit, omitted)
+
+
+def _truncated(judgements, omitted) -> tuple[Judgement, ...]:
+    """Mark every judgement of a call that did not see the whole brief (`brief_truncated`)."""
+    if not omitted:
+        return tuple(judgements)
+    return tuple(replace(item, decision=item.decision.model_copy(update={
+        "reason_codes": (*item.decision.reason_codes, "brief_truncated")})) for item in judgements)
 
 
 def corpus_documents(repo: AcquisitionRepository) -> Callable[[str], frozenset]:

@@ -71,3 +71,4 @@ The checks (EV-T09). Re-reading old abstract-only studies (needs the `source_doc
   - The corpus after a round is the corpus of every committed document of the job. `run_studies` is called without an exclusion.
   - `full_text` lists only parsed full texts. `analysed` lists admitted studies with an `abstract_stated` or factual cell in the new snapshot.
 - The test harness (`tests/verification/harness.py`) indexes new documents under the job's own index key (`PinnedEncoder`), so Engine 3 sees them.
+- **Fixed after the live probe (EV-T11, 2026-12-12).** `IngestRound.full_text` (reported as `RoundOutcome.full_text_studies`) counted only `parsing == "parsed"`. In the probe, all 4 full texts parsed `partial`, so the round reported 0 full texts while its checks read 2 of them. It now uses `readable_full_text`: `full_text` availability with `parsed` or `partial` parsing, the rule `gaps/decide.py full_text_version` applies (T06-15).

@@ -150,6 +150,8 @@ class RoundOutcome(Contract):
     snapshot_id_after: Text
     checks: tuple[VerificationCheck, ...] = ()
     early_stopped_gap_ids: tuple[Text, ...] = ()
+    # Studies left out of a critic request to fit the model context, per stage (T07-21; empty when it fit).
+    critic_omitted: dict[Literal["plan", "reassess"], tuple[Text, ...]] = Field(default_factory=dict)
     calls: int = Field(default=0, ge=0)
     seconds: float = Field(default=0, ge=0)
 

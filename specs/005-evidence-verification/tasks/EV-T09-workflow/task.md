@@ -102,3 +102,5 @@ The interruption matrix and the formal acceptance run (EV-T10). Live runs (EV-T1
   - `--rounds` accepts 1 or 2.
   - The whole run holds `run_slot(database)`, a separate `<db>.verification-lock`, because `worker_slot` is not re-entrant and each stage write takes it briefly. A second run gets `WorkerBusy`, and the CLI exits 1.
   - `__main__` reads no credential itself. The adapters read them from the environment, and nothing prints them.
+
+- **Added after the live probe (EV-T11, 2026-12-12).** Both critic calls pass a priority order: the newest round's critic studies by rank, then the gaps' examined studies, then earlier rounds' critic studies. Cited studies always come first, inside `run_critic`. In the reassessment the newest round's studies are the ones not yet judged. The left-out studies are stored in `RoundOutcome.critic_omitted` (`{stage: study IDs}`, empty by default, so stored outcomes still load) and appear as `omitted` in the progress line (T09-19).

@@ -24,6 +24,7 @@
 | T09-16 | The fast-path results after Engine 5 | The stored `DecisionResult` and `GapDiscoveryResult` are byte-identical to before (EV-N) |
 | T09-17 | Engine 3 snapshot of the final corpus | It contains the new studies. Every final decision's evidence IDs resolve in it |
 | T09-18 | Nothing secret in the output | The CLI output and progress lines contain no key values and no `.env` content |
+| T09-19 | Critic calls in a round whose brief cannot fit (found live in EV-T11) | The workflow passes the priority order: cited studies (always kept), then the newest round's critic studies by rank, then the gaps' examined studies, then earlier rounds' critic studies. The left-out studies are reported per stage in `RoundOutcome.critic_omitted` and in the `plan`/`reassess` progress lines |
 
 ## Commands
 
@@ -36,7 +37,7 @@ $env:PYTHONPATH = (Resolve-Path src).Path
 
 ## Pass rule
 
-T09-1 to T09-18 pass, `--help` works, and the full suite passes.
+T09-1 to T09-19 pass, `--help` works, and the full suite passes.
 
 ## Results
 
@@ -46,3 +47,4 @@ T09-1 to T09-18 pass, `--help` works, and the full suite passes.
 | 2026-12-12 | same | `python -m research_gap.verification --help` | Usage printed | `--rounds {1,2}` |
 | 2026-12-12 | same | `unittest discover -s tests/verification -t tests` | 138 OK | All Engine 5 tests after the brief rule and the ingest progress hook |
 | 2026-12-12 | same | `unittest discover -s tests -v` | `Ran 607 tests — OK (skipped=4)` (run together with EV-T10's 19 tests) | 569 + 19 new |
+| 2026-12-12 | EV-T11 fixes on `feature/engine-5` | `unittest discover -s tests/verification -t tests -p "test_workflow.py" -v` | 21 / 21 OK; full suite `Ran 613 tests — OK (skipped=4)` | T09-19 (2 tests) added after the live probe |

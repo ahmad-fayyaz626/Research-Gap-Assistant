@@ -4,6 +4,7 @@ import io
 import json
 import os
 from contextlib import contextmanager, redirect_stderr, redirect_stdout
+from dataclasses import replace
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase, mock
@@ -13,6 +14,7 @@ from research_gap.jobs.worker import worker_slot
 from research_gap.understanding.preliminary import critic_studies
 from research_gap.understanding.strategy_contracts import InferenceReply
 from research_gap.verification import __main__ as cli
+from research_gap.verification import workflow
 from research_gap.verification.contracts import VerificationLimits
 from research_gap.verification.store import load_fast_path
 from research_gap.verification.workflow import run_slot, run_verification
@@ -214,6 +216,53 @@ class Case(TestCase):
         label = self.e5.label(study_id)
         return label.removeprefix("openalex:W-e5-")
 
+
+class BriefFitTests(Case):
+    """T09-19: the priority order of the critic calls and the report of left-out studies."""
+
+    def test_priority_is_newest_round_then_examined_then_older_rounds(self):  # T09-19
+        calls = []
+        real = workflow.run_critic
+
+        def recording(*args, **options):
+            calls.append((options["stage"], options["round_number"], tuple(options["priority"])))
+            return real(*args, **options)
+        with mock.patch.object(workflow, "run_critic", recording):
+            result, lines, _ = run(self.e5)
+        examined = sorted({study for bundle in load_fast_path(self.e5.repo).gaps.candidates
+                           for study in bundle.metadata.examined_study_ids})
+        first = [study.id for study in critic_studies(self.e5.repo, before=2)]
+        second = [study.id for study in critic_studies(self.e5.repo) if study.id not in first]
+        self.assertTrue(first and second)
+        orders = {(stage, number): priority for stage, number, priority in calls}
+
+        def own(priority):          # the examined studies of the call's active gaps, sorted
+            part = [study for study in priority if study not in {*first, *second}]
+            self.assertTrue(set(part) <= set(examined))
+            self.assertEqual(part, sorted(part))
+            return part
+        self.assertEqual(orders[("plan", 1)], (*own(orders[("plan", 1)]),))
+        self.assertEqual(orders[("reassess", 1)], (*first, *own(orders[("reassess", 1)])))
+        self.assertEqual(orders[("plan", 2)], (*first, *own(orders[("plan", 2)])))
+        self.assertEqual(orders[("reassess", 2)], (*second, *own(orders[("reassess", 2)]), *first))
+        # S1 fits: nothing is left out, so nothing is reported.
+        self.assertEqual([item.critic_omitted for item in result.rounds], [{}, {}])
+        self.assertEqual({detail["omitted"] for stage, detail in lines if stage in {"plan", "reassess"}}, {0})
+
+    def test_left_out_studies_are_reported_per_stage(self):  # T09-19
+        real = workflow.run_critic
+
+        def truncating(*args, **options):
+            result = real(*args, **options)
+            if options["stage"] == "reassess" and options["round_number"] == 1:
+                return replace(result, omitted=("study-left-out",))
+            return result
+        with mock.patch.object(workflow, "run_critic", truncating):
+            result, lines, _ = run(self.e5)
+        self.assertEqual(result.rounds[0].critic_omitted, {"reassess": ("study-left-out",)})
+        self.assertEqual(result.rounds[1].critic_omitted, {})
+        reassess = [detail for stage, detail in lines if stage == "reassess"]
+        self.assertEqual([detail["omitted"] for detail in reassess], [1, 0])
 
 class CheckTests(Case):
     def test_two_checks_counter_first(self):  # T09-7

@@ -86,6 +86,20 @@ def _data(repo, corpus_id: str, index_config_key: str):
         return load_comparison_input(repo, corpus_id=corpus_id, index_config_key=index_config_key)
 
 
+def critic_priority(repo, round_number: int, examined) -> tuple[str, ...]:
+    """Keep-first study order for a critic call in `round_number` (T09-19): the newest round's critic
+    studies by rank (in the reassessment, the ones not yet judged), then the gaps' examined studies, then
+    earlier rounds' critic studies, newest round first. `run_critic` puts cited studies before all."""
+    groups = []
+    for number in range(round_number, 0, -1):
+        earlier = {study.id for study in critic_studies(repo, before=number)}
+        group = [study.id for study in critic_studies(repo, before=number + 1) if study.id not in earlier]
+        if group:
+            groups.append(group)
+    newest, older = (groups[0], groups[1:]) if groups else ([], [])
+    return tuple(dict.fromkeys([*newest, *sorted(examined), *(study for group in older for study in group)]))
+
+
 def check_list(search: SearchRound, data, revisions: dict, limit: int) -> list[VerificationCheck]:
     """New studies of the round with indexed full text: counter-query studies first, then the selection
     order. The question is that of the revision whose query found the study; the field is `findings` for
@@ -166,10 +180,11 @@ def run_verification(*, repo: AcquisitionRepository, model: StrategyModel, setti
         ledger.record_stage(stage, round_number, seconds)
         progress(stage, {"round": round_number, **detail, "seconds": round(seconds, 3)})
 
-    def brief_for(revisions):
+    def brief_for(revisions, round_number):
         studies = {study for revision in revisions for study in examined.get(revision.gap_id, ())}
-        return scoped_brief(snapshot, data, fast.idea, revisions, examined=studies,
-                            critic_ids=[study.id for study in critic_studies(repo)])
+        brief = scoped_brief(snapshot, data, fast.idea, revisions, examined=studies,
+                             critic_ids=[study.id for study in critic_studies(repo)])
+        return dict(brief=brief, priority=critic_priority(repo, round_number, studies))
 
     def searched() -> set[str]:
         return {revision for revision, value in reconciler.state.searched.items() if value}
@@ -212,12 +227,12 @@ def run_verification(*, repo: AcquisitionRepository, model: StrategyModel, setti
             started = monotonic()
             active = reconciler.state.active_revisions()
             plan = run_critic(repo, model, settings, stage="plan", round_number=round_number, revisions=active,
-                              snapshot=snapshot, data=data, brief=brief_for(active),
+                              snapshot=snapshot, data=data, **brief_for(active, round_number),
                               max_calls=max(0, round_left() - 1), counter_searched=searched(), documents=documents)
             critic_failed |= plan.error is not None
             queries = reconciler.apply_plan(round_number, plan)
             report("plan", round_number, monotonic() - started, calls=plan.calls, queries=len(queries),
-                   error=plan.error)
+                   error=plan.error, omitted=len(plan.omitted))
 
             # 2. search (provider calls only)
             gate()
@@ -276,11 +291,12 @@ def run_verification(*, repo: AcquisitionRepository, model: StrategyModel, setti
             started = monotonic()
             active = reconciler.state.active_revisions()
             reassess = run_critic(repo, model, settings, stage="reassess", round_number=round_number,
-                                  revisions=active, snapshot=snapshot, data=data, brief=brief_for(active),
+                                  revisions=active, snapshot=snapshot, data=data, **brief_for(active, round_number),
                                   max_calls=round_left(), counter_searched=searched(), documents=documents)
             critic_failed |= reassess.error is not None
             reconciler.apply_reassess(round_number, reassess)
-            report("reassess", round_number, monotonic() - started, calls=reassess.calls, error=reassess.error)
+            report("reassess", round_number, monotonic() - started, calls=reassess.calls, error=reassess.error,
+                   omitted=len(reassess.omitted))
         except Stop as stop:
             stop_reason = stop.reason
             break
@@ -292,6 +308,7 @@ def run_verification(*, repo: AcquisitionRepository, model: StrategyModel, setti
             new_studies_analyzed=len(ingested.round.analysed), full_text_studies=ingested.round.full_text,
             corpus_id_before=corpus_before, corpus_id_after=data.corpus_id, snapshot_id_after=snapshot.snapshot_id,
             checks=tuple(checks), early_stopped_gap_ids=reconciler.state.stopped_in(round_number),
+            critic_omitted={call.stage: call.omitted for call in (plan, reassess) if call.omitted},
             calls=ledger.calls_used() - calls_before,
             seconds=round(sum(item["seconds"] for item in ledger.entries(
                 DOCUMENT, f"{ELAPSED}{round_number}:").values()), 3))

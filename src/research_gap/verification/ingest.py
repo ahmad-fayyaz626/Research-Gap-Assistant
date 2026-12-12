@@ -55,6 +55,11 @@ class Ingested:
     data: object
 
 
+def readable_full_text(document) -> bool:
+    """A full text the on-demand reader can read: the rule of `gaps/decide.py full_text_version`."""
+    return document.availability == "full_text" and document.parsing in {"parsed", "partial"}
+
+
 def full_text_order(search: SearchRound, limit: int) -> tuple[str, ...]:
     """Studies with an open PDF location, counter-query studies first, then in selection order."""
     countered = [study for study in search.selected
@@ -124,8 +129,7 @@ def ingest_round(*, repo: AcquisitionRepository, round_number: int, search: Sear
         unscreened={paper.study_id: paper.reason or paper.status for paper in screening.papers
                     if paper.status != "screened"},
         admitted=admitted, cap_reached=batch.cap_reached, tried=tries,
-        full_text=tuple(outcome.study_id for outcome in batch.outcomes
-                        if outcome.document.availability == "full_text" and outcome.document.parsing == "parsed"),
+        full_text=tuple(outcome.study_id for outcome in batch.outcomes if readable_full_text(outcome.document)),
         indexed=tuple(status.study_id for status in statuses if status.status == "indexed"),
         attempted_studies=batch.attempted_studies, analysed=analysed, corpus_id_before=corpus_before,
         corpus_id_after=corpus_after, snapshot_id=snapshot.snapshot_id, screen_calls=screening.usage.calls,

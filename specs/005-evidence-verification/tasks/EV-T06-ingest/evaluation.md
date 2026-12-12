@@ -20,6 +20,7 @@
 | T06-12 | Outage round (empty selection) | No calls, no admission, and the corpus is unchanged |
 | T06-13 | Attempted vs analysed | A study whose PDF failed and that has no abstract observation counts as attempted but not analysed |
 | T06-14 | A PDF from an arXiv location listed on a non-arXiv version | Not attached to that version (exact-version rule). The rule is enforced where the record is built: OpenAlex lists a PDF only for an open `publishedVersion`, so a submitted arXiv PDF never becomes an OpenAlex PDF location. Acquisition attaches a PDF to the version that lists it, and an arXiv record's own PDF route is built from its own ID |
+| T06-15 | Which acquired documents the round reports as full text (found live in EV-T11) | A full text parsed `parsed` or `partial` counts, the same rule as `full_text_version`, which the checks read. `failed`/`unavailable` parsing and abstract-only documents do not |
 
 ## Commands
 
@@ -31,7 +32,7 @@ $env:PYTHONPATH = (Resolve-Path src).Path
 
 ## Pass rule
 
-T06-1 to T06-14 pass, and the full suite passes.
+T06-1 to T06-15 pass, and the full suite passes.
 
 ## Results
 
@@ -39,3 +40,4 @@ T06-1 to T06-14 pass, and the full suite passes.
 | --- | --- | --- | --- | --- |
 | 2026-12-12 | EV-T06 commit on `feature/engine-5` | `unittest discover -s tests/verification -t tests -p "test_ingest.py" -v` | 13 / 13 OK | T06-1 to T06-14 (T06-7, T06-8 and T06-9 share one test), plus a model-route check for `screen_studies` |
 | 2026-12-12 | same | `unittest discover -s tests -v` | `Ran 531 tests — OK (skipped=4)` | 518 + 13 new |
+| 2026-12-12 | EV-T11 fixes on `feature/engine-5` | `unittest discover -s tests/verification -t tests -p "test_ingest.py" -v` | 14 / 14 OK; full suite `Ran 613 tests — OK (skipped=4)` | T06-15 added after the live probe |

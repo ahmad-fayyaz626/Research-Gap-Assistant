@@ -184,6 +184,79 @@ class ContextTests(Case):
         self.assertTrue(all(entry.decision.decision.outcome == "uncertain" for entry in result.judgements))
 
 
+    def wide_brief(self):
+        """G1 alone over every study of the snapshot, so some studies are not cited (long quotes, as above)."""
+        brief = scoped_brief(self.job.snapshot, self.job.data, self.job.idea, self.revisions[:1],
+                             examined=[row.study_id for row in self.job.snapshot.matrix.rows])
+        return brief.model_copy(update={"evidence": tuple(
+            ref.model_copy(update={"quotes": (" ".join([ref.quotes[0]] * 8),)}) for ref in brief.evidence)})
+
+    def uncited(self, brief):
+        cited = set(self.revisions[0].evidence_ids)
+        studies = {ref.study_id for ref in brief.evidence if cited & set(ref.evidence_ids)}
+        return [study for study in brief.titles if study not in studies]
+
+    def g1_plan(self, brief):
+        """G1's scripted plan item, its aliases resolved against `brief`."""
+        entry = fixtures.script("S1-four-outcomes")["rounds"][0]["plan"][0]
+        queries = [{key: query[key] for key in ("side", "terms", "facet")} for query in entry["queries"]]
+        supporting = [fixtures.resolve_ref(brief, self.job.labels, ref).alias for ref in entry["supporting"]]
+        return reply(item(1, "search", supporting, queries=queries, reason=entry["reason"]))
+
+    def run_on(self, settings, brief, replies, stage="plan", **options):
+        directory = Path(self.enterContext(TemporaryDirectory(ignore_cleanup_errors=True)))
+        job = Engine5Job(directory, critic_settings=settings)
+        model = CriticModel(settings, replies)
+        result = run_critic(job.repo, model, settings, stage=stage, round_number=1, revisions=self.revisions[:1],
+                            snapshot=self.job.snapshot.model_copy(update={"session_id": job.repo.scope[0],
+                                                                          "job_id": job.repo.scope[1]}),
+                            data=self.job.data, brief=brief, max_calls=8,
+                            counter_searched=[self.revisions[0].id] if stage == "reassess" else (),
+                            **options)
+        return result, model
+
+    def test_studies_are_left_out_lowest_priority_first(self):  # T07-21
+        brief = self.wide_brief()
+        priority = tuple(self.uncited(brief))
+        self.assertGreaterEqual(len(priority), 2)
+        settings = self.e5.critic_settings
+
+        def tight(stage):          # one byte short of the whole brief at the shortest cut
+            full = CriticModel(settings).input_size(build_payload(settings, INSTRUCTIONS[stage],
+                                                                  critic_payload(brief, self.revisions[:1], 150),
+                                                                  SCHEMAS[stage]))
+            return settings.model_copy(update={"context_tokens": full + settings.output_tokens - 1})
+        result, model = self.run_on(tight("plan"), brief, [self.g1_plan(brief)], priority=priority)
+        self.assertEqual(result.quote_characters, 150)
+        self.assertTrue(result.omitted)
+        self.assertEqual(result.omitted, priority[len(priority) - len(result.omitted):])
+        sent = model.sent()
+        self.assertEqual(sent["omitted_studies"]["count"], len(result.omitted))
+        self.assertEqual({study["title"] for study in sent["studies"]},
+                         {title for study, title in brief.titles.items() if study not in result.omitted})
+        self.assertLessEqual(model.input_size(model.payloads[0]) + settings.output_tokens,
+                             tight("plan").context_tokens)
+        self.assertTrue(all(entry.decision.reason_codes == ("needs_search", "brief_truncated")
+                            for entry in result.judgements))
+        # The model never saw a left-out study's evidence, so a (guessed) alias of it is unknown.
+        hidden = next(ref.alias for ref in brief.evidence if ref.study_id == result.omitted[-1])
+        result, _ = self.run_on(tight("reassess"), brief, [reply(item(1, "reject", conflicting=[hidden]))],
+                                stage="reassess", priority=priority)
+        self.assertEqual(result.omitted[-1], priority[-1])
+        self.assertIn((1, "unknown_alias"), result.rejected)
+
+    def test_a_brief_that_fits_is_unchanged_by_a_priority_order(self):  # T07-22
+        brief = self.wide_brief()
+        settings = self.e5.critic_settings
+        plain, plain_model = self.run_on(settings, brief, [self.g1_plan(brief)])
+        ordered, ordered_model = self.run_on(settings, brief, [self.g1_plan(brief)],
+                                             priority=tuple(self.uncited(brief)))
+        self.assertEqual(ordered_model.payloads, plain_model.payloads)
+        self.assertEqual((ordered.omitted, ordered.quote_characters), ((), plain.quote_characters))
+        self.assertNotIn("omitted_studies", ordered_model.sent())
+        self.assertEqual([entry.decision for entry in ordered.judgements],
+                         [entry.decision for entry in plain.judgements])
+
 class ValidatorTests(Case):
     def test_unknown_alias_rejects_only_that_item(self):  # T07-4
         b_lim = self.alias("B", "limitations", "only English")

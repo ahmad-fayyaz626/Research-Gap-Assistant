@@ -3,6 +3,7 @@
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from types import SimpleNamespace as Doc
 from unittest import TestCase
 
 import httpx
@@ -13,6 +14,7 @@ from research_gap.discovery.providers import OpenAlex
 from research_gap.jobs.worker import worker_slot
 from research_gap.understanding.preliminary import load_critic_screening, screen_studies
 from research_gap.verification.contracts import VerificationLimits
+from research_gap.verification.ingest import readable_full_text
 
 from verification import fixtures
 from verification.fakes import Crash, FakeRanker, FrozenProvider, failing
@@ -239,3 +241,12 @@ class ScreenStudies(Case):
         model.route = "other/route"
         with self.assertRaisesRegex(ValueError, "configured model route"):
             screen_studies(self.e5.repo, model, self.e5.settings, (), round_number=1, max_calls=2, remaining_calls=16)
+
+
+class ReportTests(TestCase):
+    def test_a_partially_parsed_full_text_counts_as_full_text(self):  # T06-15
+        readable = [Doc(availability="full_text", parsing=parsing) for parsing in ("parsed", "partial")]
+        unreadable = [Doc(availability="full_text", parsing=parsing) for parsing in ("failed", "unavailable")]
+        unreadable.append(Doc(availability="abstract_only", parsing="parsed"))
+        self.assertEqual([readable_full_text(doc) for doc in readable], [True, True])
+        self.assertEqual([readable_full_text(doc) for doc in unreadable], [False, False, False])
