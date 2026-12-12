@@ -6,6 +6,8 @@ on every start and never lives only in memory:
 - `round:<r>:plan`      plan decisions, refined revisions and the round's queries;
 - `round:<r>:searched`  the revisions whose counter query got a provider page (the search's `counter_searched`);
 - `round:<r>:reassess`  reassessment decisions and refined revisions;
+  (with EV-O adjudication, the `plan` and `reassess` entries also hold the critic's `proposed` decisions
+  and the `adjudications`; the applied `decisions` are the adjudicated ones)
 - `final`               the decisions made by finalization.
 
 Each entry is written with one `put_many`. The first stored payload wins, so a replayed write is a no-op
@@ -21,7 +23,7 @@ from ..comparison.contracts import ComparisonInput
 from ..contracts import CandidateRevision, Decision
 from ..discovery.planner import keyword_terms
 from ..gaps.contracts import GapDiscoveryResult
-from .contracts import MAX_QUERY_LENGTH, CriticDecision, CriticQuery
+from .contracts import MAX_QUERY_LENGTH, Adjudication, CriticDecision, CriticQuery
 from .critic import CriticRound
 from .store import DOCUMENT, VerificationLedger
 
@@ -47,6 +49,7 @@ class ReconcilerState:
     final: dict[str, CriticDecision] = field(default_factory=dict)
     queries: dict[int, tuple[CriticQuery, ...]] = field(default_factory=dict)
     gap_order: list[str] = field(default_factory=list)
+    adjudications: dict[int, list[Adjudication]] = field(default_factory=dict)   # round -> EV-O records
 
     def revision(self, revision_id: str) -> CandidateRevision:
         return next(item for item in self.revisions if item.id == revision_id)
@@ -83,6 +86,15 @@ def keyword_query(revision: CandidateRevision) -> CriticQuery:
 def starting(gaps: GapDiscoveryResult) -> tuple[CandidateRevision, ...]:
     """Rule 1: the first revision of every Engine 4 gap. No decision is copied from Engine 4."""
     return tuple(bundle.revision for bundle in gaps.candidates)
+
+
+def _provenance(critic: CriticRound) -> dict:
+    """EV-O: the critic's proposed decisions and the adjudications, stored next to the applied decisions.
+    Empty (and so absent) without adjudication, so the stored entries keep their earlier form."""
+    if not critic.adjudications:
+        return {}
+    return {"proposed": [item.model_dump(mode="json") for item in critic.proposed],
+            "adjudications": [item.model_dump(mode="json") for item in critic.adjudications]}
 
 
 def _round_of(key: str) -> tuple[int, int]:
@@ -140,6 +152,8 @@ class Reconciler:
                 state.active[gap] = state.latest(gap).id
         if stage == "plan":
             state.queries[round_number] = tuple(CriticQuery.model_validate(raw) for raw in payload["queries"])
+        state.adjudications.setdefault(round_number, []).extend(
+            Adjudication.model_validate(raw) for raw in payload.get("adjudications", ()))
 
     @staticmethod
     def _apply_final(state: ReconcilerState, payload: dict) -> None:
@@ -181,7 +195,8 @@ class Reconciler:
                 queries.extend(judgement.queries)
         self._write(f"round:{round_number}:plan", {
             "revisions": revisions, "decisions": decisions,
-            "queries": [query.model_dump(mode="json") for query in queries]}, round_number, "plan")
+            "queries": [query.model_dump(mode="json") for query in queries], **_provenance(critic)},
+            round_number, "plan")
         return self.state.queries[round_number]
 
     def mark_searched(self, round_number: int, revision_ids) -> None:
@@ -205,8 +220,8 @@ class Reconciler:
             if decision.decision.outcome == "refine":
                 new = refined_revision(judgement.revision, judgement.refined, decision.decision.corpus_id)
                 revisions.append(new.model_dump(mode="json"))
-        self._write(f"round:{round_number}:reassess", {"revisions": revisions, "decisions": decisions},
-                    round_number, "reassess")
+        self._write(f"round:{round_number}:reassess", {"revisions": revisions, "decisions": decisions,
+                                                         **_provenance(critic)}, round_number, "reassess")
 
     def _check_covers(self, critic: CriticRound, round_number: int) -> None:
         judged = [item.revision.id for item in critic.judgements]

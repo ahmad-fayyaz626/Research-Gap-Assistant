@@ -1,0 +1,59 @@
+{
+  "id": "engine5-adjudication-v1",
+  "frozen": "2026-12-12",
+  "note": "EV-T11 probe reject (live run .local/live-ev-probe-2026-12-12, round 1 reassessment). Public abstract text (OpenAlex). The reject passed EV-05 but its quotes do not settle the gap (EV-T11 audit).",
+  "idea": "Graph neural networks for detecting money laundering in Bitcoin transaction graphs",
+  "study": {
+    "label": "P",
+    "title": "LLM-Guided Subgraph Synthesis for Bitcoin Money Laundering Detection",
+    "version_id": "openalex:W7166807604"
+  },
+  "revision": {
+    "claim": "In the examined Bitcoin money-laundering study using LLM-guided subgraph synthesis, the supplied evidence does not specify how controlled variations in synthetic-subgraph design affect detection performance relative to training without synthetic augmentation.",
+    "rationale": "E11 and E12 report experiments on Elliptic and model-dependent gains for graph models, while E13 says careful design matters. These passages do not describe controlled comparisons of design choices or a no-augmentation baseline for those choices.",
+    "question": "How do controlled variations in LLM-generated subgraph design affect Bitcoin money-laundering detection performance compared with training without synthetic augmentation under the same evaluation protocol?"
+  },
+  "critic": {
+    "outcome": "reject",
+    "stage": "reassess",
+    "round": 1,
+    "tier": "abstract",
+    "reason": "The evidence addresses the claimed gap: S9 describes LLM-guided synthetic subgraph augmentation and experiments on Elliptic with Random Forest, GCN, and Skip-GCN, reporting model-dependent gains for graph models and limited benefits for non-graph models. E37 further says careful design matters. The evidence does not, however, report controlled comparisons among design variations or explicitly name"
+  },
+  "conflicting": [
+    {
+      "study": "P",
+      "version_id": "openalex:W7166807604",
+      "field": "methods",
+      "value": "LLM-guided generation creates structurally diverse illicit subgraphs for training-data augmentation.",
+      "quote": "We proposes an LLM-guided synthetic subgraph generation approach to augment the training data for Bitcoin money laundering detection. A Large Language Model interprets laundering scenarios to generate structurally diverse illicit transaction subgraphs, which are integrated into the training process through structureaware feature assignment.",
+      "location": "abstract",
+      "start": 367,
+      "end": 709,
+      "source_study": true
+    },
+    {
+      "study": "P",
+      "version_id": "openalex:W7166807604",
+      "field": "findings",
+      "value": "Synthetic subgraphs offered limited benefits for non-graph models and model-dependent complementary gains for graph models.",
+      "quote": "Experiments on the Elliptic dataset using Random Forest, GCN, and Skip-GCN show that synthetic subgraphs have limited benefits on non-graph models, while offering complementary gains for graph-based models in a modeldependent manner.",
+      "location": "abstract",
+      "start": 710,
+      "end": 943,
+      "source_study": true
+    },
+    {
+      "study": "P",
+      "version_id": "openalex:W7166807604",
+      "field": "limitations",
+      "value": "LLM-generated subgraphs have potential and limitations; synthetic augmentation requires careful design.",
+      "quote": "The results highlight both the potential and limitations of LLM-generated subgraphs, emphasizing the importance of careful design in synthetic data augmentation.",
+      "location": "abstract",
+      "start": 944,
+      "end": 1105,
+      "source_study": true
+    }
+  ],
+  "manual_audit": "not supported: the quotes do not report controlled design variations; the critic reason says so; the cited study is the gap's own source"
+}

@@ -49,7 +49,7 @@ Full requirements: [decision-first spec](specs/platform/decision-first/spec.md) 
 | Engine 3 Comparison | Done; RC-T07 layer 4 (real-data audit) is still open | [003](specs/003-research-comparison/spec.md) |
 | Engine 4 Gap discovery | Done on the fast path | [004](specs/004-gap-discovery/spec.md) |
 | Decision-first fast path | DF-T0..DF-T9 done; DF-T11 proposed | [decision-first](specs/platform/decision-first/tasks.md) |
-| Engine 5 Evidence verification | Built on branch `feature/engine-5` (EV-T00..EV-T11, 2026-12-12). EV-V01..EV-V05 pass offline. Live: 7 runs, at most 12 calls and 356 s, EV-C fixed unchanged. Limitations in its verification.md | [005](specs/005-evidence-verification/spec.md), [tasks](specs/005-evidence-verification/tasks.md) |
+| Engine 5 Evidence verification | Built on branch `feature/engine-5` (EV-T00..EV-T11, 2026-12-12). EV-V01..EV-V05 pass offline. Live: 7 runs, at most 12 calls and 356 s, EV-C fixed unchanged. EV-T12 adds evidence adjudication (EV-O): every reject and retain is checked against its quotes and fails closed to `uncertain`. It awaits owner review, with budget decision B-T12 open. Limitations in its verification.md | [005](specs/005-evidence-verification/spec.md), [tasks](specs/005-evidence-verification/tasks.md) |
 | Workflow orchestration, backend API, frontend, evaluation | Not started; specs are ready | [platform](specs/platform/README.md) |
 
 ---

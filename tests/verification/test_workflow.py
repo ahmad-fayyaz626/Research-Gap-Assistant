@@ -33,10 +33,11 @@ def routed(e5: Engine5Job, scenario=S1, **options) -> RoutedModel:
                        CHECK_SENTENCES, **options)
 
 
-def parts(e5: Engine5Job, model, providers=None) -> dict:
+def parts(e5: Engine5Job, model, providers=None, *, adjudicate=False) -> dict:
+    """`adjudicate=False`: the EV-T09/T10 tests pin the critic layer alone; EV-T12 tests turn it on."""
     return dict(repo=e5.repo, model=model, settings=e5.critic_settings, acquisition=e5.acquisition, index=e5.index,
                 index_config_key=e5.job.index_config_key, providers=providers or e5.providers(), ranker=FakeRanker(),
-                clock=e5.clock, wait=e5.clock.wait)
+                clock=e5.clock, wait=e5.clock.wait, adjudicate=adjudicate)
 
 
 def run(e5: Engine5Job, model=None, *, providers=None, limits=VerificationLimits(), on_line=None):

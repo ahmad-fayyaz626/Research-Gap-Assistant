@@ -175,6 +175,8 @@ class CriticModel:
         reply = self.replies.pop(0)
         if callable(reply):
             reply = reply(json.loads(payload["messages"][1]["content"]))
+        if isinstance(reply, InferenceReply):
+            return reply
         content = reply if isinstance(reply, str) else json.dumps(reply)
         return InferenceReply(content=content, served_model=self.settings.model, input_tokens=10, output_tokens=10)
 
@@ -249,10 +251,11 @@ class RoutedModel:
     `sentences` entry found in the ranked passages (fully supported)."""
 
     def __init__(self, settings, critic, observations, sentences=(), *, identity="critic-fixture", burst=1,
-                 fail=None):
+                 fail=None, adjudicator=None):
         self.route, self.identity, self.burst, self.settings = settings.model, identity, burst, settings
         self.input_size = WireSizeBound().input_size
         self.critic, self.sentences, self.fail = critic, tuple(sentences), fail
+        self.adjudicator = adjudicator          # EV-T12; without one, an adjudication call is a test failure
         self.screening = ScreeningModel(settings, observations)
         self.log: list[tuple[str, dict]] = []
         self.lock = threading.Lock()
@@ -265,6 +268,7 @@ class RoutedModel:
         system = payload["messages"][0]["content"]
         kind = ("screen" if "papers" in sent else "read" if "ranked_passages" in sent
                 else "verify" if "claim_clauses" in sent
+                else "adjudicate" if "independent evidence adjudicator" in system
                 else "plan" if "Never return retain" in system else "reassess")
         with self.lock:
             self.log.append((kind, sent))
@@ -272,7 +276,11 @@ class RoutedModel:
             return reply
         if kind == "screen":
             return self.screening.complete(payload, timeout)
-        if kind in {"plan", "reassess"}:
+        if kind == "adjudicate":
+            if self.adjudicator is None:
+                raise AssertionError("unexpected adjudication call")
+            answer = self.adjudicator(sent)
+        elif kind in {"plan", "reassess"}:
             answer = self.critic(kind, sent)
         elif kind == "read":
             hit, sentence = next(((item, text) for item in sent["ranked_passages"] for text in self.sentences
@@ -288,3 +296,47 @@ class RoutedModel:
                       "clauses": [{"claim": clause, "spans": spans} for clause in sent["claim_clauses"]]}
         return InferenceReply(content=json.dumps(answer), served_model=self.settings.model, input_tokens=10,
                               output_tokens=10)
+
+
+def script_stances(script: dict) -> dict[str, str]:
+    """Gap label (refined labels primed) -> the evidence stance an upholding adjudicator reports for the
+    scripted reject (`contradicted`) or retain (`confirmed`)."""
+    stances = {}
+    for round_entry in script["rounds"]:
+        for stage in ("plan", "reassess"):
+            for entry in round_entry[stage]:
+                if entry["outcome"] in {"reject", "retain"}:
+                    stances[entry["gap"]] = "contradicted" if entry["outcome"] == "reject" else "confirmed"
+    return stances
+
+
+class ScriptedAdjudicator:
+    """EV-T12: answers adjudication calls. It is blind, as the real one: it sees only the gap, the quotes and
+    the reviewer note. Revisions are recognised by claim (as `ScriptedCritic`). `stances` gives each label's
+    evidence stance (default: what an upholding adjudicator says); `overrides[label]` replaces any reply
+    field, and `quote_rule(label, quote)` gives a quote's (relevance, scope) (default: direct, same)."""
+
+    def __init__(self, claims: dict[str, str], stances: dict[str, str], *, overrides=None, quote_rule=None,
+                 skip=()):
+        self.claims, self.stances = claims, stances
+        self.overrides, self.quote_rule, self.skip = overrides or {}, quote_rule, set(skip)
+        self.payloads: list[dict] = []
+
+    def __call__(self, sent: dict) -> dict:
+        self.payloads.append(sent)
+        items = []
+        for item in sent["items"]:
+            label = self.claims.get(item["gap"]["claim"], item["gap"]["claim"])
+            if label in self.skip:
+                continue
+            stance = self.stances.get(label, "not_established")
+            reply = {"number": item["number"],
+                     "quotes": [{"id": quote["id"], **dict(zip(("relevance", "scope"),
+                                 self.quote_rule(label, quote) if self.quote_rule else ("direct", "same")))}
+                                for quote in item["quotes"]],
+                     "gap_status": stance, "strength": "entails", "extraction_error": False,
+                     "note_stance": stance, "reason": f"Scripted adjudication of {label}."}
+            reply.update(self.overrides.get(label, {}))
+            items.append(reply)
+        return {"items": items}
+

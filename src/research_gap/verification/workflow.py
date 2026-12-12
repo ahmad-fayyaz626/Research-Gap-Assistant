@@ -23,9 +23,10 @@ from ..understanding.on_demand import EvidenceBudget, EvidenceRequest, investiga
 from ..understanding.preliminary import critic_studies
 from ..understanding.strategy_contracts import StrategyModel, StrategySettings
 from .contracts import MAX_ROUNDS, MAX_TOTAL_STUDIES, RoundOutcome, VerificationLimits, VerificationResult
+from . import adjudicator
 from .critic import corpus_documents, run_critic, scoped_brief
 from .ingest import ANALYSED_STATUSES, ingest_round
-from .reconciler import Reconciler, starting
+from .reconciler import Reconciler, keyword_query, starting
 from .search import CriticSearch, SearchRound, attempted_studies
 from .store import DOCUMENT, ELAPSED, ON_DEMAND_STRATEGY, VerificationLedger, load_fast_path
 
@@ -131,7 +132,10 @@ def run_verification(*, repo: AcquisitionRepository, model: StrategyModel, setti
                      acquisition, index, index_config_key: str, providers: Sequence, ranker,
                      limits: VerificationLimits = VerificationLimits(), progress: Progress = lambda stage, detail: None,
                      clock: Callable[[], float] = time, wait: Callable[[float], None] = sleep,
-                     acquisition_seconds: float = 120.0) -> VerificationResult:
+                     acquisition_seconds: float = 120.0, adjudicate: bool = True) -> VerificationResult:
+    """`adjudicate` (EV-O, EV-T12): every reject and retain goes to the evidence adjudicator and fails
+    closed to `uncertain` unless upheld. The CLI always adjudicates; `False` keeps the critic layer alone
+    (as tested by EV-T09/T10)."""
     fast = load_fast_path(repo)                                          # "run the fast path first"
     ledger = VerificationLedger(repo, model.identity, settings, clock=clock)
     key = "result:" + fast.gaps_key
@@ -186,6 +190,32 @@ def run_verification(*, repo: AcquisitionRepository, model: StrategyModel, setti
                              critic_ids=[study.id for study in critic_studies(repo)])
         return dict(brief=brief, priority=critic_priority(repo, round_number, studies))
 
+    # Calls kept back for the reassessment and, with adjudication, for its adjudication.
+    keep = 2 if adjudicate else 1
+
+    def chains() -> dict[str, tuple[str, ...]]:
+        """Revision ID -> the evidence IDs of its gap's whole revision chain (its source studies)."""
+        by_gap = {}
+        for revision in reconciler.state.revisions:
+            by_gap.setdefault(revision.gap_id, []).extend(revision.evidence_ids)
+        return {revision.id: tuple(by_gap[revision.gap_id]) for revision in reconciler.state.revisions}
+
+    def adjudicated(critic, max_calls: int, round_number: int):
+        """EV-O: adjudicate the critic call's reject and retain decisions (fail closed)."""
+        nonlocal critic_failed
+        if not adjudicate or not any(item.decision.decision.outcome in adjudicator.ADJUDICATED
+                                     for item in critic.judgements):
+            return critic
+        started = monotonic()
+        critic = adjudicator.adjudicate(repo, model, settings, critic, data=data, chains=chains(),
+                                        max_calls=max_calls, counter_query=keyword_query,
+                                        snapshot_id=snapshot.snapshot_id)
+        critic_failed |= critic.adjudication_error is not None
+        report("adjudicate", round_number, monotonic() - started, of=critic.stage,
+               calls=critic.adjudication_calls, upheld=sum(item.upheld for item in critic.adjudications),
+               failed=sum(not item.upheld for item in critic.adjudications), error=critic.adjudication_error)
+        return critic
+
     def searched() -> set[str]:
         return {revision for revision, value in reconciler.state.searched.items() if value}
 
@@ -230,6 +260,7 @@ def run_verification(*, repo: AcquisitionRepository, model: StrategyModel, setti
                               snapshot=snapshot, data=data, **brief_for(active, round_number),
                               max_calls=max(0, round_left() - 1), counter_searched=searched(), documents=documents)
             critic_failed |= plan.error is not None
+            plan = adjudicated(plan, max(0, round_left() - keep), round_number)
             queries = reconciler.apply_plan(round_number, plan)
             report("plan", round_number, monotonic() - started, calls=plan.calls, queries=len(queries),
                    error=plan.error, omitted=len(plan.omitted))
@@ -246,7 +277,7 @@ def run_verification(*, repo: AcquisitionRepository, model: StrategyModel, setti
 
             # 3. screen, acquire, index, rebuild (screening <= 2 calls)
             gate()
-            reserve = limits.model_copy(update={"max_luna_calls": max(0, limits.max_luna_calls - 1)})
+            reserve = limits.model_copy(update={"max_luna_calls": max(0, limits.max_luna_calls - keep)})
             ingested = ingest_round(repo=repo, round_number=round_number, search=search, model=model,
                                     settings=settings, acquisition=acquisition, index=index,
                                     index_config_key=index_config_key, ledger=ledger, corpus_before=corpus_before,
@@ -272,7 +303,7 @@ def run_verification(*, repo: AcquisitionRepository, model: StrategyModel, setti
                                           question=check.question, field=check.field,
                                           budget=EvidenceBudget(max_calls=min(calls, 2), max_iterations=1))
                 return investigate_paper(index, request, model, settings, strategy=ON_DEMAND_STRATEGY)
-            budget = max(0, min(2 * limits.max_checks_per_round, round_left() - 1))
+            budget = max(0, min(2 * limits.max_checks_per_round, round_left() - keep))
             checks = run_checks(checks, data, investigate, budget) if checks else []
             if any(item.calls or item.status == "verified" for item in checks):
                 snapshot, _ = ComparisonEngine().run(repo, data.corpus_id, index_config_key)
@@ -292,8 +323,10 @@ def run_verification(*, repo: AcquisitionRepository, model: StrategyModel, setti
             active = reconciler.state.active_revisions()
             reassess = run_critic(repo, model, settings, stage="reassess", round_number=round_number,
                                   revisions=active, snapshot=snapshot, data=data, **brief_for(active, round_number),
-                                  max_calls=round_left(), counter_searched=searched(), documents=documents)
+                                  max_calls=round_left() - (1 if adjudicate and round_left() >= 2 else 0),
+                                  counter_searched=searched(), documents=documents)
             critic_failed |= reassess.error is not None
+            reassess = adjudicated(reassess, round_left(), round_number)
             reconciler.apply_reassess(round_number, reassess)
             report("reassess", round_number, monotonic() - started, calls=reassess.calls, error=reassess.error,
                    omitted=len(reassess.omitted))
@@ -309,6 +342,7 @@ def run_verification(*, repo: AcquisitionRepository, model: StrategyModel, setti
             corpus_id_before=corpus_before, corpus_id_after=data.corpus_id, snapshot_id_after=snapshot.snapshot_id,
             checks=tuple(checks), early_stopped_gap_ids=reconciler.state.stopped_in(round_number),
             critic_omitted={call.stage: call.omitted for call in (plan, reassess) if call.omitted},
+            adjudications=tuple(reconciler.state.adjudications.get(round_number, ())),
             calls=ledger.calls_used() - calls_before,
             seconds=round(sum(item["seconds"] for item in ledger.entries(
                 DOCUMENT, f"{ELAPSED}{round_number}:").values()), 3))

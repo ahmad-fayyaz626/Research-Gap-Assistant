@@ -69,6 +69,13 @@ class CriticRound:
     seconds: float = 0.0
     quote_characters: int | None = None
     omitted: tuple[str, ...] = ()        # studies left out of the request to fit the context (T07-21)
+    brief: DecisionBrief | None = None   # the brief the model saw (reduced when studies were left out)
+    # EV-O (EV-T12), set by `adjudicator.adjudicate`: the proposed reject/retain decisions, their
+    # adjudications, and the adjudicator's own calls and error.
+    proposed: tuple = ()
+    adjudications: tuple = ()
+    adjudication_calls: int = 0
+    adjudication_error: str | None = None
 
     def by_revision(self) -> dict[str, Judgement]:
         return {item.revision.id: item for item in self.judgements}
@@ -356,12 +363,12 @@ def run_critic(repo: AcquisitionRepository, model: StrategyModel, settings: Stra
                                                      f"The critic call gave no usable reply ({error})."))
                       for revision in revisions]
         return CriticRound(stage, round_number, _truncated(judgements, omitted), (), error, outcome.calls,
-                           outcome.input_tokens, outcome.output_tokens, outcome.seconds, limit, omitted)
+                           outcome.input_tokens, outcome.output_tokens, outcome.seconds, limit, omitted, brief)
     judgements, rejected = validate_items(outcome.reply.items, stage=stage, round_number=round_number,
                                           revisions=revisions, brief=brief, data=data,
                                           counter_searched=counter_searched, documents=documents)
     return CriticRound(stage, round_number, _truncated(judgements, omitted), tuple(rejected), None, outcome.calls,
-                       outcome.input_tokens, outcome.output_tokens, outcome.seconds, limit, omitted)
+                       outcome.input_tokens, outcome.output_tokens, outcome.seconds, limit, omitted, brief)
 
 
 def _truncated(judgements, omitted) -> tuple[Judgement, ...]:

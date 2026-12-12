@@ -38,6 +38,7 @@ Do not start a task whose rule is waiting for owner approval.
 | [EV-T09 · Workflow controller, checks and CLI](tasks/EV-T09-workflow/task.md) | EV-T05, EV-T06, EV-T08 | `workflow.py`, `__main__.py` | 2 rounds end to end offline; ≤ 8 calls per round; ≤ 16 in total; replay makes 0 calls | Done 2026-12-12 |
 | [EV-T10 · Crash replay and offline acceptance](tasks/EV-T10-acceptance/task.md) | EV-T09 | `test_replay.py` and the acceptance runs | EV-V01 to EV-V05 pass on `engine5-critic-v1` and `edge-latency-v1` | Done 2026-12-12 |
 | [EV-T11 · Live probe and fixing EV-C](tasks/EV-T11-live/task.md) | EV-T10, **live approval** | Live runs on public topics | Measured calls and time, EV-C fixed, Milestone 7 recorded | Done 2026-12-12 |
+| [EV-T12 · Evidence adjudication](tasks/EV-T12-adjudication/task.md) | EV-T11, **owner approval (EV-O)** | Adjudicate every reject and retain; fail closed; live revalidation | Unsupported decisions become `uncertain`; retention verified or provisional; EV-C unchanged | Implemented 2026-12-12; awaiting owner review (B-T12 open) |
 
 The old EV-T00 ("a live probe first") moved to EV-T11. A critic round cannot be measured before it exists. Until EV-T11, the per-round numbers live in one place, `VerificationLimits`, so the probe can change them without touching any logic.
 

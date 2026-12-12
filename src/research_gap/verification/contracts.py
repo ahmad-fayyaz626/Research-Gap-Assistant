@@ -30,6 +30,9 @@ ReplyOutcome = Literal["retain", "refine", "reject", "uncertain", "search"]
 QuerySide = Literal["counter", "supporting"]
 Stage = Literal["plan", "reassess", "finalize"]
 Alias = Annotated[str, StringConstraints(pattern=r"^E[1-9]\d*$")]
+QuoteId = Annotated[str, StringConstraints(pattern=r"^Q[1-9]\d*$")]
+Retention = Literal["verified", "provisional"]
+MAX_ADJUDICATED_QUOTES = 16
 
 
 def _bounded(length: int):
@@ -98,6 +101,30 @@ class CriticItemReply(StrictReply):
         return self
 
 
+class AdjudicationQuoteReply(StrictReply):
+    """EV-O: one quote's relevance to the gap and whether it concerns the same population, method,
+    context and research question."""
+    id: QuoteId
+    relevance: Literal["direct", "partial", "unrelated"]
+    scope: Literal["same", "different", "unclear"]
+
+
+class AdjudicationItemReply(StrictReply):
+    """EV-O: the adjudicator's independent assessment of one decision's evidence (it never sees the
+    proposed outcome); the verdict rules turn it into upheld or not."""
+    number: int = Field(ge=1, le=MAX_REVISIONS_PER_CALL)
+    quotes: tuple[AdjudicationQuoteReply, ...] = Field(max_length=MAX_ADJUDICATED_QUOTES)
+    gap_status: Literal["contradicted", "confirmed", "not_established"]
+    strength: Literal["entails", "partial"]
+    extraction_error: bool
+    note_stance: Literal["contradicted", "confirmed", "not_established", "mixed"]
+    reason: _bounded(400)
+
+
+class AdjudicationReply(StrictReply):
+    items: tuple[AdjudicationItemReply, ...] = Field(max_length=MAX_REVISIONS_PER_CALL)
+
+
 class CriticPlanReply(StrictReply):
     items: tuple[CriticItemReply, ...] = Field(max_length=MAX_REVISIONS_PER_CALL)
 
@@ -123,15 +150,49 @@ class CriticDecision(Contract):
     evidence_tier: EvidenceTier | None = None
     reason_codes: tuple[Text, ...] = ()
     stops_search: bool = False
+    # EV-O: an adjudicated retain is `verified` (full-text support) or `provisional` (abstract). Neither is
+    # proof that the gap exists beyond the bounded search. None for every other decision.
+    retention: Retention | None = None
 
     @model_validator(mode="after")
     def check_tier(self) -> Self:
         uncertain = self.decision.outcome == "uncertain"
         if uncertain != (self.evidence_tier is None):
             raise ValueError("exactly an uncertain decision has no evidence tier")
+        if self.retention is not None and self.decision.outcome != "retain":
+            raise ValueError("only a retain has a retention")
         if self.stops_search and self.decision.outcome not in {"reject", "retain"}:
             raise ValueError("only reject or retain can stop a gap's search")
         return self
+
+
+class AdjudicatedQuote(Contract):
+    quote: Text                                   # Q-number in the adjudication payload
+    study_id: Text
+    evidence_ids: tuple[Text, ...]
+    source_study: bool
+    side: Literal["supporting", "conflicting"]    # recorded for the audit; never shown to the adjudicator
+    relevance: Literal["direct", "partial", "unrelated"] | None = None
+    scope: Literal["same", "different", "unclear"] | None = None
+
+
+class Adjudication(Contract):
+    """EV-O provenance: what the critic proposed, what the adjudicator found and what stood."""
+    gap_id: Text
+    revision_id: Text
+    round_number: int = Field(ge=1, le=MAX_ROUNDS)
+    stage: Literal["plan", "reassess"]
+    proposed: Literal["retain", "reject"]
+    upheld: bool
+    reason_codes: tuple[Text, ...] = ()
+    retention: Retention | None = None
+    quotes: tuple[AdjudicatedQuote, ...] = ()
+    gap_status: Literal["contradicted", "confirmed", "not_established"] | None = None
+    strength: Literal["entails", "partial"] | None = None
+    extraction_error: bool | None = None
+    note_stance: Literal["contradicted", "confirmed", "not_established", "mixed"] | None = None
+    reason: str | None = None
+    error: str | None = None
 
 
 class RoundOutcome(Contract):
@@ -152,6 +213,7 @@ class RoundOutcome(Contract):
     early_stopped_gap_ids: tuple[Text, ...] = ()
     # Studies left out of a critic request to fit the model context, per stage (T07-21; empty when it fit).
     critic_omitted: dict[Literal["plan", "reassess"], tuple[Text, ...]] = Field(default_factory=dict)
+    adjudications: tuple[Adjudication, ...] = ()           # EV-O, in stage then revision order
     calls: int = Field(default=0, ge=0)
     seconds: float = Field(default=0, ge=0)
 
