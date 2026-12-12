@@ -104,6 +104,28 @@ class AcquisitionTests(unittest.TestCase):
                              resolver=lambda host, _: ("127.0.0.1",) if host == "private.test" else ("8.8.8.8",))
         return AcquisitionService(self.repository, self.config, fetcher)
 
+    def test_live_timeout_moves_to_next_location_but_transient_errors_retry(self):
+        self.config = self.config.model_copy(update={"retry_deadlines": False})
+        calls = []
+
+        def handler(request):
+            calls.append(request.url.path)
+            if request.url.path == "/slow.pdf":
+                raise httpx.ReadTimeout("stalled")
+            if len(calls) == 2:
+                return httpx.Response(503)
+            return httpx.Response(200, content=research_pdf(), headers={"Content-Type": "application/pdf"})
+
+        record = candidate("paper", abstract="abstract").model_copy(update={
+            "open_pdf_locations": ("https://papers.test/slow.pdf", "https://papers.test/other.pdf")})
+        discovery = self.shortlist(ranked("study", record))
+        service = self.service(handler)
+        batch = service.run(discovery, seconds=60)
+        self.assertEqual(batch.outcomes[0].document.availability, "full_text")
+        self.assertEqual(batch.failed_fetches, 2)
+        self.assertEqual(service.run(discovery, seconds=60).outcomes, batch.outcomes)
+        self.assertEqual(calls, ["/slow.pdf", "/other.pdf", "/other.pdf"])
+
     def test_sibling_version_failed_parse_retry_and_replay(self):
         calls = []
 

@@ -1,14 +1,13 @@
 """Reuse the shared OmniRoute client while keeping Engine 2 configuration independent."""
 
 import json
-import os
 import threading
 from collections import deque
 from time import monotonic, sleep, time
 from typing import Protocol
 
 from ..discovery.planner import ModelRateLimited, ModelRouteMismatch, ModelUnavailable, OmniRoute
-from ..llm_config import load_model_environment, omniroute_credentials
+from ..llm_config import INCLUDED_ROUTES, engine2_overrides, load_model_environment, omniroute_credentials
 from .strategy_contracts import InferenceReply, StrategySettings
 
 
@@ -28,10 +27,7 @@ def complete_reserved(model, store, attempt, payload, timeout, *, ceiling=None):
 
 
 def load_engine2_settings() -> StrategySettings:
-    load_model_environment()
-    # All strategy settings come from a separate JSON object in the existing .env.
-    raw = os.environ.get("RG_ENGINE2_SETTINGS", "").strip()
-    return StrategySettings.model_validate_json(raw) if raw else StrategySettings()
+    return StrategySettings.model_validate(engine2_overrides())
 
 
 class OmniRouteExtraction:
@@ -41,8 +37,8 @@ class OmniRouteExtraction:
             raise ValueError("burst must be between 1 and 5 concurrent dispatches")
         if gateway.models != (settings.model,):
             raise ValueError("Engine 2 requires one exact configured model route")
-        if settings.billing_mode == "included_plan" and settings.model != "chatgpt/gpt-6-luna":
-            raise ValueError("the qualified included-plan route is chatgpt/gpt-6-luna")
+        if settings.billing_mode == "included_plan" and settings.model not in INCLUDED_ROUTES:
+            raise ValueError("unsupported included-plan model")
         self.gateway, self.settings, self.counter = gateway, settings, counter
         self.route = settings.model
         self.identity = f"{gateway.identity}:{counter.identity}"

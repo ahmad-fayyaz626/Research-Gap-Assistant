@@ -346,6 +346,7 @@ class OmniRouteExtractionTests(TestCase):
 
     def test_engine2_reads_its_own_settings(self):
         with patch("research_gap.understanding.strategy_model.load_model_environment"), patch.dict("os.environ", {
+            "RG_REASONING_MODEL": "",
             "RG_ENGINE2_SETTINGS": '{"model":"chatgpt/gpt-6-luna","prompt":"Engine 2 prompt","paper_tokens":2000}',
             "RG_ENGINE1_OMNIROUTE_SETTINGS": '{"prompt":"different","timeout":2}',
         }):

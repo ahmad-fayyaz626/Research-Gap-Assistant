@@ -117,14 +117,14 @@ class Engine5Job:
         return ScreeningModel(self.settings, pool_observations(), **options)
 
     def ingest(self, search, *, model=None, limits=VerificationLimits(), round_number=1, corpus_before=None,
-               snapshot_before=None, data_before=None, index=None):
+               snapshot_before=None, data_before=None, index=None, overlap_index=False):
         return ingest_round(repo=self.repo, round_number=round_number, search=search,
                             model=model or self.screening_model(), settings=self.settings,
                             acquisition=self.acquisition, index=index or self.index,
                             index_config_key=self.job.index_config_key, ledger=self.ledger,
                             corpus_before=corpus_before or self.job.corpus_id,
                             snapshot_before=snapshot_before or self.job.snapshot,
-                            data_before=data_before or self.job.data, limits=limits)
+                            data_before=data_before or self.job.data, limits=limits, overlap_index=overlap_index)
 
     def label(self, study_id: str) -> str:
         names = {value: key for key, value in self.job.labels.items()}

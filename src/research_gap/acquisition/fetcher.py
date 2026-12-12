@@ -110,7 +110,7 @@ class PdfFetcher:
                 previous = self.last_request.get(url.host, float("-inf"))
                 pause = max(0, previous + self.config.per_host_interval - now)
                 if now + pause >= deadline:
-                    raise FetchError("transfer_deadline", retryable=True)
+                    raise FetchError("transfer_deadline", retryable=self.config.retry_deadlines)
                 if pause:
                     self.wait(pause)
                 self.last_request[url.host] = self.clock()
@@ -141,6 +141,10 @@ class PdfFetcher:
                         return self._read(response, deadline), str(url.copy_with(query=None, fragment=None))
         except httpx.InvalidURL as error:
             raise FetchError("blocked_redirect") from error
+        except httpx.TimeoutException as error:
+            if self.config.retry_deadlines:
+                raise FetchError("transfer_error", retryable=True) from error
+            raise FetchError("transfer_deadline") from error
         except httpx.TransportError as error:
             raise FetchError("transfer_error", retryable=True) from error
         raise FetchError("redirect_limit")
@@ -161,7 +165,7 @@ class PdfFetcher:
         chunks = (response.content,) if response.is_stream_consumed else response.iter_raw()
         for chunk in chunks:
             if self.clock() >= deadline:
-                raise FetchError("transfer_deadline", retryable=True)
+                raise FetchError("transfer_deadline", retryable=self.config.retry_deadlines)
             if len(data) + len(chunk) > self.config.max_bytes:
                 raise FetchError("pdf_too_large")
             data.extend(chunk)

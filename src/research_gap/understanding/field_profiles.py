@@ -10,6 +10,7 @@ from ..acquisition.contracts import AcquisitionOutcome
 from ..acquisition.repository import AcquisitionRepository
 from ..acquisition.service import AcquisitionService, _pdf_locations
 from ..contracts import Contract, Passage
+from ..llm_config import INCLUDED_ROUTES, engine2_overrides
 from ..rag.contracts import ChunkConfig, Embedder, IndexStatus, RetrievedPassage
 from ..rag.provenance import resolve_hit
 from ..rag.store import PassageIndex
@@ -34,6 +35,10 @@ def field_settings(**overrides) -> StrategySettings:
     return StrategySettings(**(values | overrides))
 
 
+def configured_field_settings() -> StrategySettings:
+    return field_settings(**engine2_overrides())
+
+
 def run_field_profiles(acquisition: AcquisitionService, *, acquisition_seconds: float,
                        vector_path: Path, embedder: Embedder, chunks: ChunkConfig,
                        model: OmniRouteExtraction) -> StrategyRun:
@@ -42,10 +47,10 @@ def run_field_profiles(acquisition: AcquisitionService, *, acquisition_seconds: 
     job = repo.jobs.view(repo.ids)
     if job is None or job.status != "completed" or job.discovery is None:
         raise ValueError("Engine 2 requires a completed discovery job")
-    if (not model.qualified or model.route != "chatgpt/gpt-6-luna"
+    if (not model.qualified or model.route not in INCLUDED_ROUTES
             or model.settings.billing_mode != "included_plan"
             or model.settings.verification_mode != "field_individual"):
-        raise ValueError("a qualified included-plan Luna individual verifier is required")
+        raise ValueError("a qualified included-plan individual verifier is required")
     batch = acquisition.run(job.discovery, seconds=acquisition_seconds)
     if batch.time_limit_reached or batch.corpus is None:
         raise ValueError("acquisition incomplete; resume the same job")
@@ -217,10 +222,9 @@ class WireSizeBound:
 
 
 def main():
-    """Run the included Luna route on an existing completed discovery job."""
+    """Run the included-plan route on an existing completed discovery job."""
     import argparse
     import json
-    import os
 
     import httpx
 
@@ -256,12 +260,11 @@ def main():
         return
 
     if args.stage == "screen":
-        load_model_environment()
-        settings = field_settings(**json.loads(os.environ.get("RG_ENGINE2_SETTINGS") or "{}"))
+        settings = configured_field_settings()
         with httpx.Client(trust_env=False) as client:
             model = OmniRouteExtraction.configured(client, settings, WireSizeBound(), qualified=True)
             if settings.billing_mode != "included_plan":
-                parser.error("screening requires the included Luna route")
+                parser.error("screening requires the included-plan route")
             run = run_preliminary_profiles(repo, model, settings)
             print(json.dumps(run.model_dump(mode="json"), ensure_ascii=True))
         return
@@ -282,10 +285,9 @@ def main():
         chunks = ChunkConfig.model_validate(lock["chunk_config"])
         embedder = LocalSentenceEncoder(*chunks.embedding_identity.split("@"))
         index = PassageIndex.persistent(repo, chunks, embedder, args.vector_path)
-        load_model_environment()
-        settings = field_settings(**json.loads(os.environ.get("RG_ENGINE2_SETTINGS") or "{}"))
+        settings = configured_field_settings()
         if settings.billing_mode != "included_plan":
-            parser.error("evidence requires the included Luna route")
+            parser.error("evidence requires the included-plan route")
         request = EvidenceRequest(study_id=args.study_id, version_id=args.version_id, question=args.question,
                                   field=args.field, budget=EvidenceBudget(max_calls=args.evidence_calls,
                                                                          max_iterations=args.evidence_iterations))
@@ -311,8 +313,7 @@ def main():
                           "indexes": [status.model_dump(mode="json") for status in statuses]}))
         return
 
-    load_model_environment()
-    settings = field_settings(**json.loads(os.environ.get("RG_ENGINE2_SETTINGS") or "{}"))
+    settings = configured_field_settings()
     with httpx.Client(trust_env=False) as client:
         model = OmniRouteExtraction.configured(client, settings, WireSizeBound(), qualified=True)
         result = run_field_profiles(acquisition, acquisition_seconds=args.acquisition_seconds,

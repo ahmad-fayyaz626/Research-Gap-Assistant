@@ -19,7 +19,7 @@ from ..acquisition.repository import AcquisitionRepository
 from ..contracts import Contract, Text
 from ..discovery.contracts import (SOURCES, Coverage, DiscoveryRequest, Limits, Provider, Query, RankedStudy,
                                    Record, SearchAttempt, Source)
-from ..discovery.providers import SearchError
+from ..discovery.providers import BLOCKING_ERRORS, SearchError
 from ..discovery.ranking import Ranker, arxiv_key, author_key, doi_key, eligibility, study_groups
 from ..discovery.repository import SCHEMA as DISCOVERY_SCHEMA
 from ..discovery.workflow import ARXIV_BACKOFF, operation
@@ -28,7 +28,6 @@ from . import registry
 from .contracts import CriticQuery, VerificationLimits
 from .store import DOCUMENT, VerificationLedger
 
-BLOCKING = {"authentication_rejected", "missing_api_key"}
 REQUIRES_KEY = {"core"}   # checked before dispatch, so a missing key uses no reservation
 SelectionReason = str
 
@@ -225,7 +224,7 @@ class CriticSearch:
                                         retryable=error.retryable, retry_after=error.delay, attempt=number)
                 journal.settle(key, number, event.model_dump_json())
             events.append(event)
-            if event.reason in BLOCKING:
+            if event.reason in BLOCKING_ERRORS:
                 blocked.add(source)
             if not event.retryable:
                 break

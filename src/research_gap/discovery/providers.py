@@ -11,6 +11,9 @@ import httpx
 from .contracts import DiscoveryRequest, Page, Query, Record
 
 
+BLOCKING_ERRORS = frozenset({"authentication_rejected", "missing_api_key", "anonymous_access_denied"})
+
+
 class SearchError(Exception):
     def __init__(self, reason: str, retryable: bool = False, delay: float = 0):
         super().__init__(reason)
@@ -89,7 +92,7 @@ class JsonProvider:
 
     def __init__(self, client: httpx.Client, key: str | None = None):
         self.client = client
-        self.key = key
+        self.key = key.strip() if key else None
         self.headers = {}
 
     def fetch(self, request, query, cursor, timeout) -> Page:
@@ -109,6 +112,14 @@ class JsonProvider:
 class OpenAlex(JsonProvider):
     source = "openalex"
     url = "https://api.openalex.org/works"
+
+    def fetch(self, request, query, cursor, timeout):
+        try:
+            return super().fetch(request, query, cursor, timeout)
+        except SearchError as error:
+            if not self.key and str(error) == "authentication_rejected":
+                raise SearchError("anonymous_access_denied") from None
+            raise
 
     def filters(self, request):
         start, end = date_filters(request)

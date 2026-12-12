@@ -132,7 +132,7 @@ def main() -> None:
             run_worker(FixtureWorker(repository, args.fixture), args.once)
         else:
             import httpx
-            from ..llm_config import engine1_model_settings, load_model_environment, omniroute_credentials
+            from ..llm_config import discovery_models, engine1_model_settings, load_model_environment, omniroute_credentials
 
             from ..discovery.planner import DEFAULT_OMNIROUTE_MODELS, Groq, Ollama, OmniRoute
             from ..discovery.providers import Arxiv, Core, OpenAlex
@@ -155,7 +155,10 @@ def main() -> None:
                 groq_model = os.environ.get("RG_GROQ_MODEL", "").strip()
                 ollama_model = os.environ.get("RG_OLLAMA_MODEL", "").strip()
                 omni_key, omni_url = omniroute_credentials()
-                omni_models = os.environ.get("RG_OMNIROUTE_MODELS", "").strip()
+                try:
+                    omni_models = discovery_models()
+                except ValueError as error:
+                    parser.error(str(error))
                 model = None
                 if omni_key or omni_models or omni_url:
                     if not omni_key:

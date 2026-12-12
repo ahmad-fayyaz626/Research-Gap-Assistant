@@ -59,7 +59,7 @@ class TenStudies(Case):
 
     def test_screening_replays_with_zero_calls(self):  # T06-2
         search = self.e5.search(self.e5.plan_queries())
-        first = self.e5.ingest(search).round
+        first = self.e5.ingest(search, overlap_index=True).round
         saved = load_critic_screening(self.e5.repo)
         model = self.e5.screening_model()
         again = self.e5.ingest(search, model=model).round

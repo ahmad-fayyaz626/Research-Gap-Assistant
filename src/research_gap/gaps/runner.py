@@ -18,6 +18,7 @@ from dataclasses import dataclass
 from time import monotonic
 from typing import Callable
 
+from ..acquisition.indexing import index_during_acquisition
 from ..acquisition.repository import AcquisitionRepository
 from ..comparison.engine import ComparisonEngine
 from ..comparison.engine2_adapter import load_comparison_input
@@ -106,9 +107,22 @@ def stored_snapshot(repo: AcquisitionRepository, snapshot_id: str):
     return snapshot
 
 
+def needs_indexing(discovery, repo, index):
+    """A partial replay still needs the encoder for missing or failed documents."""
+    for study in discovery.selected:
+        saved = repo.get(study.id)
+        if saved is None:
+            return True
+        status = index.status(saved.document.id)
+        if status is None or status.status == "failed":
+            return True
+    return False
+
+
 def prepare(*, repo: AcquisitionRepository, acquisition, index, model, settings: StrategySettings,
             index_config_key: str, config: FastPathConfig = FastPathConfig(),
-            progress: Progress = lambda stage, detail: None, warm: Callable[[], None] | None = None) -> Prepared:
+            progress: Progress = lambda stage, detail: None, warm: Callable[[], None] | None = None,
+            overlap_index: bool = False) -> Prepared:
     """`warm`, when given, runs in a background thread during screening and acquisition (for example
     loading the local embedding model) and is joined before indexing."""
     job = repo.jobs.view(repo.ids)
@@ -116,6 +130,8 @@ def prepare(*, repo: AcquisitionRepository, acquisition, index, model, settings:
         raise ValueError("the fast path requires a completed discovery job")
     discovery = job.discovery
     timings: list[StageUsage] = []
+    if warm and not needs_indexing(discovery, repo, index):
+        warm = None
     warming = Thread(target=warm, daemon=True) if warm else None
     if warming:
         warming.start()
@@ -130,22 +146,36 @@ def prepare(*, repo: AcquisitionRepository, acquisition, index, model, settings:
 
     started = monotonic()
     tries = full_text_tries(discovery, screened, config.full_text_tries)
+    statuses = []
+    acquired = None
+
+    def on_drain(timestamp):
+        nonlocal acquired
+        acquired = timestamp
+        progress("index_wait", {"acquisition_seconds": round(timestamp - started, 2)})
+
+    options = {}
+    if overlap_index:
+        options["consumer"] = index_during_acquisition(index, warming, statuses, on_drain)
     batch = acquisition.run(discovery, seconds=config.acquisition_seconds, full_text_studies=tries,
-                            full_text_target=config.full_text_target)
+                            full_text_target=config.full_text_target, **options)
     if batch.time_limit_reached or batch.corpus is None:
         raise ValueError("acquisition incomplete; resume the same job")
     full_text = sorted(item.study_id for item in batch.outcomes if item.document.availability == "full_text")
-    timings.append(StageUsage(stage="acquire", seconds=round(monotonic() - started, 2)))
+    if acquired is None:
+        acquired = monotonic()
+    timings.append(StageUsage(stage="acquire", seconds=round(acquired - started, 2)))
     progress("acquire", {"full_text": full_text, "tried": list(tries), "corpus_id": batch.corpus.id,
                          "seconds": timings[-1].seconds})
 
-    started = monotonic()
-    if warming:
-        warming.join()
-    with worker_slot(repo.jobs.path):
-        statuses = [index.index(outcome) for outcome in batch.outcomes]
-    timings.append(StageUsage(stage="index", seconds=round(monotonic() - started, 2)))
+    if not overlap_index:
+        if warming:
+            warming.join()
+        with worker_slot(repo.jobs.path):
+            statuses = [index.index(outcome) for outcome in batch.outcomes]
+    timings.append(StageUsage(stage="index", seconds=round(monotonic() - acquired, 2)))
     progress("index", {"indexed": sum(item.status == "indexed" for item in statuses),
+                       "overlap": overlap_index,
                        "seconds": timings[-1].seconds})
 
     engine = ComparisonEngine()
@@ -172,9 +202,10 @@ def prepare(*, repo: AcquisitionRepository, acquisition, index, model, settings:
 def run_fast_path(*, repo: AcquisitionRepository, acquisition, index, model, settings: StrategySettings,
                   index_config_key: str, config: FastPathConfig = FastPathConfig(),
                   progress: Progress = lambda stage, detail: None,
-                  warm: Callable[[], None] | None = None) -> DecisionResult:
+                  warm: Callable[[], None] | None = None, overlap_index: bool = False) -> DecisionResult:
     ready = prepare(repo=repo, acquisition=acquisition, index=index, model=model, settings=settings,
-                    index_config_key=index_config_key, config=config, progress=progress, warm=warm)
+                    index_config_key=index_config_key, config=config, progress=progress, warm=warm,
+                    overlap_index=overlap_index)
 
     def investigate(check: VerificationCheck, calls: int):
         request = EvidenceRequest(study_id=check.study_id, version_id=check.version_id, question=check.question,

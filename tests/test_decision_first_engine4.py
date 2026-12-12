@@ -376,7 +376,10 @@ class RunnerTests(unittest.TestCase):
         make = self.run_runner(pinned="first")
         self.assertEqual(make.call_args.kwargs["snapshot"].snapshot_id, "first")
 
-    def run_runner(self, pinned):
+    def test_parallel_index_finishes_before_comparison(self):
+        self.run_runner(None, overlap=True)
+
+    def run_runner(self, pinned, overlap=False):
         from types import SimpleNamespace
 
         from research_gap.discovery.contracts import DiscoveryResult
@@ -394,7 +397,7 @@ class RunnerTests(unittest.TestCase):
                                     model_calls=0, model_tokens=0, unresolved_calls=0, elapsed_seconds=0)
         jobs = SimpleNamespace(path=Path("unused.sqlite"),
                                view=lambda _: SimpleNamespace(status="completed", discovery=discovery))
-        repo = SimpleNamespace(jobs=jobs, ids=ids)
+        repo = SimpleNamespace(jobs=jobs, ids=ids, get=lambda _: None)
         top = [f"s{i:02}" for i in range(19, 7, -1)]
         usage = StrategyUsage.model_validate({name: 0 for name in StrategyUsage.model_fields
                                               if name not in {"estimated_cost", "calls_by_phase"}}
@@ -405,7 +408,14 @@ class RunnerTests(unittest.TestCase):
         outcome = lambda study, kind: SimpleNamespace(study_id=study, document=SimpleNamespace(availability=kind))
         batch = SimpleNamespace(time_limit_reached=False, corpus=SimpleNamespace(id="corpus"),
                                 outcomes=[outcome("s19", "full_text"), outcome("s18", "abstract_only")])
-        acquisition = SimpleNamespace(run=unittest.mock.Mock(return_value=batch))
+        def acquire(*args, consumer=None, **kwargs):
+            if consumer is not None:
+                with consumer as submit:
+                    for item in batch.outcomes:
+                        submit(item)
+            return batch
+
+        acquisition = SimpleNamespace(run=unittest.mock.Mock(side_effect=acquire))
         index = SimpleNamespace(index=lambda item: SimpleNamespace(status="indexed"))
         snapshot = SimpleNamespace(snapshot_id="snap", matrix=SimpleNamespace(rows=()))
         stored = {"first": SimpleNamespace(snapshot_id="first", matrix=SimpleNamespace(rows=()))}
@@ -420,7 +430,7 @@ class RunnerTests(unittest.TestCase):
                              or snapshot_id),                 patch.object(runner, "stored_snapshot", side_effect=lambda repo, snapshot_id: stored[snapshot_id]):
             warmed = []
             result = runner.run_fast_path(repo=repo, acquisition=acquisition, index=index, model="model",
-                                          settings=settings, index_config_key="key",
+                                          settings=settings, index_config_key="key", overlap_index=overlap,
                                           progress=lambda stage, detail: events.append((stage, detail)),
                                           warm=lambda: warmed.append(True))
         self.assertEqual(warmed, [True])
@@ -428,7 +438,11 @@ class RunnerTests(unittest.TestCase):
         self.assertEqual(acquisition.run.call_args.kwargs["full_text_studies"],
                          tuple(item for item in top if item != "s18")[:6])
         self.assertEqual(acquisition.run.call_args.kwargs["full_text_target"], 3)
+        if overlap:
+            self.assertEqual(events.pop(1)[0], "index_wait")
         self.assertEqual([stage for stage, _ in events], ["screen", "acquire", "index", "compare", "decide", "gaps"])
+        self.assertEqual(events[2][1]["indexed"], 2)
+        self.assertEqual(events[2][1]["overlap"], overlap)
         # The decision and its checks get the 18-call cap minus the 8 kept for gaps and 3 screening calls.
         self.assertEqual(make.call_args.kwargs["call_budget"], 7)
         # The gap stage gets what is left of the 18-call cap after 3 screening calls and 1 decision call.

@@ -1,4 +1,4 @@
-"""Engine 5 evidence verification on a job whose fast path has finished (live included Luna route).
+"""Engine 5 evidence verification on a job whose fast path has finished (live included-plan route).
 
     python -m research_gap.verification --database DB --session-id S --job-id J --storage DIR --vector-path DIR
 
@@ -25,11 +25,9 @@ def _progress(stage: str, detail: dict) -> None:
 
 def settings_from_environment():
     """The fast path's settings (`RG_ENGINE2_SETTINGS`), so Engine 5 runs on the same route and limits."""
-    from ..llm_config import load_model_environment
-    from ..understanding.field_profiles import field_settings
+    from ..understanding.field_profiles import configured_field_settings
 
-    load_model_environment()
-    return field_settings(**json.loads(os.environ.get("RG_ENGINE2_SETTINGS") or "{}"))
+    return configured_field_settings()
 
 
 @contextmanager
@@ -61,7 +59,7 @@ def build(args, settings):
     chunks = ChunkConfig.model_validate(_verify_lock(LOCK)["chunk_config"])
     embedder = LocalSentenceEncoder(*chunks.embedding_identity.split("@"))
     index = PassageIndex.persistent(repo, chunks, embedder, args.vector_path)
-    acquisition_config = AcquisitionConfig(storage_root=args.storage, fallback_pages=0)
+    acquisition_config = AcquisitionConfig(storage_root=args.storage, retry_deadlines=False, fallback_pages=0)
     acquisition = AcquisitionService(repo, acquisition_config,
                                      PdfFetcher(acquisition_config, core_key=core_download_key()))
     with (httpx.Client(headers={"User-Agent": "ResearchGapAssistant/0.1"}) as client,
@@ -87,12 +85,13 @@ def main(argv: list[str] | None = None) -> int:
                         help="critic rounds; may only lower the limit of 2")
     parser.add_argument("--burst", type=int, default=5)
     parser.add_argument("--acquisition-seconds", type=float, default=120)
+    parser.add_argument("--sequential-index", action="store_true", help="Wait for all critic papers before indexing")
     args = parser.parse_args(argv)
     if not args.database.exists():
         parser.error(f"database not found: {args.database}")
     settings = settings_from_environment()
     if settings.billing_mode != "included_plan":
-        parser.error("evidence verification requires the included Luna route")
+        parser.error("evidence verification requires the included-plan route")
     limits = VerificationLimits(max_rounds=args.rounds)
 
     from ..jobs.worker import WorkerBusy
@@ -102,11 +101,11 @@ def main(argv: list[str] | None = None) -> int:
         with run_slot(args.database), build(args, settings) as parts:
             # One run at a time per job database (a second command gets WorkerBusy).
             result = run_verification(**parts, limits=limits, progress=_progress,
-                                      acquisition_seconds=args.acquisition_seconds)
+                                      acquisition_seconds=args.acquisition_seconds, overlap_index=not args.sequential_index)
     except (WorkerBusy, ValueError) as error:
         print(json.dumps({"error": str(error)}), file=sys.stderr)
         return 1
-    print(json.dumps(result.model_dump(mode="json"), ensure_ascii=False))
+    print(json.dumps(result.model_dump(mode="json"), ensure_ascii=True))
     return 0
 
 

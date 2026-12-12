@@ -89,7 +89,11 @@ class OmniRouteTests(unittest.TestCase):
         # also needs SYSTEMROOT/WINDIR to create an SSL context. No credentials are kept.
         platform_environment = {"PATH": os.environ.get("PATH", os.defpath)} | {
             name: os.environ[name] for name in ("SYSTEMROOT", "WINDIR", "TEMP", "TMP") if name in os.environ}
-        for overrides, expected in (({}, "gpt-6-luna"), ({"RG_OMNIROUTE_MODELS": "chatgpt/gpt-6.1-sol"}, "gpt-6.1-sol")):
+        for overrides, expected in (
+            ({}, "gpt-6-luna"),
+            ({"RG_OMNIROUTE_MODELS": "chatgpt/gpt-6.1-sol"}, "gpt-6.1-sol"),
+            ({"RG_REASONING_MODEL": "chatgpt/gpt-6.1-sol"}, "gpt-6.1-sol"),
+        ):
             with (
                 self.subTest(overrides=overrides),
                 patch.dict(os.environ, platform_environment | overrides, clear=True),

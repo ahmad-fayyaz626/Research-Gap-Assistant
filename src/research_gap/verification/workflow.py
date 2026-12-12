@@ -153,7 +153,7 @@ def run_verification(*, repo: AcquisitionRepository, model: StrategyModel, setti
                      acquisition, index, index_config_key: str, providers: Sequence, ranker,
                      limits: VerificationLimits = VerificationLimits(), progress: Progress = lambda stage, detail: None,
                      clock: Callable[[], float] = time, wait: Callable[[float], None] = sleep,
-                     acquisition_seconds: float = 120.0, adjudicate: bool = True,
+                     acquisition_seconds: float = 120.0, overlap_index: bool = False, adjudicate: bool = True,
                      rules: str | None = None) -> VerificationResult:
     """`adjudicate` (EV-O, EV-T12): every reject and retain goes to the evidence adjudicator and fails
     closed to `uncertain` unless upheld. The CLI always adjudicates; `False` keeps the critic layer alone
@@ -321,7 +321,7 @@ def run_verification(*, repo: AcquisitionRepository, model: StrategyModel, setti
                                     settings=settings, acquisition=acquisition, index=index,
                                     index_config_key=index_config_key, ledger=ledger, corpus_before=corpus_before,
                                     snapshot_before=snapshot, data_before=data, limits=reserve,
-                                    acquisition_seconds=acquisition_seconds,
+                                    acquisition_seconds=acquisition_seconds, overlap_index=overlap_index,
                                     progress=lambda stage, detail: report(stage, round_number,
                                                                           detail.pop("seconds"), **detail))
             snapshot, data = ingested.snapshot, ingested.data

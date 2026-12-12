@@ -15,7 +15,7 @@ from .planner import (
     Model, ModelReply, ModelRouteMismatch, ModelUnavailable, RESERVED_TOKENS,
     fallback, terms_key, validate_proposal,
 )
-from .providers import SearchError
+from .providers import BLOCKING_ERRORS, SearchError
 from .ranking import Ranker, arxiv_key, rank, study_groups
 from .repository import Journal
 
@@ -190,7 +190,7 @@ class Discovery:
         searches = list(state["searches"])
         blocked = {
             event.source for event in searches
-            if event.reason in {"authentication_rejected", "missing_api_key"}
+            if event.reason in BLOCKING_ERRORS
         }
         limits = self.request.limits
         for query in state["plans"][-1].queries:
@@ -231,7 +231,7 @@ class Discovery:
                     continue
                 event = self._execute(work, key, old)
                 searches.append(event)
-                if event.reason in {"authentication_rejected", "missing_api_key"}:
+                if event.reason in BLOCKING_ERRORS:
                     blocked.add(source)
                 if event.retryable and work.attempt <= limits.retries:
                     delay = max(event.retry_after, 0.25 * 2 ** (work.attempt - 1))

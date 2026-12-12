@@ -1,6 +1,8 @@
 """Turn a ranked discovery shortlist into durable, versioned source documents."""
 
+from contextlib import AbstractContextManager, nullcontext
 import json
+from typing import Callable
 from math import isfinite
 import os
 import re
@@ -17,6 +19,8 @@ from .fetcher import FetchError, PdfFetcher
 from .parser import ParseError
 from .processing import process_pdf
 from .repository import AcquisitionRepository, stable_key
+
+Consumer = AbstractContextManager[Callable[[AcquisitionOutcome], None]]
 
 
 def _pdf_locations(record: Record) -> tuple[str, ...]:
@@ -48,7 +52,7 @@ class AcquisitionService:
 
     def run(self, discovery: DiscoveryResult, *, seconds: float,
             full_text_studies: tuple[str, ...] | None = None,
-            full_text_target: int | None = None) -> AcquisitionBatchResult:
+            full_text_target: int | None = None, consumer: Consumer | None = None) -> AcquisitionBatchResult:
         """Acquire the shortlist. With `full_text_studies`, PDFs are tried only for those studies, in
         that order, until `full_text_target` full-text documents exist; every other study is committed
         from its abstract with `full_text_not_requested` (decision-first DF-04).
@@ -63,11 +67,13 @@ class AcquisitionService:
         critic = tuple(sorted({study.id for study in critic_studies(self.repository)}))
         # Initial acquisition shares the 45-study ledger but is limited to 25.
         return self.run_studies(discovery.selected, seconds=seconds, full_text_studies=full_text_studies,
-                                full_text_target=full_text_target, limit=25, exclude_from_corpus=critic)
+                                full_text_target=full_text_target, limit=25, exclude_from_corpus=critic,
+                                consumer=consumer)
 
     def run_studies(self, studies: tuple[RankedStudy, ...], *, seconds: float,
                     full_text_studies: tuple[str, ...] | None = None, full_text_target: int | None = None,
-                    limit: int = 45, exclude_from_corpus: tuple[str, ...] = ()) -> AcquisitionBatchResult:
+                    limit: int = 45, exclude_from_corpus: tuple[str, ...] = (),
+                    consumer: Consumer | None = None) -> AcquisitionBatchResult:
         """Acquire the given studies in order, admitting each against the job's study ledger up to `limit`
         (45 for Engine 5's critic studies). `run` is this with the shortlist and a limit of 25."""
         if not isfinite(seconds) or seconds <= 0:
@@ -93,7 +99,8 @@ class AcquisitionService:
             order += [study for study in studies if study.id not in set(full_text_studies)]
         else:
             order = list(studies)
-        with worker_slot(self.repository.jobs.path):
+        # Finish any work on committed documents before releasing the single-job lock.
+        with worker_slot(self.repository.jobs.path), (consumer or nullcontext()) as submit:
             for study in order:
                 if study.id in outcomes:
                     continue
@@ -113,6 +120,8 @@ class AcquisitionService:
                         break
                     self.repository.commit(saved)
                 outcomes[study.id] = saved
+                if submit is not None:
+                    submit(saved)
             corpus, attempted, failures = self.repository.summary(exclude_from_corpus)
         documents = [outcome.document for outcome in outcomes.values()]
         return AcquisitionBatchResult(

@@ -23,6 +23,12 @@ This document is the project baseline. [image.png](image.png) shows the engine b
 
 **Decision-first path (approved 2026-12-11, budget amended 2026-12-12).** The default analysis answers whether the idea leaves a gap, within about six minutes and at most eighteen Luna calls after discovery. It screens the abstracts of the 12 top-ranked studies and compares them, labelling abstract evidence as such. It then decides and verifies only the evidence that decides the answer. Whatever the verdict, it then proposes up to five grounded literature gaps for Engine 5. Eight of the eighteen calls are reserved for those gaps. Comprehensive reading is opt-in. [Decision-first specification](specs/platform/decision-first/spec.md)
 
+## Shared model selection
+
+For a new run, `RG_REASONING_MODEL` selects a single direct OmniRoute ID, either `chatgpt/gpt-6-luna` or `chatgpt/gpt-6.1-sol`. It overrides the discovery list and the downstream model field. Use the same setting in each process and restore the original configuration for replay. With the override unset, existing per-engine configuration applies. Engine 3 comparison and local embeddings are independent of this setting.
+
+The Luna limits below apply equally to Sol. Use an included connection with paid routing and gateway fallback disabled. The client checks the returned model and token counts. A successful response alone cannot establish the connection's billing terms. See the [matched diagnostic](specs/platform/model-routing/verification.md).
+
 ## Runtime and data ownership
 
 FastAPI accepts a research idea and constraints, persists the session and queued job in SQLite, and returns their IDs. One local worker runs discovery, with LangGraph coordinating discovery decisions. Engine 2 runs as explicit stages against the completed job in the same repository. Its mutating stages share the local worker lock. The planned React and TypeScript dashboard will submit and poll jobs through the API.
@@ -33,7 +39,7 @@ FastAPI accepts a research idea and constraints, persists the session and queued
 | Local document storage | Permitted source files and extracted text with version and location mappings. |
 | Persistent ChromaDB | Session- and paper-scoped passage retrieval using local Sentence Transformers embeddings. Rebuildable from the stored sources and index configuration. |
 | NetworkX | Engine 3 typed evidence graph, backed by the same evidence records as the comparison matrix. |
-| Provider adapters | Discovery uses OpenAlex, CORE, and arXiv adapters. Engine 2 uses the shared OmniRoute client through its own structured inference adapter and settings. Its approved live route is `chatgpt/gpt-6-luna` on the configured included connection. |
+| Provider adapters | Discovery uses OpenAlex, CORE, and arXiv adapters. Engine 2 uses the shared OmniRoute client through its structured inference adapter. The fast path and critic share the same included-plan selection. |
 
 All research data is associated with a session ID, directly or through an explicit membership record. A job identifies one execution. Keep job execution, storage interfaces, and application logic separate. The first release assumes a local single user and requires no external queue, database server, object store, or authentication service.
 

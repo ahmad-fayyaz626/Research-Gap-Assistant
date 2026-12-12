@@ -14,6 +14,7 @@ class AcquisitionConfig(Contract):
     max_bytes: int = Field(default=25_000_000, ge=5, le=25_000_000)
     timeout_seconds: float = Field(default=20, gt=0, le=20)
     max_redirects: int = Field(default=3, ge=0, le=3)
+    retry_deadlines: bool = True
     retries: int = Field(default=1, ge=0, le=1)
     per_host_interval: float = Field(default=1, ge=0)
     max_pages: int = Field(default=300, ge=1)

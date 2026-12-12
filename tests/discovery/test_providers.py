@@ -66,6 +66,14 @@ class ProviderTests(unittest.TestCase):
         self.assertIn("https://core.ac.uk/download/42.pdf", page.records[0].locations)
         self.assertNotIn("Full text is not retained", page.model_dump_json())
 
+    def test_openalex_key_is_trimmed_and_denial_reports_no_secrets(self):
+        def respond(request):
+            self.assertEqual(request.url.params["api_key"], "fixture-key")
+            return httpx.Response(401)
+
+        with self.assertRaisesRegex(SearchError, "^authentication_rejected$"):
+            OpenAlex(self.client(respond), " fixture-key ").fetch(self.request, self.query, None, 3)
+
     def test_core_missing_key_sends_no_request(self):
         client = self.client(lambda request: self.fail("Unexpected CORE request"))
         with self.assertRaisesRegex(SearchError, "^missing_api_key$"):
@@ -152,7 +160,9 @@ class ProviderTests(unittest.TestCase):
         for provider in (OpenAlex, Core, Arxiv):
             for respond, detail, can_retry, delay in cases:
                 with self.subTest(provider=provider.__name__, detail=detail):
-                    with self.assertRaisesRegex(SearchError, detail) as error:
+                    expected = ("anonymous_access_denied" if provider is OpenAlex
+                                and detail == "authentication_rejected" else detail)
+                    with self.assertRaisesRegex(SearchError, expected) as error:
                         client = self.client(respond)
                         adapter = Core(client, "test-value") if provider is Core else provider(client)
                         adapter.fetch(self.request, self.query, None, 3)

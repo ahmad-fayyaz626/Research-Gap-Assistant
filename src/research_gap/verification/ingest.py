@@ -13,6 +13,7 @@ from time import monotonic
 
 from pydantic import Field
 
+from ..acquisition.indexing import index_during_acquisition
 from ..acquisition.repository import AcquisitionRepository
 from ..acquisition.service import AcquisitionService, _pdf_locations
 from ..comparison.contracts import ABSTRACT_STATUS, FACTUAL_STATUSES
@@ -73,7 +74,7 @@ def ingest_round(*, repo: AcquisitionRepository, round_number: int, search: Sear
                  settings: StrategySettings, acquisition: AcquisitionService, index: PassageIndex,
                  index_config_key: str, ledger: VerificationLedger, corpus_before: str, snapshot_before,
                  data_before, limits: VerificationLimits = VerificationLimits(),
-                 acquisition_seconds: float = 120.0,
+                 acquisition_seconds: float = 120.0, overlap_index: bool = False,
                  progress: Callable[[str, dict], None] = lambda stage, detail: None) -> Ingested:
     """`progress` receives one line per stage (screen, acquire, index, rebuild), each with its seconds."""
     if search.round_number != round_number:
@@ -100,14 +101,20 @@ def ingest_round(*, repo: AcquisitionRepository, round_number: int, search: Sear
                                remaining_calls=limits.max_luna_calls - ledger.calls_used())
     progress("screen", {"studies": len(studies), "calls": screening.usage.calls, "seconds": lap()})
     tries = full_text_order(search, limits.max_full_text_tries_per_round)
+    statuses = []
+    options = {}
+    if overlap_index:
+        # Record the acquisition boundary before the ordered worker drains.
+        options["consumer"] = index_during_acquisition(index, None, statuses, marks.append)
     batch = acquisition.run_studies(studies, seconds=acquisition_seconds, full_text_studies=tries,
-                                    full_text_target=limits.max_full_text_per_round, limit=45)
+                                    full_text_target=limits.max_full_text_per_round, limit=45, **options)
     if batch.time_limit_reached or batch.corpus is None:
         raise ValueError("acquisition incomplete; resume the same job")
     progress("acquire", {"admitted": len(batch.outcomes), "tried": list(tries), "corpus_id": batch.corpus.id,
-                         "seconds": lap()})
-    with worker_slot(repo.jobs.path):
-        statuses = [index.index(outcome) for outcome in batch.outcomes]
+                         "seconds": round(marks[-1] - marks[-2], 3) if overlap_index else lap()})
+    if not overlap_index:
+        with worker_slot(repo.jobs.path):
+            statuses = [index.index(outcome) for outcome in batch.outcomes]
     progress("index", {"indexed": sum(item.status == "indexed" for item in statuses), "seconds": lap()})
 
     corpus_after = batch.corpus.id

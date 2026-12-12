@@ -1,4 +1,4 @@
-"""Decision-first fast path on a completed discovery job (live included Luna route).
+"""Decision-first fast path on a completed discovery job (live included-plan route).
 
     python -m research_gap.gaps --database DB --session-id S --job-id J --storage DIR --vector-path DIR
 
@@ -9,7 +9,6 @@ Credentials are read from the environment by the existing adapters and are never
 
 import argparse
 import json
-import os
 import sys
 from pathlib import Path
 
@@ -34,6 +33,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--full-text-tries", type=int, default=FULL_TEXT_TRIES)
     parser.add_argument("--acquisition-seconds", type=float, default=240)
     parser.add_argument("--burst", type=int, default=5)
+    parser.add_argument("--sequential-index", action="store_true",
+                        help="Wait for all papers before indexing instead of overlapping acquisition")
     parser.add_argument("--fallback-pages", type=int, default=0,
                         help="layout re-parse pages per PDF; 0 in the fast path (it added no text in the live run "
                              "and cost about 40 s per PDF)")
@@ -62,7 +63,7 @@ def main(argv: list[str] | None = None) -> int:
     from ..rag.contracts import ChunkConfig
     from ..rag.store import PassageIndex
     from ..reranking_evaluation import _verify_lock
-    from ..understanding.field_profiles import WireSizeBound, field_settings
+    from ..understanding.field_profiles import WireSizeBound, configured_field_settings
     from ..understanding.strategy_model import OmniRouteExtraction
 
     repo = AcquisitionRepository(JobRepository(args.database), JobIds(session_id=args.session_id, job_id=args.job_id))
@@ -70,18 +71,19 @@ def main(argv: list[str] | None = None) -> int:
     embedder = LocalSentenceEncoder(*chunks.embedding_identity.split("@"))
     index = PassageIndex.persistent(repo, chunks, embedder, args.vector_path)
     load_model_environment()
-    acquisition_config = AcquisitionConfig(storage_root=args.storage, fallback_pages=args.fallback_pages)
+    acquisition_config = AcquisitionConfig(storage_root=args.storage, retry_deadlines=False, fallback_pages=args.fallback_pages)
     acquisition = AcquisitionService(repo, acquisition_config,
                                      PdfFetcher(acquisition_config, core_key=core_download_key()))
-    settings = field_settings(**json.loads(os.environ.get("RG_ENGINE2_SETTINGS") or "{}"))
+    settings = configured_field_settings()
     if settings.billing_mode != "included_plan":
-        parser.error("the fast path requires the included Luna route")
+        parser.error("the fast path requires the included-plan route")
     try:
         with httpx.Client(trust_env=False) as client:
             model = OmniRouteExtraction.configured(client, settings, WireSizeBound(), qualified=True,
                                                    burst=args.burst)
             options = dict(repo=repo, acquisition=acquisition, index=index, model=model, settings=settings,
                            index_config_key=chunks.key, config=config, progress=_progress,
+                           overlap_index=not args.sequential_index,
                            warm=lambda: embedder.encode_passages(["warm-up"], max_content_tokens=chunks.max_tokens))
             if args.through == "compare":
                 from ..comparison.__main__ import _summary
@@ -90,13 +92,13 @@ def main(argv: list[str] | None = None) -> int:
                 print(json.dumps({"stages": [item.model_dump(mode="json") for item in ready.timings],
                                   "screened": list(ready.screened),
                                   "unscreened": list(ready.screening.unscreened_study_ids),
-                                  "snapshot": _summary(ready.snapshot, replayed=False)}, ensure_ascii=False))
+                                  "snapshot": _summary(ready.snapshot, replayed=False)}, ensure_ascii=True))
                 return 0
             result = run_fast_path(**options)
     except (WorkerBusy, ValueError) as error:
         print(json.dumps({"error": str(error)}), file=sys.stderr)
         return 1
-    print(json.dumps(result.model_dump(mode="json"), ensure_ascii=False))
+    print(json.dumps(result.model_dump(mode="json"), ensure_ascii=True))
     return 0
 
 

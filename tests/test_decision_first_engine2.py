@@ -18,6 +18,9 @@ from research_gap.acquisition.repository import AcquisitionRepository
 from research_gap.acquisition.service import AcquisitionService
 from research_gap.discovery.contracts import DiscoveryResult
 from research_gap.discovery.planner import OmniRoute
+from research_gap.acquisition.indexing import index_during_acquisition
+from research_gap.gaps.runner import needs_indexing
+from research_gap.jobs.worker import WorkerBusy, worker_slot
 from research_gap.jobs.contracts import SubmitResearch
 from research_gap.jobs.repository import JobRepository
 from research_gap.understanding import strategy_model
@@ -312,6 +315,61 @@ class SelectiveAcquisitionTests(unittest.TestCase):
             **self.ids.model_dump(), idea="edge inference", selected=studies, status="complete", coverage={},
             shortfall=0, stop_reason="test_fixture", model="fixture", ranker="fixture", provider_calls=0,
             model_calls=0, model_tokens=0, unresolved_calls=0, elapsed_seconds=0)
+
+    def test_warmup_skipped_only_for_a_complete_current_index(self):
+        index = unittest.mock.Mock()
+        self.assertTrue(needs_indexing(self.discovery, self.repo, index))
+        self.acquisition.run(self.discovery, seconds=60, full_text_studies=(), full_text_target=0)
+        index.status.return_value = None
+        self.assertTrue(needs_indexing(self.discovery, self.repo, index))
+        index.status.return_value = SimpleNamespace(status="failed")
+        self.assertTrue(needs_indexing(self.discovery, self.repo, index))
+        index.status.return_value = SimpleNamespace(status="indexed")
+        self.assertFalse(needs_indexing(self.discovery, self.repo, index))
+
+    def test_index_overlaps_acquisition_under_one_lock(self):
+        started, acquiring = threading.Event(), threading.Event()
+        warm = unittest.mock.Mock()
+        statuses, drain = [], []
+        acquire = self.acquisition._acquire
+
+        def process(item):
+            warm.join.assert_called()
+            self.assertEqual(self.repo.get(item.study_id), item)
+            if item.study_id == "nopdf":
+                started.set()
+                self.assertTrue(acquiring.wait(5))
+            with self.assertRaises(WorkerBusy):
+                with worker_slot(self.jobs.path):
+                    self.fail("worker lock released early")
+            return item.study_id
+
+        def fetch(study, deadline):
+            if study.id == "first":
+                self.assertTrue(started.wait(5))
+                acquiring.set()
+            return acquire(study, deadline)
+
+        with patch.object(self.acquisition, "_acquire", fetch):
+            batch = self.acquisition.run(
+                self.discovery, seconds=60, full_text_studies=("nopdf", "first"), full_text_target=1,
+                consumer=index_during_acquisition(SimpleNamespace(index=process), warm, statuses, drain.append))
+        self.assertEqual(statuses, [item.study_id for item in batch.outcomes])
+        self.assertEqual(len(drain), 1)
+
+    def test_index_exception_releases_lock_and_replay_reuses_documents(self):
+        index = unittest.mock.Mock()
+        index.index.side_effect = RuntimeError("index offline")
+        with self.assertRaisesRegex(RuntimeError, "index offline"):
+            self.acquisition.run(self.discovery, seconds=60, full_text_studies=("first",), full_text_target=1,
+                                 consumer=index_during_acquisition(index, None, [], lambda _: None))
+        statuses = []
+        index.index.side_effect = lambda item: item.study_id
+        batch = self.acquisition.run(self.discovery, seconds=60, full_text_studies=("first",), full_text_target=1,
+                                     consumer=index_during_acquisition(index, None, statuses, lambda _: None))
+        self.assertEqual(statuses, [item.study_id for item in batch.outcomes])
+        self.assertEqual(self.requests, ["/first.pdf"])
+        self.assertEqual(batch.attempted_studies, 4)
 
     def test_full_text_only_until_target_and_replay(self):
         run = lambda: self.acquisition.run(self.discovery, seconds=60,  # noqa: E731
