@@ -25,3 +25,13 @@ These datasets are specified in the [Engine 3 final plan](../../specs/003-resear
 | `engine3-scenarios-v1.json` | — | 23 multi-study scenarios with full expected outputs (version mismatch, gate failures, unknown states, conflict kinds, gap checks), plus 9 gap-aggregation cases | Golden and component accuracy |
 
 Two choices in `edge-latency-comparison-v1` are synthetic and must stay labeled as such: analyzing both versions of `benchmark` (real Engine 2 analyzes one version per study per job), and the `latency` metric label on `counterexample` (recall for "median inference latency" phrasing is measured separately in the scenarios set).
+
+## Engine 5 critic dataset (frozen 2026-12-12)
+
+[engine5-critic-v1.json](engine5-critic-v1.json) is the offline acceptance dataset for Engine 5, evidence verification ([EV-T02](../../specs/005-evidence-verification/tasks/EV-T02-dataset/task.md)). It is synthetic. Studies, authors, DOIs (prefix `10.5555/`), arXiv IDs (`2999.`) and PDF links (`example.invalid`) are invented.
+
+- **Starting job:** six studies, A to F. Four have full text with verified limitation claims. Two are abstract-only with screened limitation statements. There are five candidate gaps, G1 to G5. `tests/verification/fixtures.py` seeds them into a real job database through the Engine 2 write paths, builds the Engine 3 snapshot, and stores the fast-path results where the fast path stores them.
+- **Search pool:** six new studies (N1 to N6), one title-only look-alike (X), three other-provider copies of starting studies, and 30 filler studies (`BULK`). It also holds frozen provider pages keyed by query terms and one scripted full-text check (N1).
+- **Scenarios S1 to S7:** each has a scripted critic and expected results. They cover all four outcomes, refinement and late refinement, a cross-candidate flip, early stopping, study identity, the 10-per-round and 45-in-total caps, a full provider outage and invalid critic replies. Expected results were written from rules EV-G and EV-H before any Engine 5 logic existed.
+- **Review:** an AI self-review by the authoring agent against EV-G and EV-H, recorded in the EV-T02 evaluation. It is not an independent human review.
+- **Freeze:** the SHA-256 with CRLF normalized to LF is `8ceb721d787b9a77624836c8e9e5efd22a80e013410b90898ea0ca629d2bcd0b`. `tests/verification/test_dataset.py` checks it. Any change needs a new ID (`engine5-critic-v2`).

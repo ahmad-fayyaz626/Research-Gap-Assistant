@@ -1,6 +1,6 @@
 # EV-T02 · Frozen dataset `engine5-critic-v1`
 
-**Depends on:** EV-T01 · **Requirements:** EV-01 to EV-08 (acceptance data) · **Status:** Not started
+**Depends on:** EV-T01 · **Requirements:** EV-01 to EV-08 (acceptance data) · **Status:** Done (2026-12-12)
 
 ## Goal
 
@@ -53,6 +53,8 @@ Running Engine 5 on the dataset. That is EV-T08 to EV-T10.
 
 ## Done when
 
-- [ ] The dataset and the README section exist, and the dataset is frozen with a date.
-- [ ] `test_dataset.py` passes.
-- [ ] The dataset review is recorded in `evaluation.md`.
+- [x] The dataset and the README section exist, and the dataset is frozen with a date.
+- [x] `test_dataset.py` passes.
+- [x] The dataset review is recorded in `evaluation.md`.
+
+**As built.** The offsets were computed by a one-off builder script that is not committed, so that re-running it cannot overwrite the frozen file. The JSON is the source of truth. The rule "expected `reason_codes` must be present, others may be added" was added to `meta.conventions` during the review.

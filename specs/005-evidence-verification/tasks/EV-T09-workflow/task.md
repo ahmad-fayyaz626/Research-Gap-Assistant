@@ -37,7 +37,7 @@ store + return result
 
 - **Candidates for a check:** new studies of this round that have indexed full text (`gaps.decide.full_text_version`). Studies found by a counter query come first, then the selection order. At most `max_checks_per_round`.
 - **Question:** the question of the revision whose query found the study.
-- **Field:** the most frequent `GapSignal.field` among that gap's `GapMetadata.signal_ids`. Ties are broken by field order in `FIELDS`. A refined revision uses its gap's field.
+- **Field:** `findings` for a study found by a counter query (what the study did or measured), and `limitations` for a study found by a supporting query (what the study states it left open). The answer is stored in Engine 3 under this field. Using the gap's own signal field (usually `limitations`) would file a counter-study's measured result as one of its limitations, and that would feed false limitation signals to Engine 4. (Changed while writing EV-T02, 2026-12-12.)
 - **Purpose:** `"counterexample"` for counter-query studies, `"candidate"` otherwise.
 - **Run with** `gaps.decide.run_checks(checks, data, investigate, budget)`, where `budget = min(2 * max_checks_per_round, remaining − 1)`. One call is kept for the reassessment.
 - **`investigate`** wraps `investigate_paper(..., strategy="verification_on_demand")` with `EvidenceBudget(max_calls=min(calls, 2), max_iterations=1)`. That is exactly 2 calls per check (read and verify).

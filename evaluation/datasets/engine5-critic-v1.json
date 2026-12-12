@@ -1,0 +1,2638 @@
+{
+ "meta": {
+  "id": "engine5-critic-v1",
+  "status": "frozen",
+  "frozen": "2026-12-12",
+  "synthetic": true,
+  "purpose": "Engine 5 (evidence verification) offline acceptance: all four outcomes, refinement chains, cross-candidate reassessment, early stopping, study identity, caps, provider outage and invalid critic replies (specs/005-evidence-verification, EV-T02).",
+  "change_policy": "Any change to records, scripts or expected outputs requires a new dataset ID (engine5-critic-v2). This file stays unchanged.",
+  "reviewer": "Claude (the authoring AI agent), self-review against EV-G and EV-H. Not an independent human review.",
+  "identifiers": "Invented. DOIs use the reserved prefix 10.5555/; arXiv IDs start with 2999.; PDF links use the reserved domain example.invalid.",
+  "conventions": {
+   "labels": "A-F are starting studies, N1-N6 and X are new studies, BULK expands to 30 filler studies, *-copy are other-provider copies of starting studies.",
+   "evidence_refs": "A critic script cites evidence as {study, field, quote_contains[, tier]}; the test critic resolves it to the alias shown in the brief it receives. {alias} is passed through unchanged.",
+   "revisions": "G3' is the first refinement of G3, G3'' the second.",
+   "screening": "A new study's scripted screening names a field, a 1-based abstract sentence and a value; the abstract is split on '. '.",
+   "expected_final": "decisive lists [study label, exact quote] for the decisive side (conflicting for reject, supporting for retain and refine).",
+   "reason_codes": "Expected reason_codes must all be present on the decision; other codes may be added.",
+   "stops_search": "null means not asserted."
+  }
+ },
+ "session": {
+  "idea": "Energy-aware federated keyword spotting on microcontrollers",
+  "date_from": "2020-01-01",
+  "language": "en"
+ },
+ "starting": {
+  "index_config_key": "pinned-key",
+  "studies": [
+   {
+    "label": "A",
+    "study_id": "e5-a",
+    "title": "TinyFed-KWS: federated keyword spotting on microcontrollers",
+    "scored_version_id": "e5-a-v1",
+    "versions": [
+     {
+      "version_id": "e5-a-v1",
+      "kind": "published",
+      "peer_reviewed": true,
+      "abstract": "We train a keyword spotting model with federated averaging on microcontrollers. The model reaches 91% accuracy on ten English keywords.",
+      "authors": [
+       "Ada Synthetic",
+       "Ben Fixture"
+      ],
+      "doi": "10.5555/e5.a",
+      "arxiv_id": null,
+      "published": "2023-03-01",
+      "language": "en"
+     }
+    ],
+    "acquired": {
+     "version_id": "e5-a-v1",
+     "document_id": "e5-a-doc",
+     "availability": "full_text",
+     "parsing": "parsed",
+     "pages": [
+      "We train a keyword spotting model with federated averaging on Cortex-M4 microcontrollers. We did not measure energy consumption on the device."
+     ]
+    },
+    "passages": [
+     {
+      "id": "e5-a-s1",
+      "kind": "analysis_slice",
+      "document_id": "e5-a-doc",
+      "page": 1,
+      "start": 0,
+      "quote": "We train a keyword spotting model with federated averaging on Cortex-M4 microcontrollers."
+     },
+     {
+      "id": "e5-a-s2",
+      "kind": "analysis_slice",
+      "document_id": "e5-a-doc",
+      "page": 1,
+      "start": 90,
+      "quote": "We did not measure energy consumption on the device."
+     }
+    ],
+    "claims": [
+     {
+      "claim_id": "e5-a-methods",
+      "source": "strategy_C",
+      "version_id": "e5-a-v1",
+      "field": "methods",
+      "subject": "TinyFed-KWS: federated keyword spotting on microcontrollers",
+      "attribute": "methods",
+      "value": "We train a keyword spotting model with federated averaging on Cortex-M4 microcontrollers.",
+      "qualifiers": [],
+      "polarity": "positive",
+      "verdict": "fully_supported",
+      "citations": [
+       "e5-a-s1"
+      ],
+      "possible_conflicts": [],
+      "clause_support": [
+       [
+        "We train a keyword spotting model with federated averaging on Cortex-M4 microcontrollers.",
+        [
+         [
+          "e5-a-s1",
+          "We train a keyword spotting model with federated averaging on Cortex-M4 microcontrollers.",
+          null
+         ]
+        ]
+       ]
+      ]
+     },
+     {
+      "claim_id": "e5-a-limitations",
+      "source": "strategy_C",
+      "version_id": "e5-a-v1",
+      "field": "limitations",
+      "subject": "TinyFed-KWS: federated keyword spotting on microcontrollers",
+      "attribute": "limitations",
+      "value": "We did not measure energy consumption on the device.",
+      "qualifiers": [],
+      "polarity": "positive",
+      "verdict": "fully_supported",
+      "citations": [
+       "e5-a-s2"
+      ],
+      "possible_conflicts": [],
+      "clause_support": [
+       [
+        "We did not measure energy consumption on the device.",
+        [
+         [
+          "e5-a-s2",
+          "We did not measure energy consumption on the device.",
+          null
+         ]
+        ]
+       ]
+      ]
+     }
+    ],
+    "profile": {
+     "version_id": "e5-a-v1",
+     "evidence_source": "full_text",
+     "status": "partial",
+     "fields": {
+      "methods": {
+       "extraction": "supported",
+       "field_state": "stated",
+       "evidence_level": "verified",
+       "support_verdict": "fully_supported",
+       "claim_id": "e5-a-methods"
+      },
+      "limitations": {
+       "extraction": "supported",
+       "field_state": "stated",
+       "evidence_level": "verified",
+       "support_verdict": "fully_supported",
+       "claim_id": "e5-a-limitations"
+      }
+     }
+    }
+   },
+   {
+    "label": "B",
+    "study_id": "e5-b",
+    "title": "Federated keyword spotting for smart speakers",
+    "scored_version_id": "e5-b-v1",
+    "versions": [
+     {
+      "version_id": "e5-b-v1",
+      "kind": "published",
+      "peer_reviewed": true,
+      "abstract": "We study federated keyword spotting for smart speakers. Accuracy improves by 3 points over local training.",
+      "authors": [
+       "Cora Example",
+       "Dan Sample"
+      ],
+      "doi": "10.5555/e5.b",
+      "arxiv_id": null,
+      "published": "2023-03-01",
+      "language": "en"
+     }
+    ],
+    "acquired": {
+     "version_id": "e5-b-v1",
+     "document_id": "e5-b-doc",
+     "availability": "full_text",
+     "parsing": "parsed",
+     "pages": [
+      "We study federated keyword spotting for smart speakers. Our evaluation covers only English keywords."
+     ]
+    },
+    "passages": [
+     {
+      "id": "e5-b-s1",
+      "kind": "analysis_slice",
+      "document_id": "e5-b-doc",
+      "page": 1,
+      "start": 56,
+      "quote": "Our evaluation covers only English keywords."
+     }
+    ],
+    "claims": [
+     {
+      "claim_id": "e5-b-limitations",
+      "source": "strategy_C",
+      "version_id": "e5-b-v1",
+      "field": "limitations",
+      "subject": "Federated keyword spotting for smart speakers",
+      "attribute": "limitations",
+      "value": "Our evaluation covers only English keywords.",
+      "qualifiers": [],
+      "polarity": "positive",
+      "verdict": "fully_supported",
+      "citations": [
+       "e5-b-s1"
+      ],
+      "possible_conflicts": [],
+      "clause_support": [
+       [
+        "Our evaluation covers only English keywords.",
+        [
+         [
+          "e5-b-s1",
+          "Our evaluation covers only English keywords.",
+          null
+         ]
+        ]
+       ]
+      ]
+     }
+    ],
+    "profile": {
+     "version_id": "e5-b-v1",
+     "evidence_source": "full_text",
+     "status": "partial",
+     "fields": {
+      "limitations": {
+       "extraction": "supported",
+       "field_state": "stated",
+       "evidence_level": "verified",
+       "support_verdict": "fully_supported",
+       "claim_id": "e5-b-limitations"
+      }
+     }
+    }
+   },
+   {
+    "label": "C",
+    "study_id": "e5-c",
+    "title": "Privacy-preserving wake-word detection across devices",
+    "scored_version_id": "e5-c-v1",
+    "versions": [
+     {
+      "version_id": "e5-c-v1",
+      "kind": "published",
+      "peer_reviewed": true,
+      "abstract": "We propose a privacy-preserving wake-word detector trained across devices. All experiments use English keywords only.",
+      "authors": [
+       "Eve Mock"
+      ],
+      "doi": "10.5555/e5.c",
+      "arxiv_id": null,
+      "published": "2023-03-01",
+      "language": "en"
+     }
+    ],
+    "acquired": {
+     "version_id": "e5-c-v1",
+     "document_id": "e5-c-doc",
+     "availability": "abstract_only",
+     "parsing": "not_attempted",
+     "abstract": "We propose a privacy-preserving wake-word detector trained across devices. All experiments use English keywords only.",
+     "source_reason": "full_text_not_requested"
+    },
+    "screening": {
+     "version_id": "e5-c-v1",
+     "status": "screened",
+     "fields": {
+      "problem": {
+       "status": "not_stated_in_abstract"
+      },
+      "methods": {
+       "status": "not_stated_in_abstract"
+      },
+      "datasets": {
+       "status": "not_stated_in_abstract"
+      },
+      "metrics": {
+       "status": "not_stated_in_abstract"
+      },
+      "findings": {
+       "status": "not_stated_in_abstract"
+      },
+      "limitations": {
+       "status": "stated",
+       "value": "experiments use English keywords only",
+       "span": {
+        "start": 75,
+        "quote": "All experiments use English keywords only."
+       }
+      }
+     }
+    }
+   },
+   {
+    "label": "D",
+    "study_id": "e5-d",
+    "title": "Quantized federated keyword spotting",
+    "scored_version_id": "e5-d-v1",
+    "versions": [
+     {
+      "version_id": "e5-d-v1",
+      "kind": "published",
+      "peer_reviewed": true,
+      "abstract": "We quantize federated keyword spotting models to 8 bits. Quantization keeps accuracy within one point.",
+      "authors": [
+       "Finn Stub",
+       "Gil Dummy"
+      ],
+      "doi": null,
+      "arxiv_id": "2999.00004",
+      "published": "2023-03-01",
+      "language": "en"
+     }
+    ],
+    "acquired": {
+     "version_id": "e5-d-v1",
+     "document_id": "e5-d-doc",
+     "availability": "full_text",
+     "parsing": "parsed",
+     "pages": [
+      "We quantize federated keyword spotting models to 8 bits. Robustness to background noise was not evaluated."
+     ]
+    },
+    "passages": [
+     {
+      "id": "e5-d-s1",
+      "kind": "analysis_slice",
+      "document_id": "e5-d-doc",
+      "page": 1,
+      "start": 57,
+      "quote": "Robustness to background noise was not evaluated."
+     }
+    ],
+    "claims": [
+     {
+      "claim_id": "e5-d-limitations",
+      "source": "strategy_C",
+      "version_id": "e5-d-v1",
+      "field": "limitations",
+      "subject": "Quantized federated keyword spotting",
+      "attribute": "limitations",
+      "value": "Robustness to background noise was not evaluated.",
+      "qualifiers": [],
+      "polarity": "positive",
+      "verdict": "fully_supported",
+      "citations": [
+       "e5-d-s1"
+      ],
+      "possible_conflicts": [],
+      "clause_support": [
+       [
+        "Robustness to background noise was not evaluated.",
+        [
+         [
+          "e5-d-s1",
+          "Robustness to background noise was not evaluated.",
+          null
+         ]
+        ]
+       ]
+      ]
+     }
+    ],
+    "profile": {
+     "version_id": "e5-d-v1",
+     "evidence_source": "full_text",
+     "status": "partial",
+     "fields": {
+      "limitations": {
+       "extraction": "supported",
+       "field_state": "stated",
+       "evidence_level": "verified",
+       "support_verdict": "fully_supported",
+       "claim_id": "e5-d-limitations"
+      }
+     }
+    }
+   },
+   {
+    "label": "E",
+    "study_id": "e5-e",
+    "title": "EdgeAudio: keyword spotting at the edge",
+    "scored_version_id": "e5-e-v1",
+    "versions": [
+     {
+      "version_id": "e5-e-v1",
+      "kind": "published",
+      "peer_reviewed": true,
+      "abstract": "We deploy keyword spotting on edge devices for one day. Long-term deployment effects remain future work.",
+      "authors": [
+       "Hal Fake"
+      ],
+      "doi": "10.5555/e5.e",
+      "arxiv_id": null,
+      "published": "2023-03-01",
+      "language": "en"
+     }
+    ],
+    "acquired": {
+     "version_id": "e5-e-v1",
+     "document_id": "e5-e-doc",
+     "availability": "abstract_only",
+     "parsing": "not_attempted",
+     "abstract": "We deploy keyword spotting on edge devices for one day. Long-term deployment effects remain future work.",
+     "source_reason": "full_text_not_requested"
+    },
+    "screening": {
+     "version_id": "e5-e-v1",
+     "status": "screened",
+     "fields": {
+      "problem": {
+       "status": "not_stated_in_abstract"
+      },
+      "methods": {
+       "status": "not_stated_in_abstract"
+      },
+      "datasets": {
+       "status": "not_stated_in_abstract"
+      },
+      "metrics": {
+       "status": "not_stated_in_abstract"
+      },
+      "findings": {
+       "status": "not_stated_in_abstract"
+      },
+      "limitations": {
+       "status": "stated",
+       "value": "long-term deployment effects remain future work",
+       "span": {
+        "start": 56,
+        "quote": "Long-term deployment effects remain future work."
+       }
+      }
+     }
+    }
+   },
+   {
+    "label": "F",
+    "study_id": "e5-f",
+    "title": "Private federated keyword spotting",
+    "scored_version_id": "e5-f-v1",
+    "versions": [
+     {
+      "version_id": "e5-f-v1",
+      "kind": "published",
+      "peer_reviewed": true,
+      "abstract": "We add differential privacy to federated keyword spotting. Privacy costs two accuracy points.",
+      "authors": [
+       "Ivy Proxy",
+       "Jon Double"
+      ],
+      "doi": "10.5555/e5.f",
+      "arxiv_id": null,
+      "published": "2023-03-01",
+      "language": "en"
+     }
+    ],
+    "acquired": {
+     "version_id": "e5-f-v1",
+     "document_id": "e5-f-doc",
+     "availability": "full_text",
+     "parsing": "parsed",
+     "pages": [
+      "We add differential privacy to federated keyword spotting. Communication cost per round was not reported."
+     ]
+    },
+    "passages": [
+     {
+      "id": "e5-f-s1",
+      "kind": "analysis_slice",
+      "document_id": "e5-f-doc",
+      "page": 1,
+      "start": 59,
+      "quote": "Communication cost per round was not reported."
+     }
+    ],
+    "claims": [
+     {
+      "claim_id": "e5-f-limitations",
+      "source": "strategy_C",
+      "version_id": "e5-f-v1",
+      "field": "limitations",
+      "subject": "Private federated keyword spotting",
+      "attribute": "limitations",
+      "value": "Communication cost per round was not reported.",
+      "qualifiers": [],
+      "polarity": "positive",
+      "verdict": "fully_supported",
+      "citations": [
+       "e5-f-s1"
+      ],
+      "possible_conflicts": [],
+      "clause_support": [
+       [
+        "Communication cost per round was not reported.",
+        [
+         [
+          "e5-f-s1",
+          "Communication cost per round was not reported.",
+          null
+         ]
+        ]
+       ]
+      ]
+     }
+    ],
+    "profile": {
+     "version_id": "e5-f-v1",
+     "evidence_source": "full_text",
+     "status": "partial",
+     "fields": {
+      "limitations": {
+       "extraction": "supported",
+       "field_state": "stated",
+       "evidence_level": "verified",
+       "support_verdict": "fully_supported",
+       "claim_id": "e5-f-limitations"
+      }
+     }
+    }
+   }
+  ]
+ },
+ "fast_path": {
+  "verdict": "insufficient_evidence"
+ },
+ "candidates": [
+  {
+   "gap": "G1",
+   "field": "limitations",
+   "basis": "A",
+   "evidence": [
+    {
+     "study": "A",
+     "field": "limitations",
+     "quote_contains": "did not measure energy"
+    }
+   ],
+   "claim": "Within the examined studies, on-device energy consumption of federated keyword spotting is not measured.",
+   "rationale": "One study states that it did not measure energy consumption on the device.",
+   "question": "How much energy does federated keyword spotting use on a microcontroller per training round?"
+  },
+  {
+   "gap": "G2",
+   "field": "limitations",
+   "basis": "B",
+   "context": [
+    "C"
+   ],
+   "evidence": [
+    {
+     "study": "B",
+     "field": "limitations",
+     "quote_contains": "only English keywords"
+    },
+    {
+     "study": "C",
+     "field": "limitations",
+     "quote_contains": "English keywords only"
+    }
+   ],
+   "claim": "Within the examined studies, federated keyword spotting is evaluated only on English keywords.",
+   "rationale": "Two studies state that their evaluation uses English keywords only.",
+   "question": "How does federated keyword spotting perform on keywords in other languages?"
+  },
+  {
+   "gap": "G3",
+   "field": "limitations",
+   "basis": "D",
+   "evidence": [
+    {
+     "study": "D",
+     "field": "limitations",
+     "quote_contains": "background noise was not evaluated"
+    }
+   ],
+   "claim": "Within the examined studies, robustness of federated keyword spotting to background noise is not evaluated.",
+   "rationale": "One study states that robustness to background noise was not evaluated.",
+   "question": "How robust is federated keyword spotting to background noise?"
+  },
+  {
+   "gap": "G4",
+   "field": "limitations",
+   "basis": "E",
+   "evidence": [
+    {
+     "study": "E",
+     "field": "limitations",
+     "quote_contains": "Long-term deployment"
+    }
+   ],
+   "claim": "Within the examined studies, long-term deployment effects of keyword spotting at the edge are open.",
+   "rationale": "One study names long-term deployment effects as future work.",
+   "question": "How does on-device keyword spotting behave over months of deployment?"
+  },
+  {
+   "gap": "G5",
+   "field": "limitations",
+   "basis": "F",
+   "evidence": [
+    {
+     "study": "F",
+     "field": "limitations",
+     "quote_contains": "Communication cost per round"
+    }
+   ],
+   "claim": "Within the examined studies, the communication cost per round of federated keyword spotting is not reported.",
+   "rationale": "One study states that communication cost per round was not reported.",
+   "question": "What is the communication cost per training round of federated keyword spotting?"
+  }
+ ],
+ "pool": {
+  "studies": [
+   {
+    "label": "N1",
+    "record": {
+     "source": "openalex",
+     "work_id": "W-e5-n1",
+     "title": "Energy and communication of federated keyword spotting on Cortex-M4",
+     "abstract": "We measure federated keyword spotting on a Cortex-M4 board. Each device sends 42 kB per training round.",
+     "authors": [
+      "Kim Invented"
+     ],
+     "doi": "10.5555/e5.n1",
+     "published": "2024-05-01",
+     "language": "en",
+     "kind": "journal-article",
+     "peer_reviewed": true,
+     "open_pdf_locations": [
+      "https://pdf.example.invalid/e5-n1.pdf"
+     ]
+    },
+    "screening": [
+     {
+      "field": "methods",
+      "sentence": 1,
+      "quote": "We measure federated keyword spotting on a Cortex-M4 board.",
+      "value": "federated keyword spotting measured on a Cortex-M4 board"
+     },
+     {
+      "field": "findings",
+      "sentence": 2,
+      "quote": "Each device sends 42 kB per training round.",
+      "value": "each device sends 42 kB of communication per training round"
+     }
+    ],
+    "full_text": [
+     "We measure federated keyword spotting on a Cortex-M4 board. Each federated training round uses 1.8 J of energy on the device. Each device sends 42 kB per training round."
+    ]
+   },
+   {
+    "label": "N2",
+    "record": {
+     "source": "openalex",
+     "work_id": "W-e5-n2",
+     "title": "Federated command recognition with English vocabularies",
+     "abstract": "We evaluate federated command recognition on English command words only. Accuracy reaches 89%.",
+     "authors": [
+      "Lee Madeup"
+     ],
+     "doi": "10.5555/e5.n2",
+     "published": "2024-05-01",
+     "language": "en",
+     "kind": "journal-article",
+     "peer_reviewed": true,
+     "open_pdf_locations": []
+    },
+    "screening": [
+     {
+      "field": "datasets",
+      "sentence": 1,
+      "quote": "We evaluate federated command recognition on English command words only.",
+      "value": "English command words only"
+     }
+    ]
+   },
+   {
+    "label": "N3",
+    "record": {
+     "source": "openalex",
+     "work_id": "W-e5-n3",
+     "title": "Noise-aware federated keyword spotting",
+     "abstract": "We train federated keyword spotting with noise augmentation. We evaluate robustness to background noise at signal-to-noise ratios of 10 dB and above.",
+     "authors": [
+      "Max Placeholder"
+     ],
+     "doi": "10.5555/e5.n3",
+     "published": "2024-05-01",
+     "language": "en",
+     "kind": "journal-article",
+     "peer_reviewed": true,
+     "open_pdf_locations": []
+    },
+    "screening": [
+     {
+      "field": "methods",
+      "sentence": 1,
+      "quote": "We train federated keyword spotting with noise augmentation.",
+      "value": "noise augmentation"
+     },
+     {
+      "field": "findings",
+      "sentence": 2,
+      "quote": "We evaluate robustness to background noise at signal-to-noise ratios of 10 dB and above.",
+      "value": "robustness evaluated at signal-to-noise ratios of 10 dB and above"
+     }
+    ]
+   },
+   {
+    "label": "N4",
+    "record": {
+     "source": "openalex",
+     "work_id": "W-e5-n4",
+     "title": "Keyword spotting under moderate noise",
+     "abstract": "We test keyword spotting with background noise added at 15 dB SNR. Accuracy drops by two points.",
+     "authors": [
+      "Ned Notreal"
+     ],
+     "doi": "10.5555/e5.n4",
+     "published": "2024-05-01",
+     "language": "en",
+     "kind": "journal-article",
+     "peer_reviewed": true,
+     "open_pdf_locations": []
+    },
+    "screening": [
+     {
+      "field": "findings",
+      "sentence": 1,
+      "quote": "We test keyword spotting with background noise added at 15 dB SNR.",
+      "value": "background noise added at 15 dB SNR"
+     }
+    ]
+   },
+   {
+    "label": "N5",
+    "record": {
+     "source": "openalex",
+     "work_id": "W-e5-n5",
+     "title": "On-device adaptation for keyword spotting",
+     "abstract": "We adapt keyword spotting models on device during one week of deployment. Accuracy stays stable over that week.",
+     "authors": [
+      "Oli Imaginary"
+     ],
+     "doi": "10.5555/e5.n5",
+     "published": "2024-05-01",
+     "language": "en",
+     "kind": "journal-article",
+     "peer_reviewed": true,
+     "open_pdf_locations": []
+    },
+    "screening": [
+     {
+      "field": "findings",
+      "sentence": 2,
+      "quote": "Accuracy stays stable over that week.",
+      "value": "accuracy stable over one week of deployment"
+     }
+    ]
+   },
+   {
+    "label": "N6",
+    "record": {
+     "source": "core",
+     "work_id": "e5-core-n6",
+     "title": "Multilingual keyword recordings for centralized training",
+     "abstract": "We release keyword recordings in five languages. Models are trained centrally, not with federated learning.",
+     "authors": [
+      "Pat Fictional"
+     ],
+     "doi": "10.5555/e5.n6",
+     "published": "2024-05-01",
+     "language": "en",
+     "kind": "journal-article",
+     "peer_reviewed": true,
+     "open_pdf_locations": []
+    },
+    "screening": [
+     {
+      "field": "datasets",
+      "sentence": 1,
+      "quote": "We release keyword recordings in five languages.",
+      "value": "keyword recordings in five languages"
+     }
+    ]
+   },
+   {
+    "label": "X",
+    "record": {
+     "source": "openalex",
+     "work_id": "W-e5-x",
+     "title": "Private federated keyword spotting",
+     "abstract": "We add a privacy budget to keyword spotting on phones. Accuracy drops by one point.",
+     "authors": [
+      "Quinn Other"
+     ],
+     "doi": "10.5555/e5.x",
+     "published": "2024-05-01",
+     "language": "en",
+     "kind": "journal-article",
+     "peer_reviewed": true,
+     "open_pdf_locations": []
+    },
+    "screening": []
+   }
+  ],
+  "copies": {
+   "A-core-copy": {
+    "of": "A",
+    "match": "title_and_authors",
+    "record": {
+     "source": "core",
+     "work_id": "e5-core-a-copy",
+     "title": "TinyFed-KWS: federated keyword spotting on microcontrollers",
+     "abstract": "We train a keyword spotting model with federated averaging on microcontrollers. The model reaches 91% accuracy on ten English keywords.",
+     "authors": [
+      "Ada Synthetic",
+      "Ben Fixture"
+     ],
+     "doi": null,
+     "published": "2023-03-01",
+     "language": "en",
+     "kind": "journal-article",
+     "open_pdf_locations": []
+    }
+   },
+   "B-doi-copy": {
+    "of": "B",
+    "match": "doi",
+    "record": {
+     "source": "openalex",
+     "work_id": "W-e5-b-copy",
+     "title": "Federated keyword spotting for smart speakers (extended version)",
+     "abstract": "An extended version of the smart speaker study.",
+     "authors": [
+      "Cora Example",
+      "Dan Sample"
+     ],
+     "doi": "https://doi.org/10.5555/E5.B",
+     "published": "2023-06-01",
+     "language": "en",
+     "kind": "journal-article",
+     "open_pdf_locations": []
+    }
+   },
+   "D-arxiv-copy": {
+    "of": "D",
+    "match": "arxiv",
+    "record": {
+     "source": "arxiv",
+     "work_id": "2999.00004v1",
+     "arxiv_id": "2999.00004",
+     "title": "Quantized federated keyword spotting",
+     "abstract": "We quantize federated keyword spotting models to 8 bits. Quantization keeps accuracy within one point.",
+     "authors": [
+      "Finn Stub",
+      "Gil Dummy"
+     ],
+     "published": "2023-02-01",
+     "language": "en",
+     "kind": "preprint",
+     "open_pdf_locations": []
+    }
+   }
+  },
+  "bulk": {
+   "label": "BULK",
+   "count": 30,
+   "source": "openalex",
+   "work_id": "W-e5-bulk{n:02d}",
+   "title": "Synthetic bulk keyword spotting study {n:02d}",
+   "authors": [
+    "Bulk Author {n:02d}"
+   ],
+   "doi": "10.5555/e5.bulk{n:02d}",
+   "abstract": "We report synthetic keyword spotting experiment number {n}. It is a filler record for cap tests.",
+   "published": "2022-01-01",
+   "language": "en",
+   "screening": [
+    {
+     "field": "methods",
+     "sentence": 1
+    }
+   ]
+  },
+  "pages": {
+   "federated keyword spotting energy microcontroller": {
+    "openalex": [
+     "N1"
+    ]
+   },
+   "non-English federated keyword spotting": {
+    "openalex": [
+     "N2"
+    ]
+   },
+   "multilingual keyword spotting": {
+    "core": [
+     "N6"
+    ]
+   },
+   "keyword spotting background noise robustness federated": {
+    "openalex": [
+     "N3"
+    ]
+   },
+   "long-term deployment drift keyword spotting": {},
+   "federated keyword spotting communication cost": {},
+   "keyword spotting low SNR below 10 dB": {
+    "openalex": [
+     "N4"
+    ]
+   },
+   "keyword spotting on-device adaptation deployment": {
+    "openalex": [
+     "N5"
+    ]
+   }
+  }
+ },
+ "checks": [
+  {
+   "study": "N1",
+   "gap": "G1",
+   "field": "findings",
+   "status": "verified",
+   "verdict": "fully_supported",
+   "claim": "Each federated training round uses 1.8 J of energy on the device.",
+   "quote": "Each federated training round uses 1.8 J of energy on the device.",
+   "page": 1
+  }
+ ],
+ "scenarios": [
+  {
+   "id": "S1-four-outcomes",
+   "covers": [
+    "EV-04",
+    "EV-05",
+    "EV-06",
+    "EV-07"
+   ],
+   "script": {
+    "rounds": [
+     {
+      "plan": [
+       {
+        "gap": "G1",
+        "outcome": "search",
+        "supporting": [
+         {
+          "study": "A",
+          "field": "limitations",
+          "quote_contains": "did not measure energy"
+         }
+        ],
+        "conflicting": [],
+        "queries": [
+         {
+          "side": "counter",
+          "terms": "federated keyword spotting energy microcontroller",
+          "facet": "evidence that the gap is already addressed"
+         }
+        ],
+        "reason": "Needs a search for studies that address the gap."
+       },
+       {
+        "gap": "G2",
+        "outcome": "search",
+        "supporting": [
+         {
+          "study": "B",
+          "field": "limitations",
+          "quote_contains": "only English keywords"
+         },
+         {
+          "study": "C",
+          "field": "limitations",
+          "quote_contains": "English keywords only"
+         }
+        ],
+        "conflicting": [],
+        "queries": [
+         {
+          "side": "counter",
+          "terms": "non-English federated keyword spotting",
+          "facet": "evidence that the gap is already addressed"
+         },
+         {
+          "side": "supporting",
+          "terms": "multilingual keyword spotting",
+          "facet": "evidence that the gap holds"
+         }
+        ],
+        "reason": "Needs a search for studies that address the gap."
+       },
+       {
+        "gap": "G3",
+        "outcome": "search",
+        "supporting": [
+         {
+          "study": "D",
+          "field": "limitations",
+          "quote_contains": "background noise was not evaluated"
+         }
+        ],
+        "conflicting": [],
+        "queries": [
+         {
+          "side": "counter",
+          "terms": "keyword spotting background noise robustness federated",
+          "facet": "evidence that the gap is already addressed"
+         }
+        ],
+        "reason": "Needs a search for studies that address the gap."
+       },
+       {
+        "gap": "G4",
+        "outcome": "search",
+        "supporting": [
+         {
+          "study": "E",
+          "field": "limitations",
+          "quote_contains": "Long-term deployment"
+         }
+        ],
+        "conflicting": [],
+        "queries": [
+         {
+          "side": "counter",
+          "terms": "long-term deployment drift keyword spotting",
+          "facet": "evidence that the gap is already addressed"
+         }
+        ],
+        "reason": "Needs a search for studies that address the gap."
+       },
+       {
+        "gap": "G5",
+        "outcome": "search",
+        "supporting": [
+         {
+          "study": "F",
+          "field": "limitations",
+          "quote_contains": "Communication cost per round"
+         }
+        ],
+        "conflicting": [],
+        "queries": [
+         {
+          "side": "counter",
+          "terms": "federated keyword spotting communication cost",
+          "facet": "evidence that the gap is already addressed"
+         }
+        ],
+        "reason": "Needs a search for studies that address the gap."
+       }
+      ],
+      "reassess": [
+       {
+        "gap": "G1",
+        "outcome": "reject",
+        "supporting": [
+         {
+          "study": "A",
+          "field": "limitations",
+          "quote_contains": "did not measure energy"
+         }
+        ],
+        "conflicting": [
+         {
+          "study": "N1",
+          "field": "findings",
+          "quote_contains": "1.8 J",
+          "tier": "verified"
+         }
+        ],
+        "queries": [],
+        "reason": "The new study measures energy per training round on the device."
+       },
+       {
+        "gap": "G2",
+        "outcome": "retain",
+        "supporting": [
+         {
+          "study": "B",
+          "field": "limitations",
+          "quote_contains": "only English keywords"
+         },
+         {
+          "study": "C",
+          "field": "limitations",
+          "quote_contains": "English keywords only"
+         }
+        ],
+        "conflicting": [],
+        "queries": [],
+        "reason": "Two studies state English-only evaluation; no study found covers other languages in federated keyword spotting."
+       },
+       {
+        "gap": "G3",
+        "outcome": "refine",
+        "supporting": [
+         {
+          "study": "D",
+          "field": "limitations",
+          "quote_contains": "background noise was not evaluated"
+         },
+         {
+          "study": "N3",
+          "field": "findings",
+          "quote_contains": "10 dB and above",
+          "tier": "abstract"
+         }
+        ],
+        "conflicting": [],
+        "queries": [],
+        "reason": "Noise robustness is evaluated only at 10 dB SNR and above.",
+        "refined": {
+         "claim": "Within the examined studies, robustness of federated keyword spotting to background noise below 10 dB SNR is not evaluated.",
+         "rationale": "One new study evaluates noise only at 10 dB SNR and above, and another study states that it did not evaluate noise robustness.",
+         "question": "How robust is federated keyword spotting to background noise below 10 dB SNR?"
+        }
+       },
+       {
+        "gap": "G4",
+        "outcome": "uncertain",
+        "supporting": [
+         {
+          "study": "E",
+          "field": "limitations",
+          "quote_contains": "Long-term deployment"
+         }
+        ],
+        "conflicting": [],
+        "queries": [],
+        "reason": "No study found addresses long-term deployment."
+       },
+       {
+        "gap": "G5",
+        "outcome": "reject",
+        "supporting": [
+         {
+          "study": "F",
+          "field": "limitations",
+          "quote_contains": "Communication cost per round"
+         }
+        ],
+        "conflicting": [
+         {
+          "study": "N1",
+          "field": "findings",
+          "quote_contains": "42 kB",
+          "tier": "abstract"
+         }
+        ],
+        "queries": [],
+        "reason": "The new study reports communication cost per training round."
+       }
+      ]
+     },
+     {
+      "plan": [
+       {
+        "gap": "G3'",
+        "outcome": "search",
+        "supporting": [
+         {
+          "study": "D",
+          "field": "limitations",
+          "quote_contains": "background noise was not evaluated"
+         },
+         {
+          "study": "N3",
+          "field": "findings",
+          "quote_contains": "10 dB and above",
+          "tier": "abstract"
+         }
+        ],
+        "conflicting": [],
+        "queries": [
+         {
+          "side": "counter",
+          "terms": "keyword spotting low SNR below 10 dB",
+          "facet": "evidence that the gap is already addressed"
+         }
+        ],
+        "reason": "Needs a search for studies that address the gap."
+       },
+       {
+        "gap": "G4",
+        "outcome": "search",
+        "supporting": [
+         {
+          "study": "E",
+          "field": "limitations",
+          "quote_contains": "Long-term deployment"
+         }
+        ],
+        "conflicting": [],
+        "queries": [
+         {
+          "side": "counter",
+          "terms": "keyword spotting on-device adaptation deployment",
+          "facet": "evidence that the gap is already addressed"
+         }
+        ],
+        "reason": "Needs a search for studies that address the gap."
+       }
+      ],
+      "reassess": [
+       {
+        "gap": "G3'",
+        "outcome": "retain",
+        "supporting": [
+         {
+          "study": "D",
+          "field": "limitations",
+          "quote_contains": "background noise was not evaluated"
+         },
+         {
+          "study": "N3",
+          "field": "findings",
+          "quote_contains": "10 dB and above",
+          "tier": "abstract"
+         }
+        ],
+        "conflicting": [],
+        "queries": [],
+        "reason": "No study found evaluates noise below 10 dB SNR."
+       },
+       {
+        "gap": "G4",
+        "outcome": "uncertain",
+        "supporting": [
+         {
+          "study": "E",
+          "field": "limitations",
+          "quote_contains": "Long-term deployment"
+         }
+        ],
+        "conflicting": [],
+        "queries": [],
+        "reason": "One week of adaptation does not establish long-term effects."
+       }
+      ]
+     }
+    ]
+   },
+   "expected": {
+    "final": [
+     {
+      "gap": "G1",
+      "revision": "G1",
+      "outcome": "reject",
+      "tier": "verified",
+      "decisive": [
+       [
+        "N1",
+        "Each federated training round uses 1.8 J of energy on the device."
+       ]
+      ],
+      "stops_search": true,
+      "reason_codes": [
+       "carried_forward"
+      ]
+     },
+     {
+      "gap": "G2",
+      "revision": "G2",
+      "outcome": "retain",
+      "tier": "abstract",
+      "decisive": [
+       [
+        "B",
+        "Our evaluation covers only English keywords."
+       ],
+       [
+        "C",
+        "All experiments use English keywords only."
+       ]
+      ],
+      "stops_search": true,
+      "reason_codes": [
+       "carried_forward"
+      ]
+     },
+     {
+      "gap": "G3",
+      "revision": "G3'",
+      "outcome": "retain",
+      "tier": "abstract",
+      "decisive": [
+       [
+        "D",
+        "Robustness to background noise was not evaluated."
+       ],
+       [
+        "N3",
+        "We evaluate robustness to background noise at signal-to-noise ratios of 10 dB and above."
+       ]
+      ],
+      "stops_search": true,
+      "reason_codes": []
+     },
+     {
+      "gap": "G4",
+      "revision": "G4",
+      "outcome": "uncertain",
+      "tier": null,
+      "decisive": [],
+      "stops_search": false,
+      "reason_codes": []
+     },
+     {
+      "gap": "G5",
+      "revision": "G5",
+      "outcome": "reject",
+      "tier": "abstract",
+      "decisive": [
+       [
+        "N1",
+        "Each device sends 42 kB per training round."
+       ]
+      ],
+      "stops_search": true,
+      "reason_codes": [
+       "carried_forward"
+      ]
+     }
+    ],
+    "history": {
+     "G3": [
+      [
+       "G3",
+       "plan",
+       "uncertain",
+       [
+        "needs_search"
+       ]
+      ],
+      [
+       "G3",
+       "reassess",
+       "refine",
+       []
+      ],
+      [
+       "G3'",
+       "plan",
+       "uncertain",
+       [
+        "needs_search"
+       ]
+      ],
+      [
+       "G3'",
+       "reassess",
+       "retain",
+       []
+      ]
+     ],
+     "G5": [
+      [
+       "G5",
+       "plan",
+       "uncertain",
+       [
+        "needs_search"
+       ]
+      ],
+      [
+       "G5",
+       "reassess",
+       "reject",
+       []
+      ]
+     ]
+    },
+    "cross_candidate": {
+     "gap": "G5",
+     "decided_by": "N1",
+     "found_by_query_of": "G1",
+     "own_query_found_new_studies": false
+    },
+    "rounds": [
+     {
+      "queries": {
+       "G1": 1,
+       "G2": 2,
+       "G3": 1,
+       "G4": 1,
+       "G5": 1
+      },
+      "new_studies_attempted": 4,
+      "new_studies": [
+       "N1",
+       "N2",
+       "N6",
+       "N3"
+      ],
+      "existing_hits": 0,
+      "ambiguous_hits": 0,
+      "full_text": [
+       "N1"
+      ],
+      "checks": [
+       {
+        "study": "N1",
+        "gap": "G1",
+        "field": "findings",
+        "status": "verified"
+       }
+      ],
+      "corpus_changes": 1,
+      "calls": {
+       "plan": 1,
+       "screen": 1,
+       "check": 2,
+       "reassess": 1
+      },
+      "early_stopped": [
+       "G1",
+       "G2",
+       "G5"
+      ]
+     },
+     {
+      "queries": {
+       "G3'": 1,
+       "G4": 1
+      },
+      "new_studies_attempted": 2,
+      "new_studies": [
+       "N4",
+       "N5"
+      ],
+      "existing_hits": 0,
+      "ambiguous_hits": 0,
+      "full_text": [],
+      "checks": [],
+      "corpus_changes": 1,
+      "calls": {
+       "plan": 1,
+       "screen": 1,
+       "check": 0,
+       "reassess": 1
+      },
+      "early_stopped": [
+       "G3"
+      ]
+     }
+    ],
+    "attempted_studies": 12,
+    "remaining_study_slots": 33,
+    "model_calls": 8
+   }
+  },
+  {
+   "id": "S2-early-stop",
+   "covers": [
+    "EV-07"
+   ],
+   "script": "S1-four-outcomes",
+   "expected": {
+    "round2_queries_only_for": [
+     "G3'",
+     "G4"
+    ],
+    "no_round2_queries_for": [
+     "G1",
+     "G2",
+     "G5"
+    ]
+   }
+  },
+  {
+   "id": "S3-dedupe",
+   "covers": [
+    "EV-03",
+    "EV-K"
+   ],
+   "script": "S1-four-outcomes",
+   "pool_overlay": {
+    "federated keyword spotting communication cost": {
+     "core": [
+      "A-core-copy"
+     ],
+     "openalex": [
+      "B-doi-copy",
+      "X"
+     ],
+     "arxiv": [
+      "D-arxiv-copy"
+     ]
+    }
+   },
+   "expected": {
+    "round1": {
+     "existing_hits": 3,
+     "existing": {
+      "A-core-copy": "A",
+      "B-doi-copy": "B",
+      "D-arxiv-copy": "D"
+     },
+     "ambiguous_hits": 1,
+     "ambiguous": [
+      "X"
+     ],
+     "new_studies_attempted": 5,
+     "new_studies": [
+      "N1",
+      "N2",
+      "N6",
+      "N3",
+      "X"
+     ]
+    },
+    "merged_studies": 0
+   }
+  },
+  {
+   "id": "S4-caps",
+   "covers": [
+    "EV-01",
+    "EV-03"
+   ],
+   "script": "S1-four-outcomes",
+   "padding_attempts": 19,
+   "pool_overlay": {
+    "long-term deployment drift keyword spotting": {
+     "openalex": [
+      "BULK"
+     ]
+    },
+    "keyword spotting on-device adaptation deployment": {
+     "openalex": [
+      "N5",
+      "BULK"
+     ]
+    }
+   },
+   "expected": {
+    "starting_attempted": 25,
+    "round_attempted": [
+     10,
+     10
+    ],
+    "attempted_studies": 45,
+    "remaining_study_slots": 0,
+    "max_rounds_opened": 2
+   }
+  },
+  {
+   "id": "S5-outage",
+   "covers": [
+    "EV-08"
+   ],
+   "providers_down": {
+    "rounds": [
+     1,
+     2
+    ],
+    "sources": [
+     "openalex",
+     "core",
+     "arxiv"
+    ]
+   },
+   "script": {
+    "rounds": [
+     {
+      "plan": [
+       {
+        "gap": "G1",
+        "outcome": "search",
+        "supporting": [
+         {
+          "study": "A",
+          "field": "limitations",
+          "quote_contains": "did not measure energy"
+         }
+        ],
+        "conflicting": [],
+        "queries": [
+         {
+          "side": "counter",
+          "terms": "federated keyword spotting energy microcontroller",
+          "facet": "evidence that the gap is already addressed"
+         }
+        ],
+        "reason": "Needs a search for studies that address the gap."
+       },
+       {
+        "gap": "G2",
+        "outcome": "search",
+        "supporting": [
+         {
+          "study": "B",
+          "field": "limitations",
+          "quote_contains": "only English keywords"
+         },
+         {
+          "study": "C",
+          "field": "limitations",
+          "quote_contains": "English keywords only"
+         }
+        ],
+        "conflicting": [],
+        "queries": [
+         {
+          "side": "counter",
+          "terms": "non-English federated keyword spotting",
+          "facet": "evidence that the gap is already addressed"
+         },
+         {
+          "side": "supporting",
+          "terms": "multilingual keyword spotting",
+          "facet": "evidence that the gap holds"
+         }
+        ],
+        "reason": "Needs a search for studies that address the gap."
+       },
+       {
+        "gap": "G3",
+        "outcome": "search",
+        "supporting": [
+         {
+          "study": "D",
+          "field": "limitations",
+          "quote_contains": "background noise was not evaluated"
+         }
+        ],
+        "conflicting": [],
+        "queries": [
+         {
+          "side": "counter",
+          "terms": "keyword spotting background noise robustness federated",
+          "facet": "evidence that the gap is already addressed"
+         }
+        ],
+        "reason": "Needs a search for studies that address the gap."
+       },
+       {
+        "gap": "G4",
+        "outcome": "search",
+        "supporting": [
+         {
+          "study": "E",
+          "field": "limitations",
+          "quote_contains": "Long-term deployment"
+         }
+        ],
+        "conflicting": [],
+        "queries": [
+         {
+          "side": "counter",
+          "terms": "long-term deployment drift keyword spotting",
+          "facet": "evidence that the gap is already addressed"
+         }
+        ],
+        "reason": "Needs a search for studies that address the gap."
+       },
+       {
+        "gap": "G5",
+        "outcome": "search",
+        "supporting": [
+         {
+          "study": "F",
+          "field": "limitations",
+          "quote_contains": "Communication cost per round"
+         }
+        ],
+        "conflicting": [],
+        "queries": [
+         {
+          "side": "counter",
+          "terms": "federated keyword spotting communication cost",
+          "facet": "evidence that the gap is already addressed"
+         }
+        ],
+        "reason": "Needs a search for studies that address the gap."
+       }
+      ],
+      "reassess": [
+       {
+        "gap": "G1",
+        "outcome": "uncertain",
+        "supporting": [
+         {
+          "study": "A",
+          "field": "limitations",
+          "quote_contains": "did not measure energy"
+         }
+        ],
+        "conflicting": [],
+        "queries": [],
+        "reason": "Judged on the cited evidence."
+       },
+       {
+        "gap": "G2",
+        "outcome": "retain",
+        "supporting": [
+         {
+          "study": "B",
+          "field": "limitations",
+          "quote_contains": "only English keywords"
+         },
+         {
+          "study": "C",
+          "field": "limitations",
+          "quote_contains": "English keywords only"
+         }
+        ],
+        "conflicting": [],
+        "queries": [],
+        "reason": "Judged on the cited evidence."
+       },
+       {
+        "gap": "G3",
+        "outcome": "uncertain",
+        "supporting": [
+         {
+          "study": "D",
+          "field": "limitations",
+          "quote_contains": "background noise was not evaluated"
+         }
+        ],
+        "conflicting": [],
+        "queries": [],
+        "reason": "Judged on the cited evidence."
+       },
+       {
+        "gap": "G4",
+        "outcome": "uncertain",
+        "supporting": [
+         {
+          "study": "E",
+          "field": "limitations",
+          "quote_contains": "Long-term deployment"
+         }
+        ],
+        "conflicting": [],
+        "queries": [],
+        "reason": "Judged on the cited evidence."
+       },
+       {
+        "gap": "G5",
+        "outcome": "uncertain",
+        "supporting": [
+         {
+          "study": "F",
+          "field": "limitations",
+          "quote_contains": "Communication cost per round"
+         }
+        ],
+        "conflicting": [],
+        "queries": [],
+        "reason": "Judged on the cited evidence."
+       }
+      ]
+     },
+     {
+      "plan": [
+       {
+        "gap": "G1",
+        "outcome": "search",
+        "supporting": [
+         {
+          "study": "A",
+          "field": "limitations",
+          "quote_contains": "did not measure energy"
+         }
+        ],
+        "conflicting": [],
+        "queries": [
+         {
+          "side": "counter",
+          "terms": "federated keyword spotting energy microcontroller",
+          "facet": "evidence that the gap is already addressed"
+         }
+        ],
+        "reason": "Needs a search for studies that address the gap."
+       },
+       {
+        "gap": "G2",
+        "outcome": "search",
+        "supporting": [
+         {
+          "study": "B",
+          "field": "limitations",
+          "quote_contains": "only English keywords"
+         },
+         {
+          "study": "C",
+          "field": "limitations",
+          "quote_contains": "English keywords only"
+         }
+        ],
+        "conflicting": [],
+        "queries": [
+         {
+          "side": "counter",
+          "terms": "non-English federated keyword spotting",
+          "facet": "evidence that the gap is already addressed"
+         },
+         {
+          "side": "supporting",
+          "terms": "multilingual keyword spotting",
+          "facet": "evidence that the gap holds"
+         }
+        ],
+        "reason": "Needs a search for studies that address the gap."
+       },
+       {
+        "gap": "G3",
+        "outcome": "search",
+        "supporting": [
+         {
+          "study": "D",
+          "field": "limitations",
+          "quote_contains": "background noise was not evaluated"
+         }
+        ],
+        "conflicting": [],
+        "queries": [
+         {
+          "side": "counter",
+          "terms": "keyword spotting background noise robustness federated",
+          "facet": "evidence that the gap is already addressed"
+         }
+        ],
+        "reason": "Needs a search for studies that address the gap."
+       },
+       {
+        "gap": "G4",
+        "outcome": "search",
+        "supporting": [
+         {
+          "study": "E",
+          "field": "limitations",
+          "quote_contains": "Long-term deployment"
+         }
+        ],
+        "conflicting": [],
+        "queries": [
+         {
+          "side": "counter",
+          "terms": "long-term deployment drift keyword spotting",
+          "facet": "evidence that the gap is already addressed"
+         }
+        ],
+        "reason": "Needs a search for studies that address the gap."
+       },
+       {
+        "gap": "G5",
+        "outcome": "search",
+        "supporting": [
+         {
+          "study": "F",
+          "field": "limitations",
+          "quote_contains": "Communication cost per round"
+         }
+        ],
+        "conflicting": [],
+        "queries": [
+         {
+          "side": "counter",
+          "terms": "federated keyword spotting communication cost",
+          "facet": "evidence that the gap is already addressed"
+         }
+        ],
+        "reason": "Needs a search for studies that address the gap."
+       }
+      ],
+      "reassess": [
+       {
+        "gap": "G1",
+        "outcome": "uncertain",
+        "supporting": [
+         {
+          "study": "A",
+          "field": "limitations",
+          "quote_contains": "did not measure energy"
+         }
+        ],
+        "conflicting": [],
+        "queries": [],
+        "reason": "Judged on the cited evidence."
+       },
+       {
+        "gap": "G2",
+        "outcome": "retain",
+        "supporting": [
+         {
+          "study": "B",
+          "field": "limitations",
+          "quote_contains": "only English keywords"
+         },
+         {
+          "study": "C",
+          "field": "limitations",
+          "quote_contains": "English keywords only"
+         }
+        ],
+        "conflicting": [],
+        "queries": [],
+        "reason": "Judged on the cited evidence."
+       },
+       {
+        "gap": "G3",
+        "outcome": "uncertain",
+        "supporting": [
+         {
+          "study": "D",
+          "field": "limitations",
+          "quote_contains": "background noise was not evaluated"
+         }
+        ],
+        "conflicting": [],
+        "queries": [],
+        "reason": "Judged on the cited evidence."
+       },
+       {
+        "gap": "G4",
+        "outcome": "uncertain",
+        "supporting": [
+         {
+          "study": "E",
+          "field": "limitations",
+          "quote_contains": "Long-term deployment"
+         }
+        ],
+        "conflicting": [],
+        "queries": [],
+        "reason": "Judged on the cited evidence."
+       },
+       {
+        "gap": "G5",
+        "outcome": "uncertain",
+        "supporting": [
+         {
+          "study": "F",
+          "field": "limitations",
+          "quote_contains": "Communication cost per round"
+         }
+        ],
+        "conflicting": [],
+        "queries": [],
+        "reason": "Judged on the cited evidence."
+       }
+      ]
+     }
+    ]
+   },
+   "expected": {
+    "final": [
+     {
+      "gap": "G1",
+      "revision": "G1",
+      "outcome": "uncertain",
+      "tier": null,
+      "decisive": [],
+      "stops_search": null,
+      "reason_codes": []
+     },
+     {
+      "gap": "G2",
+      "revision": "G2",
+      "outcome": "uncertain",
+      "tier": null,
+      "decisive": [],
+      "stops_search": null,
+      "reason_codes": [
+       "retain_without_counter_search"
+      ]
+     },
+     {
+      "gap": "G3",
+      "revision": "G3",
+      "outcome": "uncertain",
+      "tier": null,
+      "decisive": [],
+      "stops_search": null,
+      "reason_codes": []
+     },
+     {
+      "gap": "G4",
+      "revision": "G4",
+      "outcome": "uncertain",
+      "tier": null,
+      "decisive": [],
+      "stops_search": null,
+      "reason_codes": []
+     },
+     {
+      "gap": "G5",
+      "revision": "G5",
+      "outcome": "uncertain",
+      "tier": null,
+      "decisive": [],
+      "stops_search": null,
+      "reason_codes": []
+     }
+    ],
+    "no_retain": true,
+    "corpus_changes": 0,
+    "new_studies_attempted": [
+     0,
+     0
+    ],
+    "coverage": {
+     "openalex": "failed",
+     "core": "failed",
+     "arxiv": "failed"
+    },
+    "model_calls": 4
+   }
+  },
+  {
+   "id": "S6-refine-late",
+   "covers": [
+    "EV-06"
+   ],
+   "script": {
+    "rounds": [
+     {
+      "plan": [
+       {
+        "gap": "G1",
+        "outcome": "search",
+        "supporting": [
+         {
+          "study": "A",
+          "field": "limitations",
+          "quote_contains": "did not measure energy"
+         }
+        ],
+        "conflicting": [],
+        "queries": [
+         {
+          "side": "counter",
+          "terms": "federated keyword spotting energy microcontroller",
+          "facet": "evidence that the gap is already addressed"
+         }
+        ],
+        "reason": "Needs a search for studies that address the gap."
+       },
+       {
+        "gap": "G2",
+        "outcome": "search",
+        "supporting": [
+         {
+          "study": "B",
+          "field": "limitations",
+          "quote_contains": "only English keywords"
+         },
+         {
+          "study": "C",
+          "field": "limitations",
+          "quote_contains": "English keywords only"
+         }
+        ],
+        "conflicting": [],
+        "queries": [
+         {
+          "side": "counter",
+          "terms": "non-English federated keyword spotting",
+          "facet": "evidence that the gap is already addressed"
+         },
+         {
+          "side": "supporting",
+          "terms": "multilingual keyword spotting",
+          "facet": "evidence that the gap holds"
+         }
+        ],
+        "reason": "Needs a search for studies that address the gap."
+       },
+       {
+        "gap": "G3",
+        "outcome": "search",
+        "supporting": [
+         {
+          "study": "D",
+          "field": "limitations",
+          "quote_contains": "background noise was not evaluated"
+         }
+        ],
+        "conflicting": [],
+        "queries": [
+         {
+          "side": "counter",
+          "terms": "keyword spotting background noise robustness federated",
+          "facet": "evidence that the gap is already addressed"
+         }
+        ],
+        "reason": "Needs a search for studies that address the gap."
+       },
+       {
+        "gap": "G4",
+        "outcome": "search",
+        "supporting": [
+         {
+          "study": "E",
+          "field": "limitations",
+          "quote_contains": "Long-term deployment"
+         }
+        ],
+        "conflicting": [],
+        "queries": [
+         {
+          "side": "counter",
+          "terms": "long-term deployment drift keyword spotting",
+          "facet": "evidence that the gap is already addressed"
+         }
+        ],
+        "reason": "Needs a search for studies that address the gap."
+       },
+       {
+        "gap": "G5",
+        "outcome": "search",
+        "supporting": [
+         {
+          "study": "F",
+          "field": "limitations",
+          "quote_contains": "Communication cost per round"
+         }
+        ],
+        "conflicting": [],
+        "queries": [
+         {
+          "side": "counter",
+          "terms": "federated keyword spotting communication cost",
+          "facet": "evidence that the gap is already addressed"
+         }
+        ],
+        "reason": "Needs a search for studies that address the gap."
+       }
+      ],
+      "reassess": [
+       {
+        "gap": "G1",
+        "outcome": "reject",
+        "supporting": [
+         {
+          "study": "A",
+          "field": "limitations",
+          "quote_contains": "did not measure energy"
+         }
+        ],
+        "conflicting": [
+         {
+          "study": "N1",
+          "field": "findings",
+          "quote_contains": "1.8 J",
+          "tier": "verified"
+         }
+        ],
+        "queries": [],
+        "reason": "The new study measures energy per training round on the device."
+       },
+       {
+        "gap": "G2",
+        "outcome": "retain",
+        "supporting": [
+         {
+          "study": "B",
+          "field": "limitations",
+          "quote_contains": "only English keywords"
+         },
+         {
+          "study": "C",
+          "field": "limitations",
+          "quote_contains": "English keywords only"
+         }
+        ],
+        "conflicting": [],
+        "queries": [],
+        "reason": "Two studies state English-only evaluation; no study found covers other languages in federated keyword spotting."
+       },
+       {
+        "gap": "G3",
+        "outcome": "refine",
+        "supporting": [
+         {
+          "study": "D",
+          "field": "limitations",
+          "quote_contains": "background noise was not evaluated"
+         },
+         {
+          "study": "N3",
+          "field": "findings",
+          "quote_contains": "10 dB and above",
+          "tier": "abstract"
+         }
+        ],
+        "conflicting": [],
+        "queries": [],
+        "reason": "Noise robustness is evaluated only at 10 dB SNR and above.",
+        "refined": {
+         "claim": "Within the examined studies, robustness of federated keyword spotting to background noise below 10 dB SNR is not evaluated.",
+         "rationale": "One new study evaluates noise only at 10 dB SNR and above, and another study states that it did not evaluate noise robustness.",
+         "question": "How robust is federated keyword spotting to background noise below 10 dB SNR?"
+        }
+       },
+       {
+        "gap": "G4",
+        "outcome": "uncertain",
+        "supporting": [
+         {
+          "study": "E",
+          "field": "limitations",
+          "quote_contains": "Long-term deployment"
+         }
+        ],
+        "conflicting": [],
+        "queries": [],
+        "reason": "No study found addresses long-term deployment."
+       },
+       {
+        "gap": "G5",
+        "outcome": "reject",
+        "supporting": [
+         {
+          "study": "F",
+          "field": "limitations",
+          "quote_contains": "Communication cost per round"
+         }
+        ],
+        "conflicting": [
+         {
+          "study": "N1",
+          "field": "findings",
+          "quote_contains": "42 kB",
+          "tier": "abstract"
+         }
+        ],
+        "queries": [],
+        "reason": "The new study reports communication cost per training round."
+       }
+      ]
+     },
+     {
+      "plan": [
+       {
+        "gap": "G3'",
+        "outcome": "search",
+        "supporting": [
+         {
+          "study": "D",
+          "field": "limitations",
+          "quote_contains": "background noise was not evaluated"
+         },
+         {
+          "study": "N3",
+          "field": "findings",
+          "quote_contains": "10 dB and above",
+          "tier": "abstract"
+         }
+        ],
+        "conflicting": [],
+        "queries": [
+         {
+          "side": "counter",
+          "terms": "keyword spotting low SNR below 10 dB",
+          "facet": "evidence that the gap is already addressed"
+         }
+        ],
+        "reason": "Needs a search for studies that address the gap."
+       },
+       {
+        "gap": "G4",
+        "outcome": "search",
+        "supporting": [
+         {
+          "study": "E",
+          "field": "limitations",
+          "quote_contains": "Long-term deployment"
+         }
+        ],
+        "conflicting": [],
+        "queries": [
+         {
+          "side": "counter",
+          "terms": "keyword spotting on-device adaptation deployment",
+          "facet": "evidence that the gap is already addressed"
+         }
+        ],
+        "reason": "Needs a search for studies that address the gap."
+       }
+      ],
+      "reassess": [
+       {
+        "gap": "G3'",
+        "outcome": "refine",
+        "supporting": [
+         {
+          "study": "D",
+          "field": "limitations",
+          "quote_contains": "background noise was not evaluated"
+         },
+         {
+          "study": "N3",
+          "field": "findings",
+          "quote_contains": "10 dB and above",
+          "tier": "abstract"
+         }
+        ],
+        "conflicting": [],
+        "queries": [],
+        "reason": "Only very low SNR remains open.",
+        "refined": {
+         "claim": "Within the examined studies, robustness of federated keyword spotting to background noise below 5 dB SNR is not evaluated.",
+         "rationale": "Noise is evaluated only at 10 dB SNR and above.",
+         "question": "How robust is federated keyword spotting below 5 dB SNR?"
+        }
+       },
+       {
+        "gap": "G4",
+        "outcome": "uncertain",
+        "supporting": [
+         {
+          "study": "E",
+          "field": "limitations",
+          "quote_contains": "Long-term deployment"
+         }
+        ],
+        "conflicting": [],
+        "queries": [],
+        "reason": "One week of adaptation does not establish long-term effects."
+       }
+      ]
+     }
+    ]
+   },
+   "expected": {
+    "final": [
+     {
+      "gap": "G3",
+      "revision": "G3''",
+      "outcome": "uncertain",
+      "tier": null,
+      "decisive": [],
+      "stops_search": null,
+      "reason_codes": [
+       "refined_without_recheck"
+      ]
+     }
+    ],
+    "chain": [
+     "G3",
+     "G3'",
+     "G3''"
+    ],
+    "not_inherited": true
+   }
+  },
+  {
+   "id": "S7-bad-critic",
+   "covers": [
+    "EV-05",
+    "EV-G",
+    "EV-H"
+   ],
+   "max_rounds": 1,
+   "script": {
+    "rounds": [
+     {
+      "plan": [
+       {
+        "gap": "G1",
+        "outcome": "search",
+        "supporting": [
+         {
+          "study": "A",
+          "field": "limitations",
+          "quote_contains": "did not measure energy"
+         }
+        ],
+        "conflicting": [],
+        "queries": [
+         {
+          "side": "counter",
+          "terms": "federated keyword spotting energy microcontroller",
+          "facet": "evidence that the gap is already addressed"
+         }
+        ],
+        "reason": "Needs a search for studies that address the gap."
+       },
+       {
+        "gap": "G2",
+        "outcome": "search",
+        "supporting": [
+         {
+          "study": "B",
+          "field": "limitations",
+          "quote_contains": "only English keywords"
+         },
+         {
+          "study": "C",
+          "field": "limitations",
+          "quote_contains": "English keywords only"
+         }
+        ],
+        "conflicting": [],
+        "queries": [
+         {
+          "side": "counter",
+          "terms": "non-English federated keyword spotting",
+          "facet": "evidence that the gap is already addressed"
+         },
+         {
+          "side": "supporting",
+          "terms": "multilingual keyword spotting",
+          "facet": "evidence that the gap holds"
+         }
+        ],
+        "reason": "Needs a search for studies that address the gap."
+       },
+       {
+        "gap": "G3",
+        "outcome": "search",
+        "supporting": [
+         {
+          "study": "D",
+          "field": "limitations",
+          "quote_contains": "background noise was not evaluated"
+         }
+        ],
+        "conflicting": [],
+        "queries": [
+         {
+          "side": "counter",
+          "terms": "keyword spotting background noise robustness federated",
+          "facet": "evidence that the gap is already addressed"
+         }
+        ],
+        "reason": "Needs a search for studies that address the gap."
+       },
+       {
+        "gap": "G4",
+        "outcome": "search",
+        "supporting": [
+         {
+          "study": "E",
+          "field": "limitations",
+          "quote_contains": "Long-term deployment"
+         }
+        ],
+        "conflicting": [],
+        "queries": [
+         {
+          "side": "counter",
+          "terms": "long-term deployment drift keyword spotting",
+          "facet": "evidence that the gap is already addressed"
+         }
+        ],
+        "reason": "Needs a search for studies that address the gap."
+       },
+       {
+        "gap": "G5",
+        "outcome": "search",
+        "supporting": [
+         {
+          "study": "F",
+          "field": "limitations",
+          "quote_contains": "Communication cost per round"
+         }
+        ],
+        "conflicting": [],
+        "queries": [
+         {
+          "side": "counter",
+          "terms": "federated keyword spotting communication cost",
+          "facet": "evidence that the gap is already addressed"
+         }
+        ],
+        "reason": "Needs a search for studies that address the gap."
+       }
+      ],
+      "reassess": [
+       {
+        "gap": "G1",
+        "outcome": "reject",
+        "supporting": [
+         {
+          "study": "A",
+          "field": "limitations",
+          "quote_contains": "did not measure energy"
+         }
+        ],
+        "conflicting": [
+         {
+          "alias": "E999"
+         }
+        ],
+        "queries": [],
+        "reason": "Judged on the cited evidence."
+       },
+       {
+        "gap": "G2",
+        "outcome": "retain",
+        "supporting": [
+         {
+          "study": "B",
+          "field": "limitations",
+          "quote_contains": "only English keywords"
+         }
+        ],
+        "conflicting": [
+         {
+          "study": "B",
+          "field": "limitations",
+          "quote_contains": "only English keywords"
+         }
+        ],
+        "queries": [],
+        "reason": "Judged on the cited evidence."
+       },
+       {
+        "gap": "G3",
+        "outcome": "uncertain",
+        "supporting": [
+         {
+          "study": "D",
+          "field": "limitations",
+          "quote_contains": "background noise was not evaluated"
+         }
+        ],
+        "conflicting": [],
+        "queries": [],
+        "reason": "Judged on the cited evidence."
+       },
+       {
+        "gap": "G4",
+        "outcome": "uncertain",
+        "supporting": [
+         {
+          "study": "E",
+          "field": "limitations",
+          "quote_contains": "Long-term deployment"
+         }
+        ],
+        "conflicting": [],
+        "queries": [],
+        "reason": "Judged on the cited evidence."
+       },
+       {
+        "gap": "G5",
+        "outcome": "reject",
+        "supporting": [
+         {
+          "study": "F",
+          "field": "limitations",
+          "quote_contains": "Communication cost per round"
+         }
+        ],
+        "conflicting": [
+         {
+          "study": "N1",
+          "field": "findings",
+          "quote_contains": "42 kB",
+          "tier": "abstract"
+         }
+        ],
+        "queries": [],
+        "reason": "Verified in the full text."
+       }
+      ]
+     }
+    ]
+   },
+   "expected": {
+    "final": [
+     {
+      "gap": "G1",
+      "revision": "G1",
+      "outcome": "uncertain",
+      "tier": null,
+      "decisive": [],
+      "stops_search": null,
+      "reason_codes": [
+       "unknown_alias"
+      ]
+     },
+     {
+      "gap": "G2",
+      "revision": "G2",
+      "outcome": "uncertain",
+      "tier": null,
+      "decisive": [],
+      "stops_search": null,
+      "reason_codes": [
+       "both_sides"
+      ]
+     },
+     {
+      "gap": "G3",
+      "revision": "G3",
+      "outcome": "uncertain",
+      "tier": null,
+      "decisive": [],
+      "stops_search": null,
+      "reason_codes": []
+     },
+     {
+      "gap": "G4",
+      "revision": "G4",
+      "outcome": "uncertain",
+      "tier": null,
+      "decisive": [],
+      "stops_search": null,
+      "reason_codes": []
+     },
+     {
+      "gap": "G5",
+      "revision": "G5",
+      "outcome": "reject",
+      "tier": "abstract",
+      "decisive": [
+       [
+        "N1",
+        "Each device sends 42 kB per training round."
+       ]
+      ],
+      "stops_search": true,
+      "reason_codes": []
+     }
+    ],
+    "tier_from_model": false
+   }
+  }
+ ]
+}
