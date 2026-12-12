@@ -43,4 +43,5 @@ T07-1 to T07-20 pass, and the full suite passes.
 
 | Date | Commit | Command | Result | Note |
 | --- | --- | --- | --- | --- |
-| | | | | |
+| 2026-12-12 | EV-T07 commit on `feature/engine-5` | `unittest discover -s tests/verification -t tests -p "test_critic.py" -v` | 20 / 20 OK | T07-1 to T07-20. T07-18 and T07-19 use `edge-latency-comparison-v1` (starting-v1, expanded-v2) |
+| 2026-12-12 | same | `unittest discover -s tests -v` | `Ran 551 tests — OK (skipped=4)` | 531 + 20 new. After this run, two small validator edits were made: plan-refine queries are kept, and a model-given `uncertain` has no reason code. `test_critic.py` was rerun (20 OK), and the full suite runs again at EV-T08 |
