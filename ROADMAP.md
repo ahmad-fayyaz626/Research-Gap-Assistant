@@ -2,7 +2,20 @@
 
 Before implementing each milestone, prepare the feature specification, implementation plan, and task list for its modules. Use the acceptance checks below to keep each increment demonstrable. [ARCHITECTURE.md](ARCHITECTURE.md) owns the cross-module contracts and budget defaults.
 
-**Status (2026-12-12).** Milestones 1–5 are implemented. Milestone 6 is implemented on the decision-first path, with a live run at 251 s and 16 Luna calls. Engine 2 production acceptance and the Engine 3 real-data audit are open. Milestones 7–9 have not started.
+**Status (2026-12-12).** Implementation and validation are tracked separately. *Implemented* means built and passing the offline suite (`Ran 676 tests — OK (skipped=4)`). *Validated* means the milestone's acceptance check was shown with live or real data. [HANDOVER.md](HANDOVER.md) has the details and the next steps.
+
+| Milestone | Implementation | Validation and acceptance | Still pending |
+| --- | --- | --- | --- |
+| 1. Contracts and fixtures | Complete | Validated offline | None |
+| 2. Local job lifecycle | Complete | Validated (API, worker, restart) | None |
+| 3. Planning and discovery | Complete | Validated offline and live | None |
+| 4. Acquisition and evidence retrieval | Complete | Validated offline and live | None |
+| 5. Paper analysis (Engine 2) | Complete | Offline; live on the fast path | **Engine 2 production acceptance on fresh papers** |
+| 6. Comparison and candidates (Engines 3–4) | Complete on the decision-first path | Live: 10 DF-T9 runs, 191–308 s, at most 17 Luna calls | **Engine 3 real-data audit (RC-T07 layer 4)**; DF-T11 proposed |
+| 7. Critic and corpus reconciliation (Engine 5) | Complete (EV-T00 to EV-T13, branch `feature/engine-5`) | Offline acceptance passes. Live: EV-T11 (7 runs) and EV-T12 (12 runs). EV-T13 replayed 19 saved runs with zero calls | **EV-T13 live validation, Parts A and B (owner approval needed)**, then the merge review into `team/integration` |
+| Unified worker and API read layer (between 7 and 8) | Not started; specs ready | — | Everything |
+| 8. Research dashboard | Not started | — | Needs the owner's go-ahead |
+| 9. Controlled experiment and delivery | Not started | — | Everything |
 
 | Milestone | Depends on | Deliverable and acceptance check |
 | --- | --- | --- |
