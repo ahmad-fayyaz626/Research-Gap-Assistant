@@ -51,14 +51,33 @@ class AcquisitionService:
             full_text_target: int | None = None) -> AcquisitionBatchResult:
         """Acquire the shortlist. With `full_text_studies`, PDFs are tried only for those studies, in
         that order, until `full_text_target` full-text documents exist; every other study is committed
-        from its abstract with `full_text_not_requested` (decision-first DF-04)."""
+        from its abstract with `full_text_not_requested` (decision-first DF-04).
+
+        The reported corpus leaves out documents of studies registered by Engine 5's critic search (F8),
+        so a fast-path replay finds its own corpus again. A job without Engine 5 data is unchanged."""
         if (discovery.session_id, discovery.job_id) != self.repository.scope:
             raise ValueError("the shortlist belongs to another session or job")
-        if discovery.status not in {"complete", "partial"} or not isfinite(seconds) or seconds <= 0:
+        if discovery.status not in {"complete", "partial"}:
             raise ValueError("acquisition requires a published shortlist and a positive time budget")
+        from ..understanding.preliminary import critic_studies
+        critic = tuple(sorted({study.id for study in critic_studies(self.repository)}))
+        # Initial acquisition shares the 45-study ledger but is limited to 25.
+        return self.run_studies(discovery.selected, seconds=seconds, full_text_studies=full_text_studies,
+                                full_text_target=full_text_target, limit=25, exclude_from_corpus=critic)
+
+    def run_studies(self, studies: tuple[RankedStudy, ...], *, seconds: float,
+                    full_text_studies: tuple[str, ...] | None = None, full_text_target: int | None = None,
+                    limit: int = 45, exclude_from_corpus: tuple[str, ...] = ()) -> AcquisitionBatchResult:
+        """Acquire the given studies in order, admitting each against the job's study ledger up to `limit`
+        (45 for Engine 5's critic studies). `run` is this with the shortlist and a limit of 25."""
+        if not isfinite(seconds) or seconds <= 0:
+            raise ValueError("acquisition requires a published shortlist and a positive time budget")
+        if not 1 <= limit <= 45:
+            raise ValueError("the study ledger allows at most 45 attempted studies")
         if any(study.scored_version_id not in {record.version_id for record in study.versions}
-               for study in discovery.selected):
+               for study in studies):
             raise ValueError("a scored version is absent from its study")
+        session_id, job_id = self.repository.scope
         deadline = self.fetcher.clock() + seconds
         outcomes = {}
         cap_reached = False
@@ -67,13 +86,13 @@ class AcquisitionService:
         if selective:
             if full_text_target is None or full_text_target < 0 or len(set(full_text_studies)) != len(full_text_studies):
                 raise ValueError("selective acquisition needs distinct studies and a non-negative target")
-            shortlisted = {study.id: study for study in discovery.selected}
+            shortlisted = {study.id: study for study in studies}
             if not set(full_text_studies) <= set(shortlisted):
                 raise ValueError("a full-text study is not on the shortlist")
             order = [shortlisted[item] for item in full_text_studies]
-            order += [study for study in discovery.selected if study.id not in set(full_text_studies)]
+            order += [study for study in studies if study.id not in set(full_text_studies)]
         else:
-            order = list(discovery.selected)
+            order = list(studies)
         with worker_slot(self.repository.jobs.path):
             for study in order:
                 if study.id in outcomes:
@@ -85,8 +104,7 @@ class AcquisitionService:
                     if wanted and self.fetcher.clock() >= deadline:
                         time_limit_reached = True
                         break
-                    # Initial acquisition shares the 45-study ledger but is limited to 25.
-                    if not self.repository.admit(study.id, stable_key(study.model_dump_json()), 25):
+                    if not self.repository.admit(study.id, stable_key(study.model_dump_json()), limit):
                         cap_reached = True
                         continue
                     saved = self._acquire(study, deadline) if wanted else self._abstract_only(study)
@@ -95,10 +113,10 @@ class AcquisitionService:
                         break
                     self.repository.commit(saved)
                 outcomes[study.id] = saved
-            corpus, attempted, failures = self.repository.summary()
+            corpus, attempted, failures = self.repository.summary(exclude_from_corpus)
         documents = [outcome.document for outcome in outcomes.values()]
         return AcquisitionBatchResult(
-            session_id=discovery.session_id, job_id=discovery.job_id, corpus=corpus,
+            session_id=session_id, job_id=job_id, corpus=corpus,
             outcomes=tuple(outcomes.values()), attempted_studies=attempted, failed_fetches=failures,
             full_text_parsed=sum(doc.parsing == "parsed" for doc in documents),
             full_text_partial=sum(doc.parsing == "partial" for doc in documents),

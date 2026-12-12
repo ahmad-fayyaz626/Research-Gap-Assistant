@@ -1,6 +1,8 @@
 # Developer guide and handover
 
-**Updated:** 2026-12-12 · **Branch:** `feature/engine-3` (commits through `6380f14`; it has not been pushed) · **Offline tests:** 450 pass, 4 skipped
+**Updated:** 2026-12-12 · **Branch:** `feature/engine-5` (Engine 5 on top of `feature/engine-3`) · **Offline tests:** `Ran 676 tests — OK (skipped=4)`
+
+> **Start with [HANDOVER.md](HANDOVER.md).** It has the current status of all five engines, the Engine 5 results, the pending validation and the next steps. This guide keeps the working details: setup, code map, storage keys, rules and the spec-driven loop. Some sections below describe the state before Engine 5 was built; where they differ, HANDOVER.md and the Engine 5 specs are current.
 
 This guide is for the next developer. It covers what the system does today, how to run it, where each piece lives and what to build next. It also covers how to build each next task with an AI coding agent, spec first. Read it once from top to bottom, then use the [spec index](specs/README.md) as your map.
 
@@ -49,7 +51,7 @@ Full requirements: [decision-first spec](specs/platform/decision-first/spec.md) 
 | Engine 3 Comparison | Done; RC-T07 layer 4 (real-data audit) is still open | [003](specs/003-research-comparison/spec.md) |
 | Engine 4 Gap discovery | Done on the fast path | [004](specs/004-gap-discovery/spec.md) |
 | Decision-first fast path | DF-T0..DF-T9 done; DF-T11 proposed | [decision-first](specs/platform/decision-first/tasks.md) |
-| Engine 5 Evidence verification | Not started; the amendment EV-A..EV-F is approved | [005](specs/005-evidence-verification/spec.md) |
+| Engine 5 Evidence verification | Built on branch `feature/engine-5` (EV-T00..EV-T13, 2026-12-12). EV-V01..EV-V05 pass offline. Live: EV-T11 (7 runs) and EV-T12 (12 runs); the budget is EV-C unchanged (B-T12: keep). EV-T12 adds evidence adjudication. EV-T13 adds gap-form and consistency rules, rule-set pinning and study-label maps; it is verified offline, and its live validation (Parts A and B) awaits owner approval. Limitations are in its verification.md | [005](specs/005-evidence-verification/spec.md), [tasks](specs/005-evidence-verification/tasks.md) |
 | Workflow orchestration, backend API, frontend, evaluation | Not started; specs are ready | [platform](specs/platform/README.md) |
 
 ---
@@ -139,6 +141,7 @@ All backend code is in `src/research_gap/`. Tests are in `tests/`, frozen datase
 | `understanding/` | Engine 2 | `preliminary.py` (screening), `on_demand.py` (targeted checks), `strategy_store.py` (the call ledger), `strategy_model.py` (OmniRoute adapter with pacing). |
 | `comparison/` | Engine 3 | Matrix, graph (NetworkX), conflicts, gap checks, invariants (INV-01..INV-11), `engine.py`. |
 | `gaps/` | Engine 4 | `brief.py`, `reasoner.py`, `validator.py`, `decide.py`, `signals.py`, `literature.py`, `runner.py`, `__main__.py`. |
+| `verification/` | Engine 5 | `workflow.py` (controller), `critic.py`, `search.py`, `reconciler.py`, `adjudicator.py` (EV-O rule sets), `labels.py` (label resolver), `audit.py` (read-only replay and re-finalize checks), `__main__.py`. Ledger keys: [005 plan §5](specs/005-evidence-verification/plan.md). |
 | `*_evaluation.py` | evaluation | Offline harnesses for retrieval, reranking and comparison. |
 
 ### Rules you must not break
@@ -246,12 +249,16 @@ Read the **decision-first amendment** at the top of the [Engine 5 spec](specs/00
 
 - Engine 5 is an **opt-in command** run after the fast path (for example `python -m research_gap.verification`). The verdict never waits for it.
 - Its input is the stored `GapDiscoveryResult`: the first `CandidateRevision`s with their `GapMetadata`, the `corpus_id` and `final_snapshot_id`.
-- The budget is at most 16 Luna calls and about 8 minutes for 2 rounds. **EV-T00 comes first:** one live probe measures one critic round, then the EV-C numbers are fixed.
+- The budget is at most 16 Luna calls and about 8 minutes for 2 rounds (8 calls per round, EV-I). The live probe and stability runs (**EV-T11**, 2026-12-12) fixed them unchanged: at most 6 calls a round and 12 a run were used, in 115–356 s.
+- Before coding, read the [planning review](specs/005-evidence-verification/spec.md#planning-review-2026-12-12). Findings F1–F7 show where the shortlist-only readers, the per-strategy ledger and the study IDs would break Engine 5. Rules EV-G–EV-N say how to handle them. Every task has a folder under `specs/005-evidence-verification/tasks/` with `task.md` and `evaluation.md`.
 - It reuses fast-path parts (providers, sentence screening, selective full text, indexer, on-demand reader, Engine 3 rebuild). Do not build new ones.
 - 20 study slots remain (45 − 25), exactly 2 rounds of 10.
 - A `Decision` on abstract evidence alone is labelled abstract tier (EV-E).
-- Constraint: `AcquisitionService.run` admits only discovery-shortlist studies, up to 25. `repository.admit(limit)` supports 45, so Engine 5 needs a way to admit critic hits.
-- Tasks EV-T01..EV-T07 are in [005 tasks](specs/005-evidence-verification/tasks.md). The acceptance trace is `edge-latency-v1` (`gap-v1` flips to `reject` on `expanded-v2`).
+- Constraint: `AcquisitionService.run` admits only discovery-shortlist studies, up to 25. `repository.admit(limit)` supports 45, so Engine 5 needs a way to admit critic hits. *Done in EV-T04:* `AcquisitionService.run_studies`.
+- **Run it** after the fast path, with the same environment (`RG_ENGINE2_SETTINGS`, `RG_EMBEDDING_MODEL`/`RG_EMBEDDING_REVISION`, the provider keys):
+  `python -m research_gap.verification --database DB --session-id S --job-id J --storage DIR --vector-path DIR [--rounds 1|2]`.
+  Progress is printed as JSON lines on stderr, and the `VerificationResult` as JSON on stdout. Re-running replays it with 0 calls. Code: `src/research_gap/verification/` (`workflow.py` is the controller).
+- Tasks EV-T00..EV-T11 are in [005 tasks](specs/005-evidence-verification/tasks.md). The acceptance traces are `edge-latency-v1`, where `gap-v1` flips to `reject` on `expanded-v2`, and the new dataset `engine5-critic-v1` (EV-T02).
 
 ### 7.4 Workflow orchestration → backend API → frontend
 
@@ -269,7 +276,7 @@ Read the **decision-first amendment** at the top of the [Engine 5 spec](specs/00
 ## 8. First-day checklist
 
 1. Read this guide, [AGENTS.md](AGENTS.md), [ARCHITECTURE.md](ARCHITECTURE.md) and the [decision-first spec](specs/platform/decision-first/spec.md).
-2. Set up `.venv`, install, and run the offline suite: 450 tests pass, 4 skipped.
+2. Set up `.venv`, install, and run the offline suite: `Ran 676 tests — OK (skipped=4)`.
 3. Set up OmniRoute and `.env`, then run one live job on a public topic (section 3) and replay it to see the zero-call path.
 4. Read the [DF-T9 results](specs/platform/decision-first/verification.md) to see real outputs and their limits.
 5. Pick up section 7.1, then raise the section 7.2 decision with the owner.

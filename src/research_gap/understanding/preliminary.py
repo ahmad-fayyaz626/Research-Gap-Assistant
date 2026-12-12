@@ -155,6 +155,56 @@ def _shortlist(repo):
     return job.discovery
 
 
+# Engine 5 (EV-L): studies found by the critic search are registered per round in the verification
+# ledger. They are read here, without importing `verification`, so that every reader of the shortlist
+# can also see them. A job without Engine 5 data has no such rows, and every reader is unchanged.
+CRITIC_STUDIES = "@critic_studies"
+CRITIC_SCREENING = "verification_screening"
+
+
+def _round_rows(repo, strategy: str, document: str | None, prefix: str):
+    with repo.jobs.connect() as db:
+        if not db.execute("SELECT 1 FROM sqlite_master WHERE name='engine2_strategy_plans'").fetchone():
+            return []
+        rows = db.execute("""SELECT document_id, operation, payload FROM engine2_strategy_plans
+            WHERE session_id=? AND job_id=? AND strategy=? AND substr(operation, 1, ?)=?""",
+                          (*repo.scope, strategy, len(prefix), prefix)).fetchall()
+    found = []
+    for document_id, operation, payload in rows:
+        number = operation[len(prefix):]
+        if (document is None or document_id == document) and number.isdigit():
+            found.append((int(number), payload))
+    return sorted(found, key=lambda item: item[0])
+
+
+def critic_studies(repo, *, before: int | None = None) -> tuple:
+    """The registered critic studies in round, then rank, order (all rounds, or rounds before `before`)."""
+    from ..discovery.contracts import RankedStudy
+    studies = []
+    for number, payload in _round_rows(repo, "verification", CRITIC_STUDIES, "round:"):
+        if before is None or number < before:
+            items = (RankedStudy.model_validate(item) for item in json.loads(payload))
+            studies.extend(sorted(items, key=lambda item: (item.rank, item.id)))
+    return tuple(studies)
+
+
+def job_studies(repo) -> tuple:
+    """The discovery shortlist followed by the registered critic studies."""
+    return (*_shortlist(repo).selected, *critic_studies(repo))
+
+
+def load_critic_screening(repo: AcquisitionRepository) -> PreliminaryRun | None:
+    """The papers of every critic screening round, in round order, as one run (None without any)."""
+    rows = _round_rows(repo, CRITIC_SCREENING, None, "result:round")
+    if not rows:
+        return None
+    runs = [_decode_saved_screening(json.loads(payload)) for _, payload in rows]
+    papers = tuple(paper for run in runs for paper in run.papers)
+    return runs[0].model_copy(update={
+        "papers": papers, "unscreened_study_ids": (),
+        "evidence_level": "abstract" if any(paper.status == "screened" for paper in papers) else "none"})
+
+
 def _empty(study_id, record, status, reason=None):
     unavailable = FieldEvidence(status="source_limited", evidence_level="none", reason=reason or
                                 ("no_abstract" if status == "no_abstract" else "screening_incomplete"))
@@ -310,7 +360,8 @@ def _payload_sentences(settings, batch):
             for sid, record in batch]}, SentenceBatchReply)
 
 
-def _screen_batch(store, model, settings, batch, payload, inputs, *, legacy=False, sentences=False):
+def _screen_batch(store, model, settings, batch, payload, inputs, *, legacy=False, sentences=False,
+                  document="@screening"):
     operation = ("screening_upgrade:" if legacy else "screening:") + stable_key(str(payload))
     if legacy:
         with store.jobs.connect() as db:
@@ -334,14 +385,14 @@ def _screen_batch(store, model, settings, batch, payload, inputs, *, legacy=Fals
     if inputs + settings.output_tokens > settings.context_tokens:
         return {}, "context_limit"
     for _ in range(settings.retries + 1):
-        reply = store.checkpoint("@screening", operation)
+        reply = store.checkpoint(document, operation)
         if reply is not None:
             interpret = _interpret_sentences if sentences else _interpret
             return (interpret(reply.content, batch), None) if not reply.error else ({}, reply.error)
         remaining = store.started + settings.seconds - time()
         if remaining <= 0:
             break
-        attempt = store.reserve("@screening", operation, tuple(sid for sid, _ in batch), inputs,
+        attempt = store.reserve(document, operation, tuple(sid for sid, _ in batch), inputs,
                                 settings.job_calls)
         if attempt is None:
             break
@@ -514,6 +565,85 @@ def run_preliminary_profiles(repo: AcquisitionRepository, model: StrategyModel,
         return PreliminaryRun.model_validate(store.plan("@screening", "result", run.model_dump(mode="json")))
 
 
+CRITIC_SCREENING_REVISION = "critic-screening-v1"
+CRITIC_SCREENING_BATCH = 5
+
+
+def screen_studies(repo: AcquisitionRepository, model: StrategyModel, settings: StrategySettings, studies,
+                   *, round_number: int, max_calls: int, remaining_calls: int,
+                   strategy: str = CRITIC_SCREENING) -> PreliminaryRun:
+    """Sentence-reference screening of an explicit list of critic studies (Engine 5, EV-T06).
+
+    Uses the fast path's screening payload and batch call, in batches of 5, up to `model.burst` batches
+    at once, under its own strategy with one configuration per job. The round may dispatch at most
+    `min(max_calls, its own earlier calls + remaining_calls)` calls; pending and unresolved calls count.
+    Batches that cannot be dispatched are recorded as `unresolved` with `screening_budget`. A study
+    without an abstract is `no_abstract` and costs no call. The round result is stored once
+    (`@screening:round<r>` / `result:round<r>`) and replayed with zero calls."""
+    if model.route != settings.model:
+        raise ValueError("screening requires the configured model route")
+    document, key = f"@screening:round{round_number}", f"result:round{round_number}"
+    papers = [(study.id, next(record for record in study.versions if record.version_id == study.scored_version_id))
+              for study in studies]
+    if len({sid for sid, _ in papers}) != len(papers):
+        raise ValueError("screening requires unique studies")
+    config = stable_key(CRITIC_SCREENING_REVISION, model.identity, settings.model_dump_json())
+    with worker_slot(repo.jobs.path):
+        probe = StrategyStore(repo, strategy, config, settings)
+        saved = probe.plan(document, key)
+        if saved is not None:
+            return _decode_saved_screening(saved)
+        with repo.jobs.connect() as db:
+            used_all, used_round = db.execute("""SELECT count(*), count(CASE WHEN document_id=? THEN 1 END)
+                FROM engine2_strategy_calls WHERE session_id=? AND job_id=? AND strategy=?""",
+                                              (document, *repo.scope, strategy)).fetchone()
+        round_cap = max(0, min(max_calls, used_round + max(0, remaining_calls)))
+        # The store's job-wide cap admits exactly this round's remaining calls.
+        bounded = settings.model_copy(update={"job_calls": used_all - used_round + round_cap})
+        store = StrategyStore(repo, strategy, config, bounded)
+        results = {sid: _empty(sid, record, "no_abstract") for sid, record in papers}
+        available = [(sid, record) for sid, record in papers if record.abstract and record.abstract.strip()]
+        batches = []
+        while available:
+            batch = available[:CRITIC_SCREENING_BATCH]
+            while True:
+                payload = _payload_sentences(bounded, batch)
+                inputs = model.input_size(payload)
+                if inputs + bounded.output_tokens <= bounded.context_tokens or len(batch) == 1:
+                    break
+                batch = batch[:-1]
+            available = available[len(batch):]
+            batches.append((batch, payload, inputs))
+        # Batches with a settled reply replay at no cost; the others are dispatched in order while calls remain.
+        free = [item for item in batches
+                if store.checkpoint(document, "screening:" + stable_key(str(item[1]))) is not None]
+        slots = max(0, round_cap - used_round)
+        dispatch = free + [item for item in batches if item not in free][:slots]
+        skipped = [item for item in batches if item not in dispatch]
+
+        def screen(item):
+            batch, payload, inputs = item
+            return _screen_batch(store, model, bounded, batch, payload, inputs, sentences=True, document=document)
+
+        workers = min(getattr(model, "burst", 1), len(dispatch))
+        if workers > 1:
+            with ThreadPoolExecutor(max_workers=workers) as pool:
+                outcomes = list(pool.map(screen, dispatch))
+        else:
+            outcomes = [screen(item) for item in dispatch]
+        for (batch, _, _), (rows, reason) in zip(dispatch, outcomes):
+            for sid, record in batch:
+                results[sid] = rows.get(sid) or _empty(sid, record, "unresolved", reason)
+        for batch, _, _ in skipped:
+            for sid, record in batch:
+                results[sid] = _empty(sid, record, "unresolved", "screening_budget")
+        run = PreliminaryRun(session_id=repo.scope[0], job_id=repo.scope[1], model=model.identity,
+                             papers=tuple(results[sid] for sid, _ in papers), usage=store.usage(document),
+                             evidence_level="abstract" if any(p.status == "screened" for p in results.values())
+                             else "none")
+        return PreliminaryRun.model_validate(store.plan(document, key, run.model_dump(mode="json")))
+
+
 def load_preliminary_profiles(repo: AcquisitionRepository) -> PreliminaryRun | None:
     """Read a committed screening result without credentials or the model."""
     with repo.jobs.connect() as db:
@@ -523,7 +653,17 @@ def load_preliminary_profiles(repo: AcquisitionRepository) -> PreliminaryRun | N
                             WHERE session_id=? AND job_id=? AND strategy IN ('screening', 'screening_v2', 'screening_v3')
                             AND document_id='@screening' AND operation='result'
                             ORDER BY strategy DESC LIMIT 1""", repo.scope).fetchone()
-    return _decode_saved_screening(json.loads(row[0])) if row else None
+    base = _decode_saved_screening(json.loads(row[0])) if row else None
+    critic = load_critic_screening(repo)
+    if critic is None:
+        return base
+    if base is None:
+        return critic
+    # The fast-path papers come first and unchanged; usage stays the fast-path screening usage.
+    known = {(paper.study_id, paper.version_id) for paper in base.papers}
+    papers = (*base.papers, *(paper for paper in critic.papers if (paper.study_id, paper.version_id) not in known))
+    level = "abstract" if base.evidence_level == "abstract" or critic.evidence_level == "abstract" else "none"
+    return base.model_copy(update={"papers": papers, "evidence_level": level})
 
 
 def _decode_saved_screening(data):
@@ -548,7 +688,7 @@ def annotate_question_relevance(run: PreliminaryRun, question: str) -> dict[str,
 
 def resolve_abstract_span(repo: AcquisitionRepository, study_id: str, span: AbstractSpan) -> bool:
     """Resolve against the discovery record even after full text becomes available."""
-    for study in _shortlist(repo).selected:
+    for study in job_studies(repo):
         if study.id != study_id or study.scored_version_id != span.version_id:
             continue
         for record in study.versions:
@@ -580,8 +720,7 @@ def find_paper_evidence(index: PassageIndex, query: RetrievalQuery, field: Resea
     source = index.repository.get(query.paper.study_id)
     if source is None:
         return RetrievalOutcome(status="no_index", reason="scope_has_no_ready_document")
-    discovery = _shortlist(index.repository)
-    title = next((record.title for study in discovery.selected if study.id == source.study_id
+    title = next((record.title for study in job_studies(index.repository) if study.id == source.study_id
                   for record in study.versions if record.version_id == source.acquired_version_id), None)
     retriever = HybridRetriever(LocalRetriever(index), HybridPolicy())
     return retriever.result(retriever.candidates(query, source, field, title=title or "",

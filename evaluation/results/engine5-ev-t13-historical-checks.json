@@ -1,0 +1,938 @@
+{
+ "runs": {
+  "live-ev-2a-2026-12-12": {
+   "replay": {
+    "run": "live-ev-2a-2026-12-12",
+    "original_sha256": "f8b14122de589f162549954fb7c0c95b833d06e546fdb85c880dd03e8cb8539b",
+    "dispatched": 0,
+    "call_rows_before": 6,
+    "call_rows_after": 6,
+    "ledger_rows_before": 30,
+    "ledger_rows_after": 30,
+    "tables_unchanged": true,
+    "ledger_entries_unchanged": true,
+    "result_equal_to_stored": true,
+    "rules": null,
+    "model_calls": 6,
+    "identical_to_stored_json_without_new_fields": false,
+    "log_sha256": "4e43695a388bf995d92a3e5658619e531d36d49c675b06a413d6fc782c08d377",
+    "identical_to_logged_json_without_new_fields": false,
+    "differences_from_logged_json": [
+     ".decisions[].retention added: null",
+     ".final.<gap>.retention added: null",
+     ".rounds[].adjudications added: []"
+    ]
+   }
+  },
+  "live-ev-2b-2026-12-12": {
+   "replay": {
+    "run": "live-ev-2b-2026-12-12",
+    "original_sha256": "b858765802461c31527bb332defbd7141cca92271f7fdea7da001410fca86c55",
+    "dispatched": 0,
+    "call_rows_before": 6,
+    "call_rows_after": 6,
+    "ledger_rows_before": 30,
+    "ledger_rows_after": 30,
+    "tables_unchanged": true,
+    "ledger_entries_unchanged": true,
+    "result_equal_to_stored": true,
+    "rules": null,
+    "model_calls": 6,
+    "identical_to_stored_json_without_new_fields": false,
+    "log_sha256": "535a85bd48ba62d69d4aa6a19a2831cef1e3f8c7e6a16d63b775a7a77972c377",
+    "identical_to_logged_json_without_new_fields": false,
+    "differences_from_logged_json": [
+     ".decisions[].retention added: null",
+     ".final.<gap>.retention added: null",
+     ".rounds[].adjudications added: []"
+    ]
+   }
+  },
+  "live-ev-4a-2026-12-12": {
+   "replay": {
+    "run": "live-ev-4a-2026-12-12",
+    "original_sha256": "a1e9cebe5c1d58ac644008a0db72478af8b23899ba5f2ff46e32378342714baf",
+    "dispatched": 0,
+    "call_rows_before": 12,
+    "call_rows_after": 12,
+    "ledger_rows_before": 58,
+    "ledger_rows_after": 58,
+    "tables_unchanged": true,
+    "ledger_entries_unchanged": true,
+    "result_equal_to_stored": true,
+    "rules": null,
+    "model_calls": 12,
+    "identical_to_stored_json_without_new_fields": false,
+    "log_sha256": "bcde0b54e05cf9cd38cbeb92f5bb1c0f38323e918f67a190ee7b0a11127f55cf",
+    "identical_to_logged_json_without_new_fields": false,
+    "differences_from_logged_json": [
+     ".decisions[].retention added: null",
+     ".final.<gap>.retention added: null",
+     ".rounds[].adjudications added: []"
+    ]
+   }
+  },
+  "live-ev-4b-2026-12-12": {
+   "replay": {
+    "run": "live-ev-4b-2026-12-12",
+    "original_sha256": "04ebb80c097292afe0952f1666891004a7a4ad2045d9251e7a3a60384aae8a0a",
+    "dispatched": 0,
+    "call_rows_before": 12,
+    "call_rows_after": 12,
+    "ledger_rows_before": 58,
+    "ledger_rows_after": 58,
+    "tables_unchanged": true,
+    "ledger_entries_unchanged": true,
+    "result_equal_to_stored": true,
+    "rules": null,
+    "model_calls": 12,
+    "identical_to_stored_json_without_new_fields": false,
+    "log_sha256": "af9121d5b42d084b56540bb530a9c6c07bbcdec014cd37971c487f93964f0f2a",
+    "identical_to_logged_json_without_new_fields": false,
+    "differences_from_logged_json": [
+     ".decisions[].retention added: null",
+     ".final.<gap>.retention added: null",
+     ".rounds[].adjudications added: []"
+    ]
+   }
+  },
+  "live-ev-5a-2026-12-12": {
+   "replay": {
+    "run": "live-ev-5a-2026-12-12",
+    "original_sha256": "17b8b386392ea3cd711748a018e9458332207cc5007ccbaed53d38b49acefa43",
+    "dispatched": 0,
+    "call_rows_before": 11,
+    "call_rows_after": 11,
+    "ledger_rows_before": 55,
+    "ledger_rows_after": 55,
+    "tables_unchanged": true,
+    "ledger_entries_unchanged": true,
+    "result_equal_to_stored": true,
+    "rules": null,
+    "model_calls": 11,
+    "identical_to_stored_json_without_new_fields": false,
+    "log_sha256": "7bfdf9d0ec1b4f2ecd396cd71cca7300b917ba6434c12cce832f6d28a0f51d84",
+    "identical_to_logged_json_without_new_fields": false,
+    "differences_from_logged_json": [
+     ".decisions[].retention added: null",
+     ".final.<gap>.retention added: null",
+     ".rounds[].adjudications added: []"
+    ]
+   }
+  },
+  "live-ev-5b-2026-12-12": {
+   "replay": {
+    "run": "live-ev-5b-2026-12-12",
+    "original_sha256": "ba60cc57ccb26e195cbd3d80bfc62b233c7e8e7b2c77849d4379dbe78e4b6981",
+    "dispatched": 0,
+    "call_rows_before": 12,
+    "call_rows_after": 12,
+    "ledger_rows_before": 58,
+    "ledger_rows_after": 58,
+    "tables_unchanged": true,
+    "ledger_entries_unchanged": true,
+    "result_equal_to_stored": true,
+    "rules": null,
+    "model_calls": 12,
+    "identical_to_stored_json_without_new_fields": false,
+    "log_sha256": "b025f8c92f12b75d9b34a0767fefebd4ed850b69431fb5970d71b63d92865ae9",
+    "identical_to_logged_json_without_new_fields": false,
+    "differences_from_logged_json": [
+     ".decisions[].retention added: null",
+     ".final.<gap>.retention added: null",
+     ".rounds[].adjudications added: []"
+    ]
+   }
+  },
+  "live-ev-probe-2026-12-12": {
+   "replay": {
+    "run": "live-ev-probe-2026-12-12",
+    "original_sha256": "83e89c16d649c846956a7525c196e2f587fdfb241e232a23dbcb6558b409561a",
+    "dispatched": 0,
+    "call_rows_before": 11,
+    "call_rows_after": 11,
+    "ledger_rows_before": 57,
+    "ledger_rows_after": 57,
+    "tables_unchanged": true,
+    "ledger_entries_unchanged": true,
+    "result_equal_to_stored": true,
+    "rules": null,
+    "model_calls": 11,
+    "identical_to_stored_json_without_new_fields": false,
+    "log_sha256": "0b093cf014fb19bec48fa7743c45ef41c9c69c09a67d4c0023ad445a4d9fd1f3",
+    "identical_to_logged_json_without_new_fields": false,
+    "differences_from_logged_json": [
+     ".decisions[].retention added: null",
+     ".final.<gap>.retention added: null",
+     ".rounds[].adjudications added: []",
+     ".rounds[].critic_omitted added: {}"
+    ]
+   }
+  },
+  "live-ev12-2a-2026-12-12": {
+   "replay": {
+    "run": "live-ev12-2a-2026-12-12",
+    "original_sha256": "89f8848fd1df7bee03b755ef637c85aa7cfe01f774db7c67ddeeeb48dd1be875",
+    "dispatched": 0,
+    "call_rows_before": 11,
+    "call_rows_after": 11,
+    "ledger_rows_before": 53,
+    "ledger_rows_after": 53,
+    "tables_unchanged": true,
+    "ledger_entries_unchanged": true,
+    "result_equal_to_stored": true,
+    "rules": null,
+    "model_calls": 11,
+    "identical_to_stored_json_without_new_fields": true,
+    "log_sha256": "e80ee6f80e5e2d2862dfad28548a59dfe07a3cc3d41a15da2339575a78445e60",
+    "identical_to_logged_json_without_new_fields": true,
+    "differences_from_logged_json": []
+   },
+   "refinalize": {
+    "run": "live-ev12-2a-2026-12-12",
+    "original_sha256": "89f8848fd1df7bee03b755ef637c85aa7cfe01f774db7c67ddeeeb48dd1be875",
+    "tables_unchanged": true,
+    "call_rows": 22,
+    "writes_kept_in_memory": [
+     "final"
+    ],
+    "rules": null,
+    "gaps": {
+     "8ac4af8e92f513d72b4fc67d9fb5b563a0b6b8060084f730b7e33fe4eef3c2ae": {
+      "stage": "finalize",
+      "outcome": "uncertain",
+      "retention": null,
+      "stored_codes": [
+       "refined_without_recheck"
+      ],
+      "recomputed_codes": [
+       "refined_without_recheck"
+      ],
+      "other_fields_identical": true
+     }
+    }
+   }
+  },
+  "live-ev12-2b-2026-12-12": {
+   "replay": {
+    "run": "live-ev12-2b-2026-12-12",
+    "original_sha256": "f6a3e6b546e5e52cbd09b0e7cb975252aa1a96bf4166daa8c49d9fc86253c01c",
+    "dispatched": 0,
+    "call_rows_before": 9,
+    "call_rows_after": 9,
+    "ledger_rows_before": 47,
+    "ledger_rows_after": 47,
+    "tables_unchanged": true,
+    "ledger_entries_unchanged": true,
+    "result_equal_to_stored": true,
+    "rules": null,
+    "model_calls": 9,
+    "identical_to_stored_json_without_new_fields": true,
+    "log_sha256": "91ff43b58951fe61b536051872daa99ec5b81056a25beda22b3fb59cb1e9e982",
+    "identical_to_logged_json_without_new_fields": true,
+    "differences_from_logged_json": []
+   },
+   "refinalize": {
+    "run": "live-ev12-2b-2026-12-12",
+    "original_sha256": "f6a3e6b546e5e52cbd09b0e7cb975252aa1a96bf4166daa8c49d9fc86253c01c",
+    "tables_unchanged": true,
+    "call_rows": 20,
+    "writes_kept_in_memory": [
+     "final"
+    ],
+    "rules": null,
+    "gaps": {
+     "704bc6e4655be9a45d405c658a7f086d02973445829ef6445f72e0f0584eb4de": {
+      "stage": "reassess",
+      "outcome": "uncertain",
+      "retention": null,
+      "stored_codes": [
+       "adjudication_failed",
+       "critic_reason_contradicts"
+      ],
+      "recomputed_codes": [
+       "adjudication_failed",
+       "critic_reason_contradicts"
+      ],
+      "other_fields_identical": true
+     }
+    }
+   }
+  },
+  "live-ev12-4a-2026-12-12": {
+   "replay": {
+    "run": "live-ev12-4a-2026-12-12",
+    "original_sha256": "002189adcd3d9da7cc30ebb0e6b0da7c0955f0747a362bf7b3864623fc530f48",
+    "dispatched": 0,
+    "call_rows_before": 13,
+    "call_rows_after": 13,
+    "ledger_rows_before": 59,
+    "ledger_rows_after": 59,
+    "tables_unchanged": true,
+    "ledger_entries_unchanged": true,
+    "result_equal_to_stored": true,
+    "rules": null,
+    "model_calls": 13,
+    "identical_to_stored_json_without_new_fields": true,
+    "log_sha256": "a7f227d9f9b5010473ae4913b59f32ff8ddceff81fdf253ba3fb73c1dd259b8d",
+    "identical_to_logged_json_without_new_fields": true,
+    "differences_from_logged_json": []
+   },
+   "refinalize": {
+    "run": "live-ev12-4a-2026-12-12",
+    "original_sha256": "002189adcd3d9da7cc30ebb0e6b0da7c0955f0747a362bf7b3864623fc530f48",
+    "tables_unchanged": true,
+    "call_rows": 25,
+    "writes_kept_in_memory": [
+     "final"
+    ],
+    "rules": null,
+    "gaps": {
+     "d34d4ddbb5e01158770682a40e07c009c00e6914b51986cdce0fb010d5f68c55": {
+      "stage": "finalize",
+      "outcome": "retain",
+      "retention": "verified",
+      "stored_codes": [
+       "carried_forward"
+      ],
+      "recomputed_codes": [
+       "adjudicated",
+       "counter_search_bounded",
+       "carried_forward"
+      ],
+      "other_fields_identical": true
+     },
+     "6078326cd293dbb23ed2539babc23f31757c18b029caae7ae41e109a32d12a46": {
+      "stage": "finalize",
+      "outcome": "uncertain",
+      "retention": null,
+      "stored_codes": [
+       "refined_without_recheck"
+      ],
+      "recomputed_codes": [
+       "refined_without_recheck"
+      ],
+      "other_fields_identical": true
+     },
+     "fbd0aa4ef866c6c978171d6b6401353ae71467ec4da9147a765507b5656e4264": {
+      "stage": "reassess",
+      "outcome": "uncertain",
+      "retention": null,
+      "stored_codes": [
+       "brief_truncated",
+       "adjudication_failed",
+       "evidence_does_not_confirm",
+       "exceeds_evidence",
+       "irrelevant_evidence"
+      ],
+      "recomputed_codes": [
+       "brief_truncated",
+       "adjudication_failed",
+       "evidence_does_not_confirm",
+       "exceeds_evidence",
+       "irrelevant_evidence"
+      ],
+      "other_fields_identical": true
+     }
+    }
+   }
+  },
+  "live-ev12-4b-2026-12-12": {
+   "replay": {
+    "run": "live-ev12-4b-2026-12-12",
+    "original_sha256": "d008c5d53e6675cc12dbe6dfd142454979eeed126fd6f907598dd05b6855e72b",
+    "dispatched": 0,
+    "call_rows_before": 12,
+    "call_rows_after": 12,
+    "ledger_rows_before": 58,
+    "ledger_rows_after": 58,
+    "tables_unchanged": true,
+    "ledger_entries_unchanged": true,
+    "result_equal_to_stored": true,
+    "rules": null,
+    "model_calls": 12,
+    "identical_to_stored_json_without_new_fields": true,
+    "log_sha256": "7f3bc00b2f50df48063e63dc4e7aa25fc71b42820c290138cce2c2f4db47926a",
+    "identical_to_logged_json_without_new_fields": true,
+    "differences_from_logged_json": []
+   },
+   "refinalize": {
+    "run": "live-ev12-4b-2026-12-12",
+    "original_sha256": "d008c5d53e6675cc12dbe6dfd142454979eeed126fd6f907598dd05b6855e72b",
+    "tables_unchanged": true,
+    "call_rows": 23,
+    "writes_kept_in_memory": [
+     "final"
+    ],
+    "rules": null,
+    "gaps": {
+     "60232bd482a01ccf409fe8599cb509a9b8e98b73fecdd546302826910908f933": {
+      "stage": "finalize",
+      "outcome": "retain",
+      "retention": "verified",
+      "stored_codes": [
+       "carried_forward"
+      ],
+      "recomputed_codes": [
+       "adjudicated",
+       "counter_search_bounded",
+       "carried_forward"
+      ],
+      "other_fields_identical": true
+     },
+     "917e370bb694a19c7ec247b00161e77f8a2294e96a4ea4b313ad31db6bcec7ed": {
+      "stage": "finalize",
+      "outcome": "retain",
+      "retention": "verified",
+      "stored_codes": [
+       "carried_forward"
+      ],
+      "recomputed_codes": [
+       "adjudicated",
+       "counter_search_bounded",
+       "carried_forward"
+      ],
+      "other_fields_identical": true
+     },
+     "d98063e1045eb83838bca70485cab711245ac84b6d173cd76affa310386537c5": {
+      "stage": "reassess",
+      "outcome": "uncertain",
+      "retention": null,
+      "stored_codes": [
+       "adjudication_failed",
+       "evidence_does_not_confirm",
+       "exceeds_evidence",
+       "irrelevant_evidence"
+      ],
+      "recomputed_codes": [
+       "adjudication_failed",
+       "evidence_does_not_confirm",
+       "exceeds_evidence",
+       "irrelevant_evidence"
+      ],
+      "other_fields_identical": true
+     }
+    }
+   }
+  },
+  "live-ev12-5a-2026-12-12": {
+   "replay": {
+    "run": "live-ev12-5a-2026-12-12",
+    "original_sha256": "2287f90d8ff15802b4d53c80fff06f4bcd8dc99b3c15831ff707d43e3c6dc2a0",
+    "dispatched": 0,
+    "call_rows_before": 15,
+    "call_rows_after": 15,
+    "ledger_rows_before": 59,
+    "ledger_rows_after": 59,
+    "tables_unchanged": true,
+    "ledger_entries_unchanged": true,
+    "result_equal_to_stored": true,
+    "rules": null,
+    "model_calls": 15,
+    "identical_to_stored_json_without_new_fields": true,
+    "log_sha256": "336b856cf02c12a6fd5c95fb6f43fa52543822694a12fdc0c57831d1432f1c74",
+    "identical_to_logged_json_without_new_fields": true,
+    "differences_from_logged_json": []
+   },
+   "refinalize": {
+    "run": "live-ev12-5a-2026-12-12",
+    "original_sha256": "2287f90d8ff15802b4d53c80fff06f4bcd8dc99b3c15831ff707d43e3c6dc2a0",
+    "tables_unchanged": true,
+    "call_rows": 26,
+    "writes_kept_in_memory": [
+     "final"
+    ],
+    "rules": null,
+    "gaps": {
+     "1de2113980d7fb8eb7744e440e3c40d6204dbf6b46d84c738f969ed97a889b8c": {
+      "stage": "reassess",
+      "outcome": "uncertain",
+      "retention": null,
+      "stored_codes": [
+       "adjudication_failed",
+       "scope_mismatch"
+      ],
+      "recomputed_codes": [
+       "adjudication_failed",
+       "scope_mismatch"
+      ],
+      "other_fields_identical": true
+     }
+    }
+   }
+  },
+  "live-ev12-5b-2026-12-12": {
+   "replay": {
+    "run": "live-ev12-5b-2026-12-12",
+    "original_sha256": "42dd0df185bb119b9b6b46069fa2ff400eabb57613e31d6f4d6b4a2ad1ab549c",
+    "dispatched": 0,
+    "call_rows_before": 14,
+    "call_rows_after": 14,
+    "ledger_rows_before": 60,
+    "ledger_rows_after": 60,
+    "tables_unchanged": true,
+    "ledger_entries_unchanged": true,
+    "result_equal_to_stored": true,
+    "rules": null,
+    "model_calls": 14,
+    "identical_to_stored_json_without_new_fields": true,
+    "log_sha256": "bd2ae413413d1c86e8c1636554ac37145518406728a462fdca3131daf3d4ab48",
+    "identical_to_logged_json_without_new_fields": true,
+    "differences_from_logged_json": []
+   },
+   "refinalize": {
+    "run": "live-ev12-5b-2026-12-12",
+    "original_sha256": "42dd0df185bb119b9b6b46069fa2ff400eabb57613e31d6f4d6b4a2ad1ab549c",
+    "tables_unchanged": true,
+    "call_rows": 26,
+    "writes_kept_in_memory": [
+     "final"
+    ],
+    "rules": null,
+    "gaps": {
+     "4800edf35b8b2423005ef55353602a0fdf01bff247520f5631ed26ce90ac99f5": {
+      "stage": "reassess",
+      "outcome": "uncertain",
+      "retention": null,
+      "stored_codes": [
+       "brief_truncated",
+       "adjudication_failed",
+       "evidence_does_not_confirm",
+       "exceeds_evidence",
+       "irrelevant_evidence"
+      ],
+      "recomputed_codes": [
+       "brief_truncated",
+       "adjudication_failed",
+       "evidence_does_not_confirm",
+       "exceeds_evidence",
+       "irrelevant_evidence"
+      ],
+      "other_fields_identical": true
+     },
+     "335b8acde83cf3d3e81a9000d865903ae004a8f6a362d1d8275a96b5c9c5c989": {
+      "stage": "reassess",
+      "outcome": "uncertain",
+      "retention": null,
+      "stored_codes": [
+       "brief_truncated"
+      ],
+      "recomputed_codes": [
+       "brief_truncated"
+      ],
+      "other_fields_identical": true
+     },
+     "ae4f2a126a0b15bc587cd324d1e3c91329e87cc76e33f7915c0eb3bcd9480d0c": {
+      "stage": "finalize",
+      "outcome": "retain",
+      "retention": "verified",
+      "stored_codes": [
+       "carried_forward"
+      ],
+      "recomputed_codes": [
+       "adjudicated",
+       "counter_search_bounded",
+       "carried_forward"
+      ],
+      "other_fields_identical": true
+     }
+    }
+   }
+  },
+  "live-ev12v2-2a-2026-12-12": {
+   "replay": {
+    "run": "live-ev12v2-2a-2026-12-12",
+    "original_sha256": "be4de5f6004534cb42827d04ddc9c1857671b811db678adf2493f8df402eefbd",
+    "dispatched": 0,
+    "call_rows_before": 11,
+    "call_rows_after": 11,
+    "ledger_rows_before": 52,
+    "ledger_rows_after": 52,
+    "tables_unchanged": true,
+    "ledger_entries_unchanged": true,
+    "result_equal_to_stored": true,
+    "rules": null,
+    "model_calls": 11,
+    "identical_to_stored_json_without_new_fields": true,
+    "log_sha256": "c60dd8e05f02066ca2d42dfa4a4698d03eecb14af161efbf2942626ac210f3d5",
+    "identical_to_logged_json_without_new_fields": true,
+    "differences_from_logged_json": []
+   },
+   "refinalize": {
+    "run": "live-ev12v2-2a-2026-12-12",
+    "original_sha256": "be4de5f6004534cb42827d04ddc9c1857671b811db678adf2493f8df402eefbd",
+    "tables_unchanged": true,
+    "call_rows": 22,
+    "writes_kept_in_memory": [
+     "final"
+    ],
+    "rules": null,
+    "gaps": {
+     "8ac4af8e92f513d72b4fc67d9fb5b563a0b6b8060084f730b7e33fe4eef3c2ae": {
+      "stage": "reassess",
+      "outcome": "retain",
+      "retention": "verified",
+      "stored_codes": [
+       "brief_truncated",
+       "adjudicated",
+       "counter_search_bounded"
+      ],
+      "recomputed_codes": [
+       "brief_truncated",
+       "adjudicated",
+       "counter_search_bounded"
+      ],
+      "other_fields_identical": true
+     }
+    }
+   }
+  },
+  "live-ev12v2-2b-2026-12-12": {
+   "replay": {
+    "run": "live-ev12v2-2b-2026-12-12",
+    "original_sha256": "64b6a40e380fbe4dd73303b4f6c6be59e546edcfa32ec28f16b1015847333f73",
+    "dispatched": 0,
+    "call_rows_before": 7,
+    "call_rows_after": 7,
+    "ledger_rows_before": 32,
+    "ledger_rows_after": 32,
+    "tables_unchanged": true,
+    "ledger_entries_unchanged": true,
+    "result_equal_to_stored": true,
+    "rules": null,
+    "model_calls": 7,
+    "identical_to_stored_json_without_new_fields": true,
+    "log_sha256": "0c4a24c0f16dc78d02757b501eea420473834a76754cfd05c818b79c11e2d9a1",
+    "identical_to_logged_json_without_new_fields": true,
+    "differences_from_logged_json": []
+   },
+   "refinalize": {
+    "run": "live-ev12v2-2b-2026-12-12",
+    "original_sha256": "64b6a40e380fbe4dd73303b4f6c6be59e546edcfa32ec28f16b1015847333f73",
+    "tables_unchanged": true,
+    "call_rows": 18,
+    "writes_kept_in_memory": [
+     "final"
+    ],
+    "rules": null,
+    "gaps": {
+     "704bc6e4655be9a45d405c658a7f086d02973445829ef6445f72e0f0584eb4de": {
+      "stage": "reassess",
+      "outcome": "retain",
+      "retention": "verified",
+      "stored_codes": [
+       "adjudicated",
+       "counter_search_bounded"
+      ],
+      "recomputed_codes": [
+       "adjudicated",
+       "counter_search_bounded"
+      ],
+      "other_fields_identical": true
+     }
+    }
+   }
+  },
+  "live-ev12v2-4a-2026-12-12": {
+   "replay": {
+    "run": "live-ev12v2-4a-2026-12-12",
+    "original_sha256": "76855dd8bbbe18c0ef2dccdb3835fa0597525178046189a3eee7a0369300e1d8",
+    "dispatched": 0,
+    "call_rows_before": 14,
+    "call_rows_after": 14,
+    "ledger_rows_before": 58,
+    "ledger_rows_after": 58,
+    "tables_unchanged": true,
+    "ledger_entries_unchanged": true,
+    "result_equal_to_stored": true,
+    "rules": null,
+    "model_calls": 14,
+    "identical_to_stored_json_without_new_fields": true,
+    "log_sha256": "8220c8ee63847634cd809cf4cb728b5d0f91b3e23ac5caf2410ba13cb131dd59",
+    "identical_to_logged_json_without_new_fields": true,
+    "differences_from_logged_json": []
+   },
+   "refinalize": {
+    "run": "live-ev12v2-4a-2026-12-12",
+    "original_sha256": "76855dd8bbbe18c0ef2dccdb3835fa0597525178046189a3eee7a0369300e1d8",
+    "tables_unchanged": true,
+    "call_rows": 26,
+    "writes_kept_in_memory": [
+     "final"
+    ],
+    "rules": null,
+    "gaps": {
+     "d34d4ddbb5e01158770682a40e07c009c00e6914b51986cdce0fb010d5f68c55": {
+      "stage": "finalize",
+      "outcome": "retain",
+      "retention": "verified",
+      "stored_codes": [
+       "carried_forward"
+      ],
+      "recomputed_codes": [
+       "adjudicated",
+       "counter_search_bounded",
+       "carried_forward"
+      ],
+      "other_fields_identical": true
+     },
+     "6078326cd293dbb23ed2539babc23f31757c18b029caae7ae41e109a32d12a46": {
+      "stage": "finalize",
+      "outcome": "retain",
+      "retention": "verified",
+      "stored_codes": [
+       "carried_forward"
+      ],
+      "recomputed_codes": [
+       "adjudicated",
+       "counter_search_bounded",
+       "carried_forward"
+      ],
+      "other_fields_identical": true
+     },
+     "fbd0aa4ef866c6c978171d6b6401353ae71467ec4da9147a765507b5656e4264": {
+      "stage": "reassess",
+      "outcome": "uncertain",
+      "retention": null,
+      "stored_codes": [
+       "brief_truncated",
+       "adjudication_failed",
+       "evidence_does_not_confirm"
+      ],
+      "recomputed_codes": [
+       "brief_truncated",
+       "adjudication_failed",
+       "evidence_does_not_confirm"
+      ],
+      "other_fields_identical": true
+     }
+    }
+   }
+  },
+  "live-ev12v2-4b-2026-12-12": {
+   "replay": {
+    "run": "live-ev12v2-4b-2026-12-12",
+    "original_sha256": "7b13b77a8d96b87239d82c30306e41a542b9eb49cc73e0f56de4f3192489d4ae",
+    "dispatched": 0,
+    "call_rows_before": 13,
+    "call_rows_after": 13,
+    "ledger_rows_before": 59,
+    "ledger_rows_after": 59,
+    "tables_unchanged": true,
+    "ledger_entries_unchanged": true,
+    "result_equal_to_stored": true,
+    "rules": null,
+    "model_calls": 13,
+    "identical_to_stored_json_without_new_fields": true,
+    "log_sha256": "f2976f094c81ecc686d49d544baa7f429246431f4cccc5648d2238c4e83fd8da",
+    "identical_to_logged_json_without_new_fields": true,
+    "differences_from_logged_json": []
+   },
+   "refinalize": {
+    "run": "live-ev12v2-4b-2026-12-12",
+    "original_sha256": "7b13b77a8d96b87239d82c30306e41a542b9eb49cc73e0f56de4f3192489d4ae",
+    "tables_unchanged": true,
+    "call_rows": 24,
+    "writes_kept_in_memory": [
+     "final"
+    ],
+    "rules": null,
+    "gaps": {
+     "60232bd482a01ccf409fe8599cb509a9b8e98b73fecdd546302826910908f933": {
+      "stage": "finalize",
+      "outcome": "retain",
+      "retention": "verified",
+      "stored_codes": [
+       "carried_forward"
+      ],
+      "recomputed_codes": [
+       "adjudicated",
+       "counter_search_bounded",
+       "carried_forward"
+      ],
+      "other_fields_identical": true
+     },
+     "917e370bb694a19c7ec247b00161e77f8a2294e96a4ea4b313ad31db6bcec7ed": {
+      "stage": "finalize",
+      "outcome": "retain",
+      "retention": "verified",
+      "stored_codes": [
+       "carried_forward"
+      ],
+      "recomputed_codes": [
+       "adjudicated",
+       "counter_search_bounded",
+       "carried_forward"
+      ],
+      "other_fields_identical": true
+     },
+     "d98063e1045eb83838bca70485cab711245ac84b6d173cd76affa310386537c5": {
+      "stage": "reassess",
+      "outcome": "retain",
+      "retention": "provisional",
+      "stored_codes": [
+       "brief_truncated",
+       "adjudicated",
+       "counter_search_bounded"
+      ],
+      "recomputed_codes": [
+       "brief_truncated",
+       "adjudicated",
+       "counter_search_bounded"
+      ],
+      "other_fields_identical": true
+     }
+    }
+   }
+  },
+  "live-ev12v2-5a-2026-12-12": {
+   "replay": {
+    "run": "live-ev12v2-5a-2026-12-12",
+    "original_sha256": "1dc919d856c41e1b987f86b92efafb71f8c75f4a886fed257e5f072702155271",
+    "dispatched": 0,
+    "call_rows_before": 7,
+    "call_rows_after": 7,
+    "ledger_rows_before": 32,
+    "ledger_rows_after": 32,
+    "tables_unchanged": true,
+    "ledger_entries_unchanged": true,
+    "result_equal_to_stored": true,
+    "rules": null,
+    "model_calls": 7,
+    "identical_to_stored_json_without_new_fields": true,
+    "log_sha256": "4067b97cdfd0f28ecef2ccfe73a5603583c71c8ac67a9ae9a2a58acd280c6f0b",
+    "identical_to_logged_json_without_new_fields": true,
+    "differences_from_logged_json": []
+   },
+   "refinalize": {
+    "run": "live-ev12v2-5a-2026-12-12",
+    "original_sha256": "1dc919d856c41e1b987f86b92efafb71f8c75f4a886fed257e5f072702155271",
+    "tables_unchanged": true,
+    "call_rows": 18,
+    "writes_kept_in_memory": [
+     "final"
+    ],
+    "rules": null,
+    "gaps": {
+     "1de2113980d7fb8eb7744e440e3c40d6204dbf6b46d84c738f969ed97a889b8c": {
+      "stage": "reassess",
+      "outcome": "retain",
+      "retention": "provisional",
+      "stored_codes": [
+       "adjudicated",
+       "counter_search_bounded"
+      ],
+      "recomputed_codes": [
+       "adjudicated",
+       "counter_search_bounded"
+      ],
+      "other_fields_identical": true
+     }
+    }
+   }
+  },
+  "live-ev12v2-5b-2026-12-12": {
+   "replay": {
+    "run": "live-ev12v2-5b-2026-12-12",
+    "original_sha256": "f8e66bcd811fde7eef9ed6be1c4e52069ee2b4ab7c98fe8786bd10301ac506d2",
+    "dispatched": 0,
+    "call_rows_before": 12,
+    "call_rows_after": 12,
+    "ledger_rows_before": 59,
+    "ledger_rows_after": 59,
+    "tables_unchanged": true,
+    "ledger_entries_unchanged": true,
+    "result_equal_to_stored": true,
+    "rules": null,
+    "model_calls": 12,
+    "identical_to_stored_json_without_new_fields": true,
+    "log_sha256": "83b91e044d02064c7c0fcc2d58eb286166d782efeb886d653f33210db0c61020",
+    "identical_to_logged_json_without_new_fields": true,
+    "differences_from_logged_json": []
+   },
+   "refinalize": {
+    "run": "live-ev12v2-5b-2026-12-12",
+    "original_sha256": "f8e66bcd811fde7eef9ed6be1c4e52069ee2b4ab7c98fe8786bd10301ac506d2",
+    "tables_unchanged": true,
+    "call_rows": 24,
+    "writes_kept_in_memory": [
+     "final"
+    ],
+    "rules": null,
+    "gaps": {
+     "4800edf35b8b2423005ef55353602a0fdf01bff247520f5631ed26ce90ac99f5": {
+      "stage": "finalize",
+      "outcome": "retain",
+      "retention": "verified",
+      "stored_codes": [
+       "carried_forward"
+      ],
+      "recomputed_codes": [
+       "adjudicated",
+       "counter_search_bounded",
+       "carried_forward"
+      ],
+      "other_fields_identical": true
+     },
+     "335b8acde83cf3d3e81a9000d865903ae004a8f6a362d1d8275a96b5c9c5c989": {
+      "stage": "finalize",
+      "outcome": "uncertain",
+      "retention": null,
+      "stored_codes": [
+       "refined_without_recheck"
+      ],
+      "recomputed_codes": [
+       "refined_without_recheck"
+      ],
+      "other_fields_identical": true
+     },
+     "ae4f2a126a0b15bc587cd324d1e3c91329e87cc76e33f7915c0eb3bcd9480d0c": {
+      "stage": "finalize",
+      "outcome": "retain",
+      "retention": "verified",
+      "stored_codes": [
+       "carried_forward"
+      ],
+      "recomputed_codes": [
+       "adjudicated",
+       "counter_search_bounded",
+       "carried_forward"
+      ],
+      "other_fields_identical": true
+     }
+    }
+   }
+  }
+ },
+ "originals_sha256": {
+  "live-ev-2a-2026-12-12": "f8b14122de589f162549954fb7c0c95b833d06e546fdb85c880dd03e8cb8539b",
+  "live-ev-2b-2026-12-12": "b858765802461c31527bb332defbd7141cca92271f7fdea7da001410fca86c55",
+  "live-ev-4a-2026-12-12": "a1e9cebe5c1d58ac644008a0db72478af8b23899ba5f2ff46e32378342714baf",
+  "live-ev-4b-2026-12-12": "04ebb80c097292afe0952f1666891004a7a4ad2045d9251e7a3a60384aae8a0a",
+  "live-ev-5a-2026-12-12": "17b8b386392ea3cd711748a018e9458332207cc5007ccbaed53d38b49acefa43",
+  "live-ev-5b-2026-12-12": "ba60cc57ccb26e195cbd3d80bfc62b233c7e8e7b2c77849d4379dbe78e4b6981",
+  "live-ev-probe-2026-12-12": "83e89c16d649c846956a7525c196e2f587fdfb241e232a23dbcb6558b409561a",
+  "live-ev12-2a-2026-12-12": "89f8848fd1df7bee03b755ef637c85aa7cfe01f774db7c67ddeeeb48dd1be875",
+  "live-ev12-2b-2026-12-12": "f6a3e6b546e5e52cbd09b0e7cb975252aa1a96bf4166daa8c49d9fc86253c01c",
+  "live-ev12-4a-2026-12-12": "002189adcd3d9da7cc30ebb0e6b0da7c0955f0747a362bf7b3864623fc530f48",
+  "live-ev12-4b-2026-12-12": "d008c5d53e6675cc12dbe6dfd142454979eeed126fd6f907598dd05b6855e72b",
+  "live-ev12-5a-2026-12-12": "2287f90d8ff15802b4d53c80fff06f4bcd8dc99b3c15831ff707d43e3c6dc2a0",
+  "live-ev12-5b-2026-12-12": "42dd0df185bb119b9b6b46069fa2ff400eabb57613e31d6f4d6b4a2ad1ab549c",
+  "live-ev12v2-2a-2026-12-12": "be4de5f6004534cb42827d04ddc9c1857671b811db678adf2493f8df402eefbd",
+  "live-ev12v2-2b-2026-12-12": "64b6a40e380fbe4dd73303b4f6c6be59e546edcfa32ec28f16b1015847333f73",
+  "live-ev12v2-4a-2026-12-12": "76855dd8bbbe18c0ef2dccdb3835fa0597525178046189a3eee7a0369300e1d8",
+  "live-ev12v2-4b-2026-12-12": "7b13b77a8d96b87239d82c30306e41a542b9eb49cc73e0f56de4f3192489d4ae",
+  "live-ev12v2-5a-2026-12-12": "1dc919d856c41e1b987f86b92efafb71f8c75f4a886fed257e5f072702155271",
+  "live-ev12v2-5b-2026-12-12": "f8e66bcd811fde7eef9ed6be1c4e52069ee2b4ab7c98fe8786bd10301ac506d2"
+ },
+ "originals_unchanged": true,
+ "summary": {
+  "runs": 19,
+  "dispatched": 0,
+  "new_call_rows": 0,
+  "new_ledger_rows": 0,
+  "results_equal_to_stored": 19,
+  "refinalized": 12,
+  "refinalize_other_fields_identical": true
+ }
+}
