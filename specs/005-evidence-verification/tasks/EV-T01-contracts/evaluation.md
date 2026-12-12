@@ -38,4 +38,5 @@ T01-1 to T01-15 pass, and the full suite passes with no new skips.
 
 | Date | Commit | Command | Result | Note |
 | --- | --- | --- | --- | --- |
-| | | | | |
+| 2026-12-12 | EV-T01 commit on `feature/engine-5` | `unittest discover -s tests/verification -t tests -p "test_contracts.py" -v` | 15 / 15 OK | T01-1 to T01-15, one test each (T01-3 also checks that full texts per round cannot exceed the tries per round) |
+| 2026-12-12 | same | `unittest discover -s tests -v` | `Ran 465 tests — OK (skipped=4)` | 450 existing + 15 new; no existing test changed |

@@ -22,7 +22,7 @@ Each task records its own results in its `evaluation.md`. This file collects the
 | Task | Evaluation | Status |
 | --- | --- | --- |
 | EV-T00 | [readiness](tasks/EV-T00-readiness/evaluation.md) | Done; EV-H and EV-L approved 2026-12-12 |
-| EV-T01 | [contracts](tasks/EV-T01-contracts/evaluation.md) | Not started |
+| EV-T01 | [contracts](tasks/EV-T01-contracts/evaluation.md) | Done 2026-12-12 (15 tests) |
 | EV-T02 | [dataset](tasks/EV-T02-dataset/evaluation.md) | Not started |
 | EV-T03 | [ledger](tasks/EV-T03-ledger/evaluation.md) | Not started |
 | EV-T04 | [registry and seam](tasks/EV-T04-registry-seam/evaluation.md) | Not started |

@@ -1,6 +1,6 @@
 # EV-T01 · Contracts and limits
 
-**Depends on:** EV-T00 · **Requirements:** EV-01, EV-05, EV-06, EV-B, EV-G, EV-H(3), EV-N · **Status:** Not started
+**Depends on:** EV-T00 · **Requirements:** EV-01, EV-05, EV-06, EV-B, EV-G, EV-H(3), EV-N · **Status:** Done (2026-12-12)
 
 ## Goal
 
@@ -23,6 +23,7 @@ Define the Engine 5 data shapes in `src/research_gap/verification/contracts.py`,
 - `VerificationLimits` validation:
   - `max_rounds ≤ 2`, `max_new_studies_per_round ≤ 10` and `max_total_studies ≤ 45`. These are architecture caps, so the limits may lower them but never raise them.
   - `1 + max_screen_calls + 2 * max_checks_per_round + 1 ≤ max_calls_per_round`.
+  - `max_full_text_per_round ≤ max_full_text_tries_per_round` (added while building).
   - `max_calls_per_round * max_rounds ≥ max_luna_calls` is **not** required. The total cap wins.
 - `CriticItemReply`:
   - `outcome ∈ {retain, refine, reject, uncertain, search}`.
@@ -47,6 +48,6 @@ Persistence (EV-T03), model calls (EV-T07), any change to `research_gap/contract
 
 ## Done when
 
-- [ ] Every case in [evaluation.md](evaluation.md) passes.
-- [ ] The full offline suite passes.
-- [ ] `evaluation.md` results are filled in, and the status is set in `tasks.md`.
+- [x] Every case in [evaluation.md](evaluation.md) passes.
+- [x] The full offline suite passes.
+- [x] `evaluation.md` results are filled in, and the status is set in `tasks.md`.
