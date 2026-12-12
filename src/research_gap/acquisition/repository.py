@@ -174,9 +174,11 @@ class AcquisitionRepository:
                           AND status='pending'""", (seconds, json.dumps(result, ensure_ascii=False),
                                                      *self.scope, study_id, key, attempt))
 
-    def _snapshot(self, db) -> CorpusSnapshot | None:
-        document_ids = tuple(row[0] for row in db.execute("""SELECT document_id FROM source_documents
-                             WHERE session_id=? AND job_id=? ORDER BY document_id""", self.scope))
+    def _snapshot(self, db, exclude_studies=()) -> CorpusSnapshot | None:
+        excluded = set(exclude_studies)
+        document_ids = tuple(row[0] for row in db.execute("""SELECT document_id, study_id FROM source_documents
+                             WHERE session_id=? AND job_id=? ORDER BY document_id""", self.scope)
+                             if row[1] not in excluded)
         if not document_ids:
             return None
         snapshot = CorpusSnapshot(id=stable_key(*self.scope, *document_ids), document_ids=document_ids)
@@ -184,9 +186,11 @@ class AcquisitionRepository:
                    (*self.scope, snapshot.id, json.dumps(document_ids)))
         return snapshot
 
-    def summary(self) -> tuple[CorpusSnapshot | None, int, int]:
+    def summary(self, exclude_studies=()) -> tuple[CorpusSnapshot | None, int, int]:
+        """The corpus of the committed documents (without those of `exclude_studies`), and the counts of
+        attempted studies and failed fetches over the whole job."""
         with self.jobs.write() as db:
-            snapshot = self._snapshot(db)
+            snapshot = self._snapshot(db, exclude_studies)
             failed = db.execute("""SELECT count(*) FROM acquisition_attempts
                                 WHERE session_id=? AND job_id=? AND status='failed'""", self.scope).fetchone()[0]
             return snapshot, self._attempted(db), failed

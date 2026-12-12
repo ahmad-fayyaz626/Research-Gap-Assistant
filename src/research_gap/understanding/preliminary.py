@@ -155,6 +155,56 @@ def _shortlist(repo):
     return job.discovery
 
 
+# Engine 5 (EV-L): studies found by the critic search are registered per round in the verification
+# ledger. They are read here, without importing `verification`, so that every reader of the shortlist
+# can also see them. A job without Engine 5 data has no such rows, and every reader is unchanged.
+CRITIC_STUDIES = "@critic_studies"
+CRITIC_SCREENING = "verification_screening"
+
+
+def _round_rows(repo, strategy: str, document: str | None, prefix: str):
+    with repo.jobs.connect() as db:
+        if not db.execute("SELECT 1 FROM sqlite_master WHERE name='engine2_strategy_plans'").fetchone():
+            return []
+        rows = db.execute("""SELECT document_id, operation, payload FROM engine2_strategy_plans
+            WHERE session_id=? AND job_id=? AND strategy=? AND substr(operation, 1, ?)=?""",
+                          (*repo.scope, strategy, len(prefix), prefix)).fetchall()
+    found = []
+    for document_id, operation, payload in rows:
+        number = operation[len(prefix):]
+        if (document is None or document_id == document) and number.isdigit():
+            found.append((int(number), payload))
+    return sorted(found, key=lambda item: item[0])
+
+
+def critic_studies(repo, *, before: int | None = None) -> tuple:
+    """The registered critic studies in round, then rank, order (all rounds, or rounds before `before`)."""
+    from ..discovery.contracts import RankedStudy
+    studies = []
+    for number, payload in _round_rows(repo, "verification", CRITIC_STUDIES, "round:"):
+        if before is None or number < before:
+            items = (RankedStudy.model_validate(item) for item in json.loads(payload))
+            studies.extend(sorted(items, key=lambda item: (item.rank, item.id)))
+    return tuple(studies)
+
+
+def job_studies(repo) -> tuple:
+    """The discovery shortlist followed by the registered critic studies."""
+    return (*_shortlist(repo).selected, *critic_studies(repo))
+
+
+def load_critic_screening(repo: AcquisitionRepository) -> PreliminaryRun | None:
+    """The papers of every critic screening round, in round order, as one run (None without any)."""
+    rows = _round_rows(repo, CRITIC_SCREENING, None, "result:round")
+    if not rows:
+        return None
+    runs = [_decode_saved_screening(json.loads(payload)) for _, payload in rows]
+    papers = tuple(paper for run in runs for paper in run.papers)
+    return runs[0].model_copy(update={
+        "papers": papers, "unscreened_study_ids": (),
+        "evidence_level": "abstract" if any(paper.status == "screened" for paper in papers) else "none"})
+
+
 def _empty(study_id, record, status, reason=None):
     unavailable = FieldEvidence(status="source_limited", evidence_level="none", reason=reason or
                                 ("no_abstract" if status == "no_abstract" else "screening_incomplete"))
@@ -523,7 +573,17 @@ def load_preliminary_profiles(repo: AcquisitionRepository) -> PreliminaryRun | N
                             WHERE session_id=? AND job_id=? AND strategy IN ('screening', 'screening_v2', 'screening_v3')
                             AND document_id='@screening' AND operation='result'
                             ORDER BY strategy DESC LIMIT 1""", repo.scope).fetchone()
-    return _decode_saved_screening(json.loads(row[0])) if row else None
+    base = _decode_saved_screening(json.loads(row[0])) if row else None
+    critic = load_critic_screening(repo)
+    if critic is None:
+        return base
+    if base is None:
+        return critic
+    # The fast-path papers come first and unchanged; usage stays the fast-path screening usage.
+    known = {(paper.study_id, paper.version_id) for paper in base.papers}
+    papers = (*base.papers, *(paper for paper in critic.papers if (paper.study_id, paper.version_id) not in known))
+    level = "abstract" if base.evidence_level == "abstract" or critic.evidence_level == "abstract" else "none"
+    return base.model_copy(update={"papers": papers, "evidence_level": level})
 
 
 def _decode_saved_screening(data):
@@ -548,7 +608,7 @@ def annotate_question_relevance(run: PreliminaryRun, question: str) -> dict[str,
 
 def resolve_abstract_span(repo: AcquisitionRepository, study_id: str, span: AbstractSpan) -> bool:
     """Resolve against the discovery record even after full text becomes available."""
-    for study in _shortlist(repo).selected:
+    for study in job_studies(repo):
         if study.id != study_id or study.scored_version_id != span.version_id:
             continue
         for record in study.versions:
@@ -580,8 +640,7 @@ def find_paper_evidence(index: PassageIndex, query: RetrievalQuery, field: Resea
     source = index.repository.get(query.paper.study_id)
     if source is None:
         return RetrievalOutcome(status="no_index", reason="scope_has_no_ready_document")
-    discovery = _shortlist(index.repository)
-    title = next((record.title for study in discovery.selected if study.id == source.study_id
+    title = next((record.title for study in job_studies(index.repository) if study.id == source.study_id
                   for record in study.versions if record.version_id == source.acquired_version_id), None)
     retriever = HybridRetriever(LocalRetriever(index), HybridPolicy())
     return retriever.result(retriever.candidates(query, source, field, title=title or "",

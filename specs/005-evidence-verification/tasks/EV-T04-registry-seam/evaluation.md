@@ -17,9 +17,9 @@
 | T04-9 | `investigate_paper(..., strategy="verification_on_demand")` on a critic study with indexed full text (scripted model) | Ledger rows are under `verification_on_demand`. The result is stored. Re-running makes zero calls |
 | T04-10 | `investigate_paper` with the default strategy | Rows under `on_demand`, exactly as before (existing `test_on_demand.py`) |
 | T04-11 | The Engine 3 adapter on a corpus that holds a critic study with screening and a verified `verification_on_demand` answer | The study row has its title, its `abstract_stated` observations and the verified claim. There is no `title_unavailable` diagnostic for it |
-| T04-12 | `AcquisitionService.run(discovery, ...)` | Same outcomes as before (existing acquisition tests) |
+| T04-12 | `AcquisitionService.run(discovery, ...)` | Same outcomes as before (existing acquisition tests). With a committed critic document, `run` still reports the fast path's corpus (F8) |
 | T04-13 | `run_studies(critic_studies, limit=45)` when 44 studies have been attempted | Admits 1, then reports `cap_reached`. It never exceeds 45 |
-| T04-14 | The fast-path replay (`run_fast_path` a second time) on a job that now has critic data | Zero model calls, and the same `DecisionResult` |
+| T04-14 | The fast-path replay on a job that now has critic data. There is no offline harness that runs `run_fast_path` on a real database, so the test checks the three parts that decide the replay: the acquisition corpus, the Engine 3 snapshot (`replayed=True`) and the stored decision and gaps. A full `run_fast_path` replay is part of EV-T10 | The same corpus, snapshot and `DecisionResult`, with no fetch |
 | T04-15 | Full regression | `python -m unittest discover -s tests -v`: everything passes; existing test files are not modified (`git diff --stat tests/` shows only new files) |
 
 ## Commands
@@ -41,4 +41,6 @@ T04-1 to T04-15 pass, and no existing test file changed.
 
 | Date | Commit | Command | Result | Note |
 | --- | --- | --- | --- | --- |
-| | | | | |
+| 2026-12-12 | EV-T04 commit on `feature/engine-5` | `unittest discover -s tests/verification -t tests -p "test_registry.py" -v` | 14 / 14 OK | T04-1 to T04-14. T04-1 compares against constants computed on `630168e` before any change, with the session and job IDs fixed: digest `ce341684…631d`, snapshot `a3611873…6886` |
+| 2026-12-12 | same | `unittest discover -s tests -v` | `Ran 500 tests — OK (skipped=4)` | T04-15: 486 + 14 new. `git status` shows no modified file under `tests/`, only new files |
+| 2026-12-12 | same | Read-only digest check on **copies** of three live job databases (`live-dft9-1a`, `live-dft9-3b`, `live-df12`), old code from a worktree at `3d5f211` against the new code | Identical | For every pinned fast-path corpus, the `input_digest` and the SHA-256 of `load_preliminary_profiles` are the same under both: `00cd7947…`, `90d6be26…`, `86f5bf55…`. No network, no model, no write to the originals |

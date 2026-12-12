@@ -18,7 +18,7 @@ from ..rag.store import PassageIndex
 from .claim_support import (ClauseSupport, claim_clauses, clause_issues, complete_clause_qualifiers,
                             missing_metrics, normalize_quote, uncovered_terms)
 from .contracts import ResearchField
-from .preliminary import _shortlist
+from .preliminary import job_studies
 from .strategy_contracts import StrategyModel, StrategySettings, StrictReply
 from .strategy_model import build_payload, complete_reserved
 from .strategy_store import StrategyStore
@@ -311,10 +311,12 @@ class _EvidenceSession:
 
 
 def investigate_paper(index: PassageIndex, request: EvidenceRequest, model: StrategyModel,
-                      settings: StrategySettings) -> EvidenceResult:
-    """Read exact-version evidence under per-request and shared ledger budgets."""
+                      settings: StrategySettings, *,
+                      strategy: Literal["on_demand", "verification_on_demand"] = "on_demand") -> EvidenceResult:
+    """Read exact-version evidence under per-request and shared ledger budgets. Engine 5 passes
+    `strategy="verification_on_demand"` for its checks (own configuration and time window, F3)."""
     repo = index.repository
-    study = next((s for s in _shortlist(repo).selected if s.id == request.study_id), None)
+    study = next((s for s in job_studies(repo) if s.id == request.study_id), None)
     if not study:
         raise ValueError("evidence request must name a study on the shortlist")
     version = request.version_id or study.scored_version_id
@@ -335,7 +337,7 @@ def investigate_paper(index: PassageIndex, request: EvidenceRequest, model: Stra
     settings = settings.model_copy(update={"retries": 0})
     config = stable_key(POLICY_REVISION, index.config.key, model.identity, settings.model_dump_json())
     with worker_slot(repo.jobs.path):
-        store = StrategyStore(repo, "on_demand", config, settings)
+        store = StrategyStore(repo, strategy, config, settings)
         session = _EvidenceSession(index, source, request, request_id, store, model, settings, record.title or "")
         saved = store.plan(source.document.id, session.prefix + ":result")
         if saved is not None:

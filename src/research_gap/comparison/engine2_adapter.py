@@ -17,7 +17,8 @@ from ..rag.contracts import IndexStatus, RetrievedPassage
 from ..rag.provenance import resolve_hit
 from ..understanding.field_profiles import PaperHandoff, load_paper_handoff
 from ..understanding.on_demand import EvidenceResult
-from ..understanding.preliminary import PreliminaryPaper, load_preliminary_profiles, resolve_abstract_span
+from ..understanding.preliminary import (PreliminaryPaper, job_studies, load_preliminary_profiles,
+                                         resolve_abstract_span)
 from ..understanding.strategy_contracts import StrategyProfile
 from ..understanding.strategy_store import StrategyStore
 from .claim_gate import gate_on_demand, gate_strategy_claim
@@ -122,8 +123,8 @@ class _Reader:
                 item.index_status = IndexStatus.model_validate_json(indexed[0])
         if "engine2_strategy_plans" in self.tables:
             rows = self.db.execute("""SELECT payload FROM engine2_strategy_plans WHERE session_id=? AND job_id=?
-                AND document_id=? AND strategy='on_demand' AND operation LIKE 'evidence-%:result'
-                ORDER BY operation""", scope)
+                AND document_id=? AND strategy IN ('on_demand', 'verification_on_demand')
+                AND operation LIKE 'evidence-%:result' ORDER BY operation, strategy""", scope)
             item.on_demand = [(payload, EvidenceResult.model_validate(json.loads(payload))) for payload, in rows]
         return item
 
@@ -270,7 +271,11 @@ def load_comparison_input(repo: AcquisitionRepository, *, corpus_id: str,
         reader = _Reader(db, repo.scope, index_config_key)
         document_ids = reader.corpus(corpus_id)
         documents = {document_id: reader.document(document_id) for document_id in document_ids}
-    selected = {study.id: study for study in discovery.selected}
+    # EV-L: titles, records and scored versions also come from critic studies (job_studies). The
+    # digest's `outside` list and `discovery_sha` stay shortlist-only (F7), so the digest of a corpus
+    # without critic documents is unchanged.
+    shortlist = {study.id: study for study in discovery.selected}
+    selected = {study.id: study for study in job_studies(repo)}
     scored_papers = {(paper.study_id, paper.version_id): paper for paper in screening.papers} if screening else {}
     not_selected = set(screening.unscreened_study_ids) if screening else set()
     partners = ambiguous_partners(discovery)
@@ -311,7 +316,7 @@ def load_comparison_input(repo: AcquisitionRepository, *, corpus_id: str,
                               sorted(_hash_text(payload) for payload, _ in document.on_demand),
                               document.index_payload or "absent",
                               sorted(_hash_text(payload) for payload in document.cited)]))
-    outside = sorted(set(selected) - corpus_studies)
+    outside = sorted(set(shortlist) - corpus_studies)
     diagnostics.update(f"shortlisted_outside_corpus:{study_id}" for study_id in outside)
     screening_sha = _digest(sorted((paper.model_dump(mode="json") for key, paper in scored_papers.items()
                                     if key[0] in corpus_studies), key=lambda item: item["study_id"]))

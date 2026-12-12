@@ -27,7 +27,7 @@ Engines 1–4 now run as the [decision-first fast path](../platform/decision-fir
 
 ## Planning review (2026-12-12)
 
-The plan was checked line by line against the code on `feature/engine-3` (commit `70d4692`). The amendment above still holds, but the code has seven gaps that it does not address:
+The plan was checked line by line against the code on `feature/engine-3` (commit `70d4692`). The amendment above still holds, but the code has seven gaps that it does not address (F8 was found later, while building EV-T04):
 
 | # | Finding in the code | Consequence for Engine 5 |
 | --- | --- | --- |
@@ -38,6 +38,7 @@ The plan was checked line by line against the code on `feature/engine-3` (commit
 | F5 | The discovery `Journal` only opens for a *running* discovery job. | Critic searches need their own journal. It can reuse the `discovery_attempts` table. |
 | F6 | `StrategyStore` limits calls per strategy. The fast path adds the stages up itself. | The 16-call cap spans several strategies, so Engine 5 must count it from the ledger. |
 | F7 | Engine 3's adapter lists shortlisted studies outside the corpus in its digest (`outside`). | If critic studies joined that list, the digest of the fast path's own corpus would change. The fast-path replay would then rebuild a different snapshot. |
+| F8 | `AcquisitionService.run` reports `repository.summary()`, the corpus of **every** committed document of the job. The fast path takes its corpus from that report. (Found while building EV-T04.) | After Engine 5 commits critic documents, a fast-path rerun would see a new corpus, pin a new snapshot and call the model again. So `run` reports the corpus without the documents of registered critic studies. For a job without Engine 5 data it is unchanged. |
 
 ### Build rules EV-G to EV-N
 
