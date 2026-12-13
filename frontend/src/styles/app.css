@@ -790,32 +790,6 @@ mark {
   overflow: auto;
   max-height: 65vh;
 }
-.graph {
-  min-width: 620px;
-  width: 100%;
-}
-.graph g {
-  cursor: pointer;
-}
-.graph path {
-  stroke: #bbb;
-  stroke-width: 3;
-}
-.graph rect {
-  fill: #e6f6f1;
-}
-.graph rect:first-of-type {
-  fill: #f0ecff;
-}
-.graph text {
-  font-size: 12px;
-  text-anchor: middle;
-}
-.graph .chosen rect,
-.graph g:hover rect,
-.graph .chosen path {
-  stroke: var(--violet);
-}
 table {
   border-collapse: separate;
   border-spacing: 0;
@@ -992,9 +966,6 @@ td .pill {
   }
   th {
     min-width: 125px;
-  }
-  .graph {
-    min-width: 570px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

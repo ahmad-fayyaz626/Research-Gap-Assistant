@@ -64,3 +64,7 @@ Exercise these cases using component/integration tests against mocked API respon
 2. **Qualitative presentation.** Display critic outcomes (`Retain`, `Refine`, `Reject`, `Uncertain`) and qualitative gap labels without inventing synthetic numerical novelty scores.
 3. **Visual hierarchy.** Keep coverage warnings and `author_reported` vs `analyst_inference` labels prominent above detailed tables.
 The local presentation build also supports read-only M3 and M4 demonstration folders, with live results kept separate.
+
+## Live research map
+
+Show committed searches, then selected studies, then the most recent saved comparison. Only a saved comparison edge can represent a research claim. Identify evidence tier, polarity and version. A selection or query does not establish support. Empty and interrupted stages must never show fabricated data.

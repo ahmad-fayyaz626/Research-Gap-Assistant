@@ -1,3 +1,4 @@
+import { ResearchMap, reportMap } from "./ResearchMap";
 import { useState, useEffect, useRef } from "react";
 import { Bookmark, ExternalLink, X, Quote } from "lucide-react";
 import {
@@ -148,85 +149,6 @@ function Drawer({ url, close }: { url: string; close: () => void }) {
         )}
       </article>
     </dialog>
-  );
-}
-function Graph({
-  report,
-  open,
-}: {
-  report: Report;
-  open: (ids: string[]) => React.ReactNode;
-}) {
-  const studies = report.rows.filter((r) =>
-    report.edges.some((e) => e.study_id === r.study_id),
-  );
-  const [idx, choose] = useState(0),
-    [active, select] = useState(0);
-  if (!studies.length)
-    return <p className="empty">No factual links in this snapshot.</p>;
-  const study = studies[idx],
-    edges = report.edges.filter((e) => e.study_id === study.study_id),
-    edge = edges[active];
-  return (
-    <div className="card">
-      <label>
-        Explore connections
-        <select
-          value={idx}
-          onChange={(e) => {
-            choose(+e.target.value);
-            select(0);
-          }}
-        >
-          {studies.map((s, i) => (
-            <option key={i} value={i}>
-              {s.title}
-            </option>
-          ))}
-        </select>
-      </label>
-      <div className="scroll">
-        <svg className="graph" viewBox={"0 0 760 " + 70 * edges.length}>
-          {edges.map((e, i) => {
-            let y = 35 + i * 70;
-            return (
-              <g
-                key={i}
-                role="button"
-                aria-label={e.relation}
-                tabIndex={0}
-                onKeyDown={(ev) => {
-                  if (ev.key === "Enter") select(i);
-                }}
-                onClick={() => select(i)}
-                className={i === active ? "chosen" : ""}
-              >
-                <title>{e.source_id + " → " + e.target_id}</title>
-                <path d={"M 210 " + y + " H550"} />
-                <rect x="4" y={y - 22} width="216" height="44" rx="12" />
-                <rect x="540" y={y - 22} width="216" height="44" rx="12" />
-                <text x="112" y={y + 5}>
-                  {e.source_id.slice(0, 25)}
-                </text>
-                <text x="380" y={y - 8}>
-                  {human(e.relation)}
-                </text>
-                <text x="648" y={y + 5}>
-                  {e.target_id.slice(0, 25)}
-                </text>
-              </g>
-            );
-          })}
-        </svg>
-      </div>
-      <p>
-        {edge.source_id} → {human(edge.relation)} → {edge.target_id}
-      </p>
-      <small>
-        Study {edge.study_id} · {edge.version_id}
-      </small>
-      {open(edge.evidence_ids)}
-    </div>
   );
 }
 export function Results({
@@ -424,7 +346,12 @@ export function Results({
           </table>
         </div>
       )}
-      {tab === "Graph" && <Graph report={r} open={cite} />}
+      {tab === "Graph" &&
+        (r.rows.length ? (
+          <ResearchMap network={reportMap(r)} open={cite} />
+        ) : (
+          <p>Comparison unavailable</p>
+        ))}
       {tab === "Coverage" && (
         <section className="card">
           <h2>Search coverage</h2>

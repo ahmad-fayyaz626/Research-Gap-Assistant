@@ -5,6 +5,7 @@ from functools import lru_cache
 from ..acquisition.repository import AcquisitionRepository
 from ..comparison.engine2_adapter import load_comparison_input
 from ..jobs.worker import worker_slot
+from .map import live_map
 from ..understanding.preliminary import job_studies
 
 
@@ -39,8 +40,9 @@ def progress(run):
                               (run.ids.session_id, run.ids.job_id)).fetchone()[0]
         counts = {t: count(t) for t in ("source_documents", "passages", "engine2_strategy_calls",
                                         "discovery_attempts", "document_indexes")}
+        network = live_map(run, db, tables, job) if view["status"] == "running" else None
     d = job.discovery
-    return {**view, "events": events, "counts": counts, "detail": job.stage, "coverage": job.coverage,
+    return {**view, "network": network, "events": events, "counts": counts, "detail": job.stage, "coverage": job.coverage,
             "question": d.question if d else None, "selected": job.selected_studies,
             "discovery_ready": job.status == "completed", "error": job.error,
             "gaps_ready": (run.folder / "gaps.json").exists() and view["stage"] != "gaps"}

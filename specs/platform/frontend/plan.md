@@ -88,3 +88,5 @@ npm run build
 ## Local delivery
 
 A separate localhost dashboard entry point serves the compiled frontend and runs existing CLI processes serially against isolated job directories. Persist stage progress and expose scoped read-only projections. Explicitly distinguish saved demonstrations from new live runs. Support restart after errors without repeating successful work. Test without initiating hosted model calls.
+
+Read a session-scoped projection in the existing progress poll. Render a keyboard-accessible SVG with selectable nodes and a detail panel. Use the pinned final snapshot in completed reports. Avoid worker locks and new model calls during live updates. Respect reduced motion.

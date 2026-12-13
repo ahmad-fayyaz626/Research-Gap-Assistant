@@ -56,6 +56,15 @@ with TemporaryDirectory() as tmp, patch.object(Run, "invoke", simulate), closing
             page.wait_for_selector(".spot")
             page.reload()
             page.wait_for_selector(".spot")
+            page.wait_for_selector(".atlas")
+            assert "core:1" in page.locator(".mapFact").inner_text()
+            page.emulate_media(reduced_motion="reduce")
+            assert page.locator(".ping").evaluate("el => getComputedStyle(el).animationName") == "none"
+            page.get_by_label("Expand graph").click()
+            page.get_by_role("dialog", name="Expanded research map").wait_for()
+            page.keyboard.press("Escape")
+            page.get_by_label("Expand graph").click()
+            page.get_by_label("Compact graph").click()
             assert page.locator(".spot h3").inner_text() == "<script>alert(1)</script>"
             page.locator(".paper summary").click()
             assert page.locator(".paper a").count() == 0

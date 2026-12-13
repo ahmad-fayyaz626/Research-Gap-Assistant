@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { Check, Download, RefreshCw, ArrowUpRight } from "lucide-react";
 import { api, clock, human, Ids, path, Progress, Report } from "../api/client";
 import { Library, Papers, Results } from "../components/Report";
+import { ResearchMap, reportMap } from "../components/ResearchMap";
 import { Spotlight } from "../components/Spotlight";
 import { Mark } from "../components/Art";
 
@@ -139,6 +140,9 @@ export function Workspace({
     };
   }, [job?.status, job?.idea]);
   const active = job && ["running", "queued"].includes(job.status);
+  const network =
+    job?.network ??
+    (active && report?.papers.length ? reportMap(report) : undefined);
   const tabs = report?.gaps.verdict
     ? [
         "Findings",
@@ -175,6 +179,9 @@ export function Workspace({
           </div>
           <h1>{job.idea}</h1>
           {active && <Live job={job} />}
+          {active && network && (
+            <ResearchMap key={network.mode} network={network} />
+          )}
           {job.status === "awaiting_clarification" && (
             <form
               className="card"

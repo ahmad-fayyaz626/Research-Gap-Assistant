@@ -1,3 +1,4 @@
+import type { ResearchNetwork } from "../components/ResearchMap";
 export type Ids = { session_id: string; job_id: string };
 export type Run = Ids & {
   idea: string;
@@ -17,6 +18,7 @@ export type Activity = {
   round?: number;
 };
 export type Progress = Run & {
+  network?: ResearchNetwork;
   events: Activity[];
   counts: Record<string, number>;
   detail: string;
@@ -65,6 +67,7 @@ type Decision = {
   };
 };
 type Cell = {
+  claims: { claim_id: string; value: string }[];
   original_values: string[];
   normalized_labels: { canonical: string }[];
   status: string;
@@ -72,6 +75,10 @@ type Cell = {
   observations: { value: string; span: { evidence_id: string } }[];
 };
 export type Edge = {
+  edge_id: string;
+  claim_id: string;
+  tier: string;
+  polarity: string;
   study_id: string;
   version_id: string;
   source_id: string;
@@ -80,6 +87,7 @@ export type Edge = {
   evidence_ids: string[];
 };
 export type Report = {
+  network?: ResearchNetwork;
   papers: Paper[];
   model: string;
   calls: number;

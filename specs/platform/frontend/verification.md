@@ -33,10 +33,23 @@ npm test
 npm run build
 ```
 
-For the live local browser walkthrough, start FastAPI (`python -m research_gap.jobs.api --database .local/research.sqlite3`), the worker (`python -m research_gap.jobs.worker --database .local/research.sqlite3 --full`), and Vite (`npm run dev` inside `frontend/`) separately from controlled evaluation runs.
+For the local browser walkthrough, build the frontend and run `python -m research_gap.dashboard` from the repository root. Keep interactive demonstrations separate from controlled evaluation runs.
 
 ## Record before merging
 
 - [ ] Tested commit/revision, commands (`npm test`, `npm run build`), and pass/fail results recorded here.
 - [ ] Course demo end-to-end trace verified in browser against local FastAPI + worker.
 - [ ] Limitations and live-demo separation noted before closing Milestone 8.
+
+## Live research map verification
+
+On 2026-12-13 the frontend production build passed. From the repository root with `PYTHONPATH=src;tests` on Windows, run the following checks.
+
+- `python -m unittest test_dashboard test_dashboard_map -v` passed five tests, including empty searches, rate limits, session isolation and explicit negative evidence.
+- `python frontend/tests/browser.py` passed the local Chromium walkthrough including clarification, reload, shortlist, reduced motion, expansion, unsafe content, saved papers and empty results.
+- Both saved reports matched the displayed totals (35 studies with 51 links and 45 studies with 56 links). Citation buttons opened highlighted passages. Checked paging and a 390 px phone viewport.
+- A read-only check of a running comparison matched all 43 links and their evidence IDs across 25 studies at that instant. This is a snapshot check, not a benchmark of research quality.
+
+A separate GET-only local preview followed one running job through 11 requests across three sources, 25 shortlisted studies with 33 source versions, and 48 links at comparison time. These are intermediate counts. Verification can add studies or change the snapshot. The expanded view passed keyboard dismissal and citation checks in Chromium.
+
+The previous server can still display shortlisted papers and completed report graphs after a browser refresh. Load the updated dashboard process once the queue is idle to see search requests and comparison snapshots during a run. No model calls are required to render the graph.
