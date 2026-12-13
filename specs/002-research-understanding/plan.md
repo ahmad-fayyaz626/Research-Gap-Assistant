@@ -84,3 +84,5 @@ Step 1 adds field evidence metadata and the principal-result slot to the existin
 Step 2 joins the saved screening, acquisition, index and verified profiles by job, study and exact version. Exercise the handoff with two versions of a study, where only one has verified claims.
 
 Reserve 2048 output tokens per standard five-paper screening request in the targeted dashboard profile only. Preserve smaller explicit limits, original controls and replay settings.
+
+Restore dispatch history before concurrent screening. Compact repeated quote context before giving up on a large decision. In interactive verification, bound plan retries and persist revision-specific fallback counter queries with the plan. Display assessment failures and actual search coverage.

@@ -16,7 +16,7 @@ from dataclasses import dataclass, replace
 from ..acquisition.repository import AcquisitionRepository, stable_key
 from ..comparison.contracts import FACTUAL_STATUSES, ComparisonInput, ComparisonSnapshot
 from ..contracts import CandidateRevision, Decision
-from ..gaps.brief import QUOTE_LADDER, build_brief
+from ..gaps.brief import QUOTE_LADDER, build_brief, compact_studies
 from ..gaps.contracts import DecisionBrief, EvidenceRef
 from ..gaps.reasoner import structured_call
 from ..gaps.validator import UNIVERSAL_WORDING
@@ -191,7 +191,8 @@ def fitted_payload(brief, revisions, model, settings, stage, context=None) -> tu
     return evidence, limit
 
 
-def fitted_request(brief, revisions, model, settings, stage, context=None, priority=None, *, instruction=None):
+def fitted_request(brief, revisions, model, settings, stage, context=None, priority=None, *, instruction=None,
+                   compact=False):
     """`fitted_payload`, plus a last rung when `priority` (study IDs, keep first) is given: at the shortest
     cut, whole studies are left out from the end of the order until the request fits. Studies whose
     evidence a revision cites come first and are never left out. Returns the payload, the quote cut, the
@@ -202,6 +203,11 @@ def fitted_request(brief, revisions, model, settings, stage, context=None, prior
         if _fits(evidence, model, settings, stage, instruction):
             return evidence, limit, brief, ()
     limit = QUOTE_LADDER[-1]
+    if compact:
+        for cut in (limit, 90, 48):
+            packed = compact_studies(evidence, cut)
+            if _fits(packed, model, settings, stage, instruction):
+                return packed, cut, brief, ()
     if priority is None:
         return evidence, limit, brief, ()
     cited = {evidence_id for revision in revisions for evidence_id in revision.evidence_ids}
@@ -417,7 +423,8 @@ def run_critic(repo: AcquisitionRepository, model: StrategyModel, settings: Stra
                data: ComparisonInput, brief: DecisionBrief, max_calls: int, counter_searched: Iterable[str] = (),
                context: dict | None = None,
                documents: Callable[[str], Iterable[str]] | None = None,
-               priority: Iterable[str] | None = None, labels: bool = True, final_review: bool = False) -> CriticRound:
+               priority: Iterable[str] | None = None, labels: bool = True, final_review: bool = False,
+               targeted_checks: bool = False) -> CriticRound:
     """One critic call over at most 5 revisions. `max_calls` is what the round and the 16-call cap still
     allow. A settled reply replays without a call even when no call is left. With `priority`, a brief too
     large for the context leaves out its lowest-priority studies (`fitted_request`). `labels` (rule set
@@ -430,9 +437,16 @@ def run_critic(repo: AcquisitionRepository, model: StrategyModel, settings: Stra
         return CriticRound(stage, round_number, ())
     document = f"@verification:{stage}:r{round_number}"
     instruction = FINAL_REVIEW if final_review else INSTRUCTIONS[stage]
+    if targeted_checks and stage == "plan":
+        instruction += (
+            " Output exactly one item per revision number. Use search for unresolved claims. "
+            "For search or reject, set refined_claim, refined_question and refined_rationale to null. "
+            "For refine, supply all three strings. For search and refine include exactly one counter "
+            "query of 4 to 8 specific scholarly keywords with a short facet. No supporting query is "
+            "required. For reject return an empty queries array. Use E-number aliases only in citations.")
     evidence, limit, brief, omitted = fitted_request(
         brief, revisions, model, settings, stage, context,
-        None if priority is None else tuple(priority), instruction=instruction)
+        None if priority is None else tuple(priority), instruction=instruction, compact=targeted_checks)
     payload = build_payload(settings, instruction, evidence, SCHEMAS[stage])
     operation = f"{stage}:" + stable_key(str(payload))
     attempts = 1 if _settled(repo, document, operation) else max(0, min(1 + settings.retries, max_calls))

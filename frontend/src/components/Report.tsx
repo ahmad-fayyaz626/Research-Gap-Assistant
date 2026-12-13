@@ -151,6 +151,70 @@ function Drawer({ url, close }: { url: string; close: () => void }) {
     </dialog>
   );
 }
+function RelatedStudies({
+  report,
+  gapId,
+  revisionId,
+}: {
+  report: Report;
+  gapId: string;
+  revisionId: string;
+}) {
+  const matches = report.matches?.filter((hit) => hit.gap_id === gapId) ?? [];
+  const papers = report.papers.filter((p) =>
+    matches.some((hit) => hit.study_id === p.id),
+  );
+  if (!papers.length) return null;
+  return (
+    <details>
+      <summary>Studies found during verification ({papers.length})</summary>
+      <p>
+        These papers matched searches for this gap. Review their abstracts
+        before interpreting the decision. A match alone does not confirm or
+        refute a gap.
+      </p>
+      {papers.map((p) => {
+        const record = version(p);
+        const access = report.rows.find(
+          (row) => row.study_id === p.id,
+        )?.availability;
+        const origins = matches.filter((hit) => hit.study_id === p.id);
+        return (
+          <details key={p.id}>
+            <summary>{record.title || record.work_id}</summary>
+            <small>Study access · {human(access)}</small>
+            {origins.map((hit) => (
+              <small key={[hit.round, hit.side, hit.revision_id].join("-")}>
+                Round {hit.round} · {human(hit.side)} search ·{" "}
+                {hit.revision_id === revisionId
+                  ? "current wording"
+                  : "earlier wording"}
+              </small>
+            ))}
+            <p>
+              <b>Abstract</b> · {record.abstract || "Unavailable"}
+            </p>
+            <small>{p.scored_version_id}</small>
+            {[...new Set(record.locations)]
+              .filter((url) => safeUrl(url))
+              .map((url) => (
+                <a
+                  key={url}
+                  className="external"
+                  href={url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  Open source <ExternalLink size={13} />
+                </a>
+              ))}
+          </details>
+        );
+      })}
+    </details>
+  );
+}
+
 export function Results({
   status,
   report: r,
@@ -167,6 +231,19 @@ export function Results({
     v = r.verify;
   const pending = status === "running" || status === "queued";
   const candidates = g.gaps?.candidates ?? [];
+  const assessmentError = g.rejected
+    ?.find((code) => code.startsWith("reasoner:"))
+    ?.split(":")[1];
+  const searchMissing =
+    v.provider_calls === 0 &&
+    v.decisions?.some(
+      (d) =>
+        d.reason_codes?.includes("retain_without_counter_search") ||
+        d.reason_codes?.includes("critic_unavailable"),
+    );
+  const omitted = v.rounds?.some((round) =>
+    Object.values(round.critic_omitted ?? {}).some((ids) => ids.length),
+  );
   const decided = candidates.filter(
     ({ revision }) => v.final?.[revision.gap_id],
   ).length;
@@ -238,6 +315,18 @@ export function Results({
                   evidence reviewed.
                 </p>
               )}
+              {searchMissing && (
+                <p className="notice">
+                  No external verification search ran. The initial evidence
+                  alone cannot confirm these gaps.
+                </p>
+              )}
+              {omitted && (
+                <p className="notice">
+                  Some studies did not fit in the verification review. See
+                  Coverage for details.
+                </p>
+              )}
               <div className="chips">
                 {candidates.map(({ revision }, index) => (
                   <button
@@ -257,20 +346,37 @@ export function Results({
           <section className="card verdict">
             <small>ENGINE 4 · INITIAL IDEA ASSESSMENT</small>
             <h2>
-              {g.verdict === "gap_tentative"
-                ? "Possible gap in the initial studies"
-                : human(g.verdict)}
+              {assessmentError
+                ? "Idea assessment unavailable"
+                : g.verdict === "gap_tentative"
+                  ? "Possible gap in the initial studies"
+                  : human(g.verdict)}
             </h2>
             <strong>
-              {g.evidence_tier === "abstract"
-                ? "Abstract evidence · not verified in full text"
-                : human(g.evidence_tier) + " evidence"}
+              {assessmentError === "context_limit"
+                ? "The study summaries exceeded the model input limit. The model did not assess this idea."
+                : assessmentError
+                  ? "No usable model assessment (" +
+                    human(assessmentError) +
+                    ")."
+                  : g.evidence_tier === "abstract"
+                    ? "Based on abstracts or incomplete full-text confirmation"
+                    : g.evidence_tier
+                      ? human(g.evidence_tier) + " evidence"
+                      : "No qualifying evidence"}
             </strong>
             <p>
               {g.rationale?.length === 600 && !/[.!?]$/.test(g.rationale)
                 ? g.rationale.replace(/[^.!?]+$/, "")
                 : g.rationale}
             </p>
+            {g.rejected?.some((code) =>
+              code.endsWith(":incomplete_statement"),
+            ) && (
+              <p className="notice">
+                An incomplete proposed claim was excluded.
+              </p>
+            )}
             {g.verdict === "gap_tentative" && (
               <p>
                 Establishing a gap requires verified support from at least two
@@ -293,7 +399,15 @@ export function Results({
             {g.candidates?.map((c, i) => (
               <details key={i}>
                 <summary>{c.research_question || c.statement}</summary>
-                <p>{c.statement}</p>
+                {c.statement.length >= 300 &&
+                !/[.!?]$/.test(c.statement.trim()) ? (
+                  <p className="notice">
+                    The saved statement appears incomplete. Use the research
+                    question and cited passages below.
+                  </p>
+                ) : (
+                  <p>{c.statement}</p>
+                )}
                 {c.contributors && (
                   <p>
                     {
@@ -343,12 +457,18 @@ export function Results({
               <article id={"gap-" + i} key={a.id} className="card">
                 <div className="bar">
                   <small>
-                    GAP 0{i + 1} · {human(m.attribution)}
+                    GAP 0{i + 1} · Initial signal · {human(m.attribution)}
                   </small>
                   <span className={"pill " + d?.decision.outcome}>
                     {decisionLabel(a.gap_id)}
                   </span>
                 </div>
+                {last.id !== a.id && (
+                  <small>
+                    Refined during verification. The decision applies to the
+                    revised claim below.
+                  </small>
+                )}
                 <h3>{last.question}</h3>
                 {/[,:;]$/.test(last.claim.trim()) && (
                   <p className="notice">
@@ -373,9 +493,11 @@ export function Results({
                       Verification · {human(d.evidence_tier || "unresolved")}
                     </h4>
                     <p>
-                      {/[.!?]$/.test(d.decision.reason)
-                        ? d.decision.reason
-                        : "Incomplete saved explanation. Check the evidence below."}
+                      {d.reason_codes?.includes("adjudication_inconsistent")
+                        ? "Two reviews of the same evidence reached different conclusions. The system could not determine whether this gap holds. See the cited passages and revision history."
+                        : /[.!?]$/.test(d.decision.reason)
+                          ? d.decision.reason
+                          : "Incomplete saved explanation. Check the evidence below."}
                     </p>
                     {d.reason_codes?.map((code) => (
                       <small key={code}>{human(code)}</small>
@@ -393,6 +515,11 @@ export function Results({
                     </div>
                   </>
                 )}
+                <RelatedStudies
+                  report={r}
+                  gapId={a.gap_id}
+                  revisionId={last.id}
+                />
                 <details>
                   <summary>Revision history ({revs.length})</summary>
                   {revs.map((rev, j) => (
@@ -405,7 +532,10 @@ export function Results({
                         .map((t, k) => (
                           <p key={k}>
                             Round {t.round_number} · {t.stage} ·{" "}
-                            <b>{t.decision.outcome}</b> — {t.decision.reason}
+                            <b>{t.decision.outcome}</b> —{" "}
+                            {/[.!?]$/.test(t.decision.reason)
+                              ? t.decision.reason
+                              : "The saved explanation is incomplete."}
                           </p>
                         ))}
                     </section>
@@ -492,12 +622,31 @@ export function Results({
             {human(v.stop_reason)}
           </p>
           {v.rounds?.map((round, i) => (
-            <p key={i}>
-              Round {i + 1} ·{" "}
-              {Object.entries(round.coverage || {})
-                .map(([name, c]) => name + " " + c.status)
-                .join(" · ")}
-            </p>
+            <details key={i}>
+              <summary>
+                Round {i + 1} · {round.provider_calls} provider calls ·{" "}
+                {round.new_studies_analyzed} new studies analyzed
+              </summary>
+              <p>
+                {Object.entries(round.coverage || {})
+                  .map(([name, c]) => name + " " + c.status)
+                  .join(" · ")}
+              </p>
+              {round.queries?.map((q, j) => (
+                <p key={j}>
+                  <b>{human(q.side)} search</b> · {q.terms}
+                  <small>{q.facet}</small>
+                </p>
+              ))}
+              {Object.entries(round.critic_omitted ?? {}).map(
+                ([stage, ids]) => (
+                  <small key={stage}>
+                    {human(stage)} · {ids.length} studies outside the model
+                    input limit
+                  </small>
+                ),
+              )}
+            </details>
           ))}
           <small>Corpus {r.corpus}</small>
           <p>

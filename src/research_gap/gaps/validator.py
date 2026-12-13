@@ -8,6 +8,7 @@ scoped to the examined studies. Anything that fails is recorded with its reason 
 import re
 from dataclasses import dataclass, field
 
+from .wording import incomplete
 from .contracts import (FACETS, Candidate, Counterexample, DecisionBrief, DecisionReply, EvidenceRef,
                         VerificationCheck)
 
@@ -104,6 +105,9 @@ def validate_reply(reply: DecisionReply, brief: DecisionBrief) -> Draft:
     note = scope_note(brief)
     for number, item in enumerate(reply.candidates):
         context = f"candidate{number + 1}"
+        if brief.readable_versions is not None and (incomplete(item.statement) or incomplete(item.research_question)):
+            rejected.append(f"{context}:incomplete_statement")
+            continue
         if UNIVERSAL_WORDING.search(item.statement):
             rejected.append(f"{context}:universal_absence_wording")
             continue

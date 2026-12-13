@@ -55,3 +55,7 @@ A separate GET-only local preview followed one running job through 11 requests a
 The previous server can still display shortlisted papers and completed report graphs after a browser refresh. Load the updated dashboard process once the queue is idle to see search requests and comparison snapshots during a run. No model calls are required to render the graph.
 
 The production build passed. Chromium verified pending labels with simulated progress and the saved plant report with one verified retention and one uncertain result. Confirmed six skipped checks and opened a highlighted citation.
+
+## Findings audit, 2026-12-13
+
+The production build and Chromium checks passed. The archived assessment failure is distinguished from insufficient evidence. On the fresh dashboard report, 30 search associations pointed to studies in the final comparison. Opened a related offline smartphone study, checked the abstract, highlighted a citation, checked round coverage, refinement and conflicting review notices, and verified page width at 390 pixels. A paper may match more than one search. The match count does not measure unique studies or confirmed claims.

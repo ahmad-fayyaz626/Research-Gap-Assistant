@@ -114,6 +114,14 @@ class GapDiscoveryTests(unittest.TestCase):
         self.assertEqual(sent[1]["proposals"][0]["cited"][0]["quotes"],
                          ["The benchmark measured accuracy but did not report latency on a Raspberry Pi 4."])
 
+    def test_interactive_support_checks_the_question_in_the_existing_call(self):
+        model, sent = self.model(synthesis(proposal(["S1"], claim="The model uses a benchmark.")),
+                                 support("not_supported"))
+        result = self.run_gaps(model, targeted_checks=True)
+        self.assertEqual(sent[1]["proposals"][0]["question"], GAP_V1["question"])
+        self.assertEqual(result.rejected_proposals, ("proposal1:not_supported",))
+        self.assertEqual((len(sent), result.candidates), (2, ()))
+
     def test_two_step_grounding_keeps_only_the_valid_sibling(self):
         model, _ = self.model(synthesis(proposal(["S9"], claim="Off-corpus gap"),
                                         proposal(["S2"], claim="Unsupported gap about energy use"),

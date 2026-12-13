@@ -122,3 +122,6 @@ Exercise these cases offline with frozen provider/discoverable-pool responses (i
 3. **Final verdict completeness.** Every active candidate's latest `CandidateRevision` must receive a recorded `Decision` citing the run's `final_corpus_id` before Engine 5 marks the stage complete.
 
 New dashboard screening must accommodate observed five-paper outputs through both screening stages. Preserve validation, call limits and total job budgets.
+
+## End-to-end reliability
+Concurrent screening must respect prior dispatches without treating fresh reservations as legacy attempts. Large idea assessments must preserve evidence identity and counterevidence. Unusable verification plans must not silently prevent a bounded counter search. Explain missing coverage and preserve uncertainty.

@@ -195,6 +195,11 @@ def run_verification(*, repo: AcquisitionRepository, model: StrategyModel, setti
     last_round = 0
     critic_failed = False
 
+    fallback_topic = None
+    if targeted_checks:
+        discovery = repo.jobs.view(repo.ids).discovery
+        fallback_topic = next((concept for plan in discovery.plans for concept in plan.concepts), "") if discovery else ""
+
     def remaining() -> int:
         return max(0, limits.max_luna_calls - ledger.calls_used())
 
@@ -300,11 +305,14 @@ def run_verification(*, repo: AcquisitionRepository, model: StrategyModel, setti
             active = judged("plan", round_number)
             plan = run_critic(repo, model, settings, stage="plan", round_number=round_number, revisions=active,
                               snapshot=snapshot, data=data, **brief_for(active, round_number),
-                              max_calls=max(0, round_left() - 1), counter_searched=searched(), documents=documents,
-                              labels=rule_set.labels)
+                              max_calls=min(1 if targeted_checks else limits.max_calls_per_round,
+                                            max(0, round_left() - 1)),
+                              counter_searched=searched(), documents=documents,
+                              labels=rule_set.labels, targeted_checks=targeted_checks)
             critic_failed |= plan.error is not None
             plan = adjudicated(plan, max(0, round_left() - keep), round_number)
-            queries = reconciler.apply_plan(round_number, plan)
+            queries = reconciler.apply_plan(round_number, plan, query_limit=limits.max_queries_per_round,
+                                            fallback_topic=fallback_topic)
             report("plan", round_number, monotonic() - started, calls=plan.calls, queries=len(queries),
                    error=plan.error, omitted=len(plan.omitted))
 
@@ -369,7 +377,8 @@ def run_verification(*, repo: AcquisitionRepository, model: StrategyModel, setti
                                   revisions=active, snapshot=snapshot, data=data, **brief_for(active, round_number),
                                   max_calls=round_left() - (1 if adjudicate and round_left() >= 2 else 0),
                                   final_review=opened.get("final_review", False),
-                                  counter_searched=searched(), documents=documents, labels=rule_set.labels)
+                                  counter_searched=searched(), documents=documents, labels=rule_set.labels,
+                                  targeted_checks=targeted_checks)
             critic_failed |= reassess.error is not None
             reassess = adjudicated(reassess, round_left(), round_number)
             reconciler.apply_reassess(round_number, reassess)

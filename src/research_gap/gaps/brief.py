@@ -55,6 +55,27 @@ def build_brief(snapshot: ComparisonSnapshot, data: ComparisonInput, idea: str,
                          unknown_fields=unknown, titles=titles)
 
 
+def compact_studies(payload: dict, quote_limit: int) -> dict:
+    """Keep all values, tiers and IDs. Share repeated quote excerpts only within a study."""
+    studies = []
+    for study in payload["studies"]:
+        quotes = {}
+        rows = []
+        for item in study["evidence"]:
+            row = [item[k] for k in ("id", "field", "tier", "value")]
+            if quote_limit:
+                quote = item["quote"]
+                if len(quote) > quote_limit:
+                    quote = quote[:quote_limit].rsplit(" ", 1)[0] + "..."
+                row.append(quotes.setdefault(quote, len(quotes)))
+            rows.append(row)
+        studies.append({**study, "evidence": rows, "quote_excerpts": list(quotes)})
+    fields = ["evidence_id", "field", "tier", "value"]
+    if quote_limit:
+        fields.append("index_in_study_quote_excerpts_from_zero")
+    return {**payload, "evidence_columns": fields, "studies": studies}
+
+
 def brief_payload(brief: DecisionBrief, quote_characters: int = QUOTE_CHARACTERS) -> dict:
     """What the reasoner receives: the idea and, per study, its aliased evidence. A shorter quote
     cut only shortens the quoted context; every item keeps its full value and its alias."""

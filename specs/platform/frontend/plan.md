@@ -92,3 +92,9 @@ A separate localhost dashboard entry point serves the compiled frontend and runs
 Read a session-scoped projection in the existing progress poll. Render a keyboard-accessible SVG with selectable nodes and a detail panel. Use the pinned final snapshot in completed reports. Avoid worker locks and new model calls during live updates. Respect reduced motion.
 
 For new dashboard jobs supply readable version availability to the reasoner, prioritize distinct cited studies for the leading candidate, cap enrichment to the reserved budget and display recorded checks and final decisions separately.
+
+Restore dispatch history before concurrent screening. Compact repeated quote context before giving up on a large decision. In interactive verification, bound plan retries and persist revision-specific fallback counter queries with the plan. Display assessment failures and actual search coverage.
+
+Read the existing verification selection ledger within the current session and job. Join revision IDs to their parent gap, intersect with final report studies, retain round and search side, and display the original abstract with its source.
+
+Use the stored adjudication reason code and revision identity in the findings view. Keep the original decisions and citations intact.

@@ -249,7 +249,7 @@ def run_fast_path(*, repo: AcquisitionRepository, acquisition, index, model, set
     gaps = discover_gaps(repo=repo, idea=ready.discovery.idea, snapshot=snapshot, data=data, model=model,
                          settings=decision_settings(settings), verdict=result,
                          max_calls=available, investigate=investigate,
-                         rebuild=ready.rebuild, studies=order)
+                         rebuild=ready.rebuild, studies=order, targeted_checks=config.targeted_checks)
     progress("gaps", {"status": gaps.status, "signals": len(gaps.signals), "candidates": len(gaps.candidates),
                       "fallback": gaps.fallback_used, "calls": gaps.model_calls, "seconds": gaps.elapsed_seconds})
     stage = StageUsage(stage="gaps", calls=gaps.model_calls, input_tokens=gaps.input_tokens,

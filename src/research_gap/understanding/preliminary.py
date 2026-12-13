@@ -20,7 +20,7 @@ from ..rag.retrieval import LocalRetriever
 from ..rag.store import PassageIndex
 from .contracts import FIELDS, FieldEvidence, PrincipalResult, ResearchField
 from .strategy_contracts import StrictReply, StrategyModel, StrategySettings, StrategyUsage
-from .strategy_model import build_payload, complete_reserved
+from .strategy_model import OmniRouteExtraction, build_payload, complete_reserved
 from .strategy_store import StrategyStore
 
 
@@ -566,6 +566,8 @@ def run_preliminary_profiles(repo: AcquisitionRepository, model: StrategyModel,
 
         workers = min(getattr(model, "burst", 1), len(batches)) if sentences else 1
         if workers > 1:
+            if isinstance(model, OmniRouteExtraction):
+                model.prepare_batch(store)
             with ThreadPoolExecutor(max_workers=workers) as pool:
                 outcomes = list(pool.map(screen, batches))
         else:
@@ -643,6 +645,8 @@ def screen_studies(repo: AcquisitionRepository, model: StrategyModel, settings: 
 
         workers = min(getattr(model, "burst", 1), len(dispatch))
         if workers > 1:
+            if isinstance(model, OmniRouteExtraction):
+                model.prepare_batch(store)
             with ThreadPoolExecutor(max_workers=workers) as pool:
                 outcomes = list(pool.map(screen, dispatch))
         else:

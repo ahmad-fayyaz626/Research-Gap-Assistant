@@ -28,3 +28,9 @@ Test new submission, progress, reload, clarification, archived evidence, safe re
 - Verify search and shortlist transitions, snapshot isolation, exact link counts, selection, mobile fit, citation access and reduced motion.
 
 Check unavailable studies, multi-study checks, no extra calls, provisional retention, pending status, replay and the completed report.
+
+Check the saved plant run, cold-start pacing, replay, oversized inputs, invalid plan, counterexample, unavailable providers, query caps and UI. Keep controlled fixtures separate from live jobs.
+
+Check unrelated sessions, earlier revisions, missing ledgers and abstract-only matches. Verify the saved plant report's actual search associations in Chromium.
+
+Check the inconsistent third decision, the refined first question and mobile width in the saved report.

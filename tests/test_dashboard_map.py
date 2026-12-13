@@ -6,7 +6,7 @@ from time import time
 from unittest import TestCase
 
 from research_gap.dashboard.runs import Run
-from research_gap.dashboard.views import progress
+from research_gap.dashboard.views import progress, verification_matches
 from research_gap.discovery.contracts import DiscoveryRequest
 from research_gap.discovery.repository import Journal
 from research_gap.jobs.contracts import SubmitResearch
@@ -21,6 +21,21 @@ class MapTests(TestCase):
         self.ids = repo.submit(SubmitResearch(idea="What affects retrieval accuracy?"))
         self.run = Run(path)
         self.run.update(status="running", stage="discovery", started=time())
+
+    def test_related_studies_are_scoped_to_revision_round_and_snapshot(self):
+        rows = [{"study_id": "kept"}, {"study_id": "foreign"}]
+        verify = {"revisions": [{"id": "old", "gap_id": "g"}, {"id": "new", "gap_id": "g"}],
+                  "rounds": [{"round_number": 1, "queries": [{"revision_id": "old", "side": "counter"}]}]}
+        with self.run.repo.write() as db:
+            self.assertEqual(verification_matches(db, self.ids, verify, rows), [])
+            db.execute("CREATE TABLE engine2_strategy_plans(session_id,job_id,strategy,document_id,operation,payload)")
+            for session, study in [("other", "foreign"), (self.ids.session_id, "kept")]:
+                db.execute("""INSERT INTO engine2_strategy_plans VALUES
+                    (?, ?, 'verification', '@verification', 'round:1:selection', ?)""",
+                    (session, self.ids.job_id, json.dumps({"hits": {study: ["old:counter", "new:supporting"],
+                                                                   "absent": ["old:counter"]}})))
+            self.assertEqual(verification_matches(db, self.ids, verify, rows),
+                [dict(study_id="kept", gap_id="g", revision_id="old", side="counter", round=1)])
 
     def test_only_recorded_requests_appear(self):
         self.assertEqual(progress(self.run)["network"], {"mode": "search", "items": []})

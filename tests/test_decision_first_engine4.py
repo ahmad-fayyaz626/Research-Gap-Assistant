@@ -98,7 +98,33 @@ class BriefFitTests(unittest.TestCase):
         self.assertEqual(fitted_brief_payload(BRIEF, model, field_settings()), brief_payload(BRIEF))
 
 
+    def test_dashboard_overflow_preserves_all_aliases_and_values(self):
+        from research_gap.gaps.reasoner import fitted_brief_payload, decision_instruction
+        from research_gap.understanding.field_profiles import WireSizeBound
+        from research_gap.understanding.strategy_model import build_payload
+        brief = BRIEF.model_copy(update={"readable_versions": {}, "evidence": tuple(
+            BRIEF.evidence[n % 4].model_copy(update={"alias": f"E{n+1}", "quotes": ("q" * 180,)})
+            for n in range(60))})
+        counter = WireSizeBound()
+        def size(payload):
+            return counter.input_size(build_payload(field_settings(), decision_instruction(brief), payload,
+                                                    DecisionReply))
+        room = size(brief_payload(brief, 150)) - 1
+        packed = fitted_brief_payload(brief, counter, field_settings(context_tokens=room + 1500))
+        self.assertLessEqual(size(packed), room)
+        self.assertEqual({row[0]: row[1:4] for study in packed["studies"] for row in study["evidence"]},
+                         {e.alias: [e.field, e.tier, e.value] for e in brief.evidence})
+
+
 class ValidatorTests(unittest.TestCase):
+    def test_cutoff_is_withheld_without_dropping_other_questions(self):
+        brief = BRIEF.model_copy(update={"readable_versions": {}})
+        draft = validate_reply(reply("gap_candidates", candidates=[
+            candidate(statement="x" * 400), candidate()]), brief)
+        self.assertEqual(draft.rejected, ["candidate1:incomplete_statement"])
+        self.assertEqual(len(draft.candidates), 1)
+
+
     def test_every_seeded_bad_proposal_is_rejected(self):
         cases = {
             "not_novel:no_counterexample": reply("not_novel"),

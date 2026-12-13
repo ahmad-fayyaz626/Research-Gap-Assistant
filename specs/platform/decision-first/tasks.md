@@ -20,3 +20,9 @@
 Verify bounded concurrent downloads, fallback, deterministic replay, profile selection, preserved controls and elapsed time using local fixtures.
 
 Check unavailable studies, multi-study checks, no extra calls, provisional retention, pending status, replay and the completed report.
+
+Check the saved plant run, cold-start pacing, replay, oversized inputs, invalid plan, counterexample, unavailable providers, query caps and UI. Keep controlled fixtures separate from live jobs.
+
+Exercise the observed 400-character cutoff, a complete statement and the archived view.
+
+Test that the support call receives the question and can reject a finding presented as an open issue without another model call.

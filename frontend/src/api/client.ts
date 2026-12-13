@@ -89,6 +89,13 @@ export type Edge = {
   evidence_ids: string[];
 };
 export type Report = {
+  matches?: {
+    study_id: string;
+    gap_id: string;
+    revision_id: string;
+    side: string;
+    round: number;
+  }[];
   network?: ResearchNetwork;
   papers: Paper[];
   model: string;
@@ -107,6 +114,7 @@ export type Report = {
   edges: Edge[];
   gaps: Partial<{
     verdict: string;
+    rejected: string[];
     evidence_tier: string;
     rationale: string;
     counterexample: {
@@ -147,7 +155,14 @@ export type Report = {
     revisions: Revision[];
     decisions: Decision[];
     final: Record<string, Decision>;
-    rounds: { coverage: Record<string, { status: string }> }[];
+    provider_calls: number;
+    rounds: {
+      coverage: Record<string, { status: string }>;
+      provider_calls: number;
+      new_studies_analyzed: number;
+      queries: { terms: string; side: string; facet: string }[];
+      critic_omitted?: Record<string, string[]>;
+    }[];
   }>;
 };
 export type Citation = {

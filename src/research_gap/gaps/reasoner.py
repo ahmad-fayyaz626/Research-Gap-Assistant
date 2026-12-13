@@ -13,7 +13,7 @@ from ..jobs.worker import worker_slot
 from ..understanding.strategy_contracts import StrategyModel, StrategySettings
 from ..understanding.strategy_model import build_payload, complete_reserved
 from ..understanding.strategy_store import StrategyStore
-from .brief import QUOTE_LADDER, brief_payload
+from .brief import QUOTE_LADDER, brief_payload, compact_studies
 from .contracts import DecisionBrief, DecisionReply
 
 DECISION_REVISION = "decision-v1"
@@ -52,18 +52,26 @@ def decision_instruction(brief: DecisionBrief) -> str:
         "not verified facts. For the leading gap, plan one atomic check per distinct readable cited study "
         "before any second check. Use the exact cited field and ask whether the text explicitly confirms "
         "the cited fact or limitation. Avoid compound questions or hypothetical experiments. "
-        "Skip checks for unavailable texts. Keep the rationale under 350 characters in complete sentences.")
+        "Skip checks for unavailable texts. Write one complete statement under 250 characters, "
+        "ending with a period. Keep the research question under 220 characters and finish with a question mark. "
+        "Keep the rationale under 350 characters in complete sentences.")
 
 
 def fitted_brief_payload(brief: DecisionBrief, model: StrategyModel, settings: StrategySettings) -> dict:
     """The brief with the longest quote cut whose request fits the context. A brief that fits at the
-    default cut is unchanged, so stored decisions replay. If none fits, the shortest is returned and
-    the call is refused as `context_limit` as before."""
+    default cut is unchanged. On dashboard overflow, preserve every scoped study and alias
+    before reducing quote context. Never increase the context ceiling."""
     for limit in QUOTE_LADDER:
         evidence = brief_payload(brief, limit)
         size = model.input_size(build_payload(settings, decision_instruction(brief), evidence, DecisionReply))
         if size + settings.output_tokens <= settings.context_tokens:
-            break
+            return evidence
+    if brief.readable_versions is not None:
+        for limit in (150, 90, 48, 0):
+            packed = compact_studies(evidence, limit)
+            size = model.input_size(build_payload(settings, decision_instruction(brief), packed, DecisionReply))
+            if size + settings.output_tokens <= settings.context_tokens:
+                return packed
     return evidence
 
 

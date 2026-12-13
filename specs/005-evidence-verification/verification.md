@@ -117,3 +117,7 @@ $env:PYTHONPATH = (Resolve-Path src).Path
 - **Small sample.** 3 ideas × 2 runs plus 1 probe, on the included Luna route only. Live results vary with provider results; never report them as an experiment.
 - **arXiv rate limits** made the probe's coverage partial. It is reported, never hidden.
 
+
+## Interactive counter searches, 2026-12-13
+
+Controlled tests covered invalid planning, bounded recovery, counterexamples, unavailable evidence and replay. A live dashboard run searched three revisions in round one and two in round two. No studies were omitted from the critic for context size. Of 20 additional studies attempted, 15 were analyzed. One incompatible judgment on the same evidence remained uncertain. All four distinct citations used in final decisions resolved through the scoped passage API. The historical audit replayed and refinalized three reports on copies with zero new dispatches, call rows or ledger rows. All matched stored results and the originals were unchanged. See the [five-engine audit](../platform/decision-first/verification.md).

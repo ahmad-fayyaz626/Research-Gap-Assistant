@@ -261,6 +261,23 @@ class ScreeningRunTests(unittest.TestCase):
             self.assertEqual(again.unscreened_study_ids, ())
             self.assertEqual(len(calls), 1)
 
+    def test_fresh_concurrent_reservations_are_not_crash_history(self):
+        settings = field_settings()
+        client = self.enterContext(httpx.Client(transport=httpx.MockTransport(
+            lambda request: httpx.Response(429, json={"error": "quota"})), trust_env=False))
+        model = OmniRouteExtraction(OmniRoute(client, "fixture", (settings.model,)), settings, WireSizeBound(),
+                                    qualified=True, burst=3)
+        barrier = threading.Barrier(3, timeout=5)
+        complete = model.complete
+        def together(*args, **kwargs):
+            barrier.wait()
+            return complete(*args, **kwargs)
+        with self.completed(self.discovery(15)), patch.object(model, "complete", together), \
+                patch.object(strategy_model, "sleep", side_effect=AssertionError("false legacy dispatch")):
+            run_preliminary_profiles(self.repo, model, settings, sentence_references=True, limit=15)
+        with self.jobs.connect() as db:
+            self.assertEqual(db.execute("SELECT count(*) FROM engine2_strategy_plans WHERE operation LIKE 'rate-legacy:%'").fetchone()[0], 0)
+
     def test_quota_error_stops_concurrent_screening(self):
         discovery = self.discovery(10)
         settings = field_settings(output_tokens=4000)

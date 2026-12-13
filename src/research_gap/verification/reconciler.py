@@ -88,6 +88,23 @@ def keyword_query(revision: CandidateRevision) -> CriticQuery:
     return CriticQuery(revision_id=revision.id, side="counter", terms=terms, facet=COUNTER_FACET)
 
 
+def fallback_counter(revision: CandidateRevision, topic: str, round_number: int) -> CriticQuery:
+    """A failed plan may trigger retrieval, never a supporting or rejecting decision."""
+    skip = {"does", "do", "which", "within", "best", "provides", "using", "use", "than", "that",
+            "when", "this", "from", "examined", "attempts", "complete", "compare", "compared",
+            "proportion", "under", "its", "their", "between", "by", "study", "studies"}
+    anchor = keyword_terms(topic).split()[:4]
+    words = list(dict.fromkeys(w for w in keyword_terms(revision.question).split()
+                              if w not in skip and w not in anchor))
+    # Broaden the second search around the other end of the question.
+    selected = words[:4] if round_number == 1 else words[-3:]
+    terms = " ".join(anchor + selected)
+    if not terms or len(terms) > MAX_QUERY_LENGTH:
+        return keyword_query(revision)
+    return CriticQuery(revision_id=revision.id, side="counter", terms=terms,
+                       facet="fallback counter search from research topic and revision")
+
+
 def starting(gaps: GapDiscoveryResult) -> tuple[CandidateRevision, ...]:
     """Rule 1: the first revision of every Engine 4 gap. No decision is copied from Engine 4."""
     return tuple(bundle.revision for bundle in gaps.candidates)
@@ -179,7 +196,8 @@ class Reconciler:
         self._apply(self.state, stored, round_number, stage)
         return stored
 
-    def apply_plan(self, round_number: int, critic: CriticRound) -> tuple[CriticQuery, ...]:
+    def apply_plan(self, round_number: int, critic: CriticRound, *,
+                   query_limit: int = 6, fallback_topic: str | None = None) -> tuple[CriticQuery, ...]:
         """Rule 2. Returns the round's queries: those of `search` items and those of plan refinements,
         pointed at the new revision. A rejected gap gets none."""
         if critic.stage != "plan" or critic.round_number != round_number:
@@ -202,8 +220,14 @@ class Reconciler:
                 if not any(query.side == "counter" for query in retargeted):
                     retargeted.insert(0, keyword_query(new))
                 queries.extend(retargeted)
+            elif (fallback_topic is not None and outcome == "uncertain"
+                  and not any(q.side == "counter" for q in judgement.queries)):
+                queries.append(fallback_counter(judgement.revision, fallback_topic, round_number))
             else:
                 queries.extend(judgement.queries)
+        # Allocate one counter search per revision before optional supporting searches.
+        if len(queries) > query_limit:
+            queries = sorted(queries, key=lambda query: query.side != "counter")[:query_limit]
         self._write(f"round:{round_number}:plan", {
             "revisions": revisions, "decisions": decisions,
             "queries": [query.model_dump(mode="json") for query in queries], **_provenance(critic)},

@@ -78,3 +78,10 @@ New interactive jobs screen up to 15 ranked abstracts and seek eight full texts 
 
 ## Actionable verification
 Distinguish initial idea support from independent literature decisions. Use readable cited evidence where relevant, preserve conflicting results and unknowns. Pending, interrupted and completed jobs must be distinguishable.
+
+## End-to-end reliability
+Concurrent screening must respect prior dispatches without treating fresh reservations as legacy attempts. Large idea assessments must preserve evidence identity and counterevidence. Unusable verification plans must not silently prevent a bounded counter search. Explain missing coverage and preserve uncertainty.
+
+A visibly truncated initial claim must never be treated as a complete claim. Preserve the source reply for audit.
+
+Each literature candidate should describe an open issue connected to its proposed question. A reported performance number alone does not describe a gap.

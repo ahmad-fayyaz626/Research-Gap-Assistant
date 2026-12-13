@@ -289,6 +289,25 @@ class CheckTests(Case):
 
 
 class BudgetTests(Case):
+    def test_invalid_plan_still_searches_and_never_grants_support(self):
+        def answer(kind, sent):
+            if kind == "plan":
+                return {"items": [{"outcome": "malformed"}]}
+            return {"items": []}
+        model = RoutedModel(self.e5.critic_settings, answer, pool_observations())
+        options = dict(**parts(self.e5, model), targeted_checks=True,
+                       limits=VerificationLimits(max_rounds=1, max_queries_per_round=3))
+        result = run_verification(**options)
+        self.assertEqual(model.kinds().count("plan"), 1)
+        self.assertEqual(len(result.rounds[0].queries), 3)
+        self.assertTrue(all(q.side == "counter" for q in result.rounds[0].queries))
+        self.assertGreater(result.provider_calls, 0)
+        self.assertEqual(result.status, "partial")
+        self.assertTrue(all(x.decision.outcome == "uncertain" for x in result.final.values()))
+        before = list(model.kinds())
+        self.assertEqual(run_verification(**options), result)
+        self.assertEqual(model.kinds(), before)
+
     def test_one_call_left_runs_only_the_reassessment(self):  # T09-9
         def undecided(kind, sent):
             return {"items": [{"revision": item["number"], "outcome": "uncertain", "supporting": [],

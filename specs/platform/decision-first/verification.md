@@ -431,3 +431,11 @@ Live-provider demonstrations, not controlled experiments. The code was at `44b33
 
 ## Coverage v2
 83 tests passed across decision-first Engines 2 and 4, dashboard and graph, verification ingestion and workflow, and demo reliability. The usage regression accepts a valid 1687-token fixture, rejects 2049 and checks replay. Browser checks used the existing plant report and simulated pending status. The previous live run took 802.4 seconds, analyzed 6 of 45 and lost six screening batches to oversized replies. New live timing and accuracy remain unmeasured.
+
+## Five-engine audit, 2026-12-13
+
+- Controlled checks. Python unittest discovery ran 707 tests with zero failures and four optional model tests skipped. The four passed separately with pinned local BGE and MiniLM enabled. Focused tests also passed for incomplete claims, support checks that include the proposed question, and scoped verification matches. The production frontend build passed.
+- Live demonstration. Submitted the same offline leaf disease question through the dashboard with GPT-6.1 Sol. Discovery grouped 70 records into 69 studies and selected 25. Screening covered 15, with seven full texts acquired. Checked 65 initial graph links for study and citation identity. The reasoner ran and requested two full-text checks. The initial idea remained tentative.
+- Verification ran five counter searches in two rounds, made 15 provider calls and analyzed 30 of 45 attempted studies overall. One refined limitation had verified support, one result remained provisional and one was uncertain. Verified support applies to the cited limitation only. The separate broad idea was not established as novel.
+- Wall time was 770.3 s during concurrent testing. The previous 581.6 s run skipped the idea assessment after a context overflow and dispatched zero verification searches. These are different amounts of work. No accuracy percentage or overall speedup follows from this example.
+- The cutoff rejection and stricter question support instructions were added after the live run reached synthesis. Those changes have controlled test coverage only. Historical records were left unchanged.

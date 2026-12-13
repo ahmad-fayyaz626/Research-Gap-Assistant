@@ -104,3 +104,9 @@ Engine 3 snapshots are stored by `ComparisonRepository`. The simplest way to rea
 Persist the dashboard profile at submission. Use ranked groups of at most three, limited by remaining target. Respect host pacing, serialize parsing and commit in rank order under the existing job lock. Preserve the stage deadline.
 
 For new dashboard jobs supply readable version availability to the reasoner, prioritize distinct cited studies for the leading candidate, cap enrichment to the reserved budget and display recorded checks and final decisions separately.
+
+Restore dispatch history before concurrent screening. Compact repeated quote context before giving up on a large decision. In interactive verification, bound plan retries and persist revision-specific fallback counter queries with the plan. Display assessment failures and actual search coverage.
+
+Request concise statements. Reject incomplete assessment candidates on new interactive runs. Mark visibly truncated historical statements in the dashboard.
+
+Include the proposed question in the existing interactive support call and ask for an explicit limitation, conflict or missing evaluation. Preserve controls and evidence requirements.

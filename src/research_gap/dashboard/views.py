@@ -73,6 +73,35 @@ def snapshot(run, snapshot_id):
     return data, papers, citations
 
 
+def verification_matches(db, ids, verify, rows):
+    """Only link selected studies to the revision and side that retrieved them."""
+    if not verify.get("rounds") or not db.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='engine2_strategy_plans'").fetchone():
+        return []
+    from ..verification.search import CriticSearch
+    from ..verification.store import DOCUMENT, STRATEGY
+    corpus = {row["study_id"] for row in rows}
+    revisions = {r["id"]: r["gap_id"] for r in verify["revisions"]}
+    matches = []
+    for stage in verify["rounds"]:
+        number = stage["round_number"]
+        saved = db.execute("""SELECT json_extract(payload, '$.hits') FROM engine2_strategy_plans
+                              WHERE session_id=? AND job_id=? AND strategy=? AND document_id=? AND operation=?""",
+                           (ids.session_id, ids.job_id, STRATEGY, DOCUMENT, CriticSearch.selection_key(number))).fetchone()
+        if not saved or not saved[0]:
+            continue
+        hits = json.loads(saved[0])
+        for query in stage["queries"]:
+            revision, side = query["revision_id"], query["side"]
+            if revision not in revisions:
+                continue
+            for study, origins in hits.items():
+                if study in corpus and f"{revision}:{side}" in origins:
+                    matches.append(dict(study_id=study, gap_id=revisions[revision], revision_id=revision,
+                                        side=side, round=number))
+    return matches
+
+
 def report(run):
     discovery = run.repo.view(run.ids).discovery
     if discovery is None:
@@ -90,6 +119,7 @@ def report(run):
                       corpus=data["corpus_id"], snapshot=sid)
     with run.repo.connect() as db:
         if sid:
+            result["matches"] = verification_matches(db, run.ids, verify, result["rows"])
             result["failed"] = db.execute("""SELECT count(*) FROM source_documents
                 WHERE session_id=? AND job_id=? AND json_extract(outcome,'$.document.parsing')='failed'""",
                 (run.ids.session_id, run.ids.job_id)).fetchone()[0]

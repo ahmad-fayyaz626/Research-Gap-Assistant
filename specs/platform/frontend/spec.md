@@ -71,3 +71,10 @@ Show committed searches, then selected studies, then the most recent saved compa
 
 ## Actionable verification
 Distinguish initial idea support from independent literature decisions. Use readable cited evidence where relevant, preserve conflicting results and unknowns. Pending, interrupted and completed jobs must be distinguishable.
+
+## End-to-end reliability
+Concurrent screening must respect prior dispatches without treating fresh reservations as legacy attempts. Large idea assessments must preserve evidence identity and counterevidence. Unusable verification plans must not silently prevent a bounded counter search. Explain missing coverage and preserve uncertainty.
+
+Show studies selected by each candidate's verification queries, including relevant abstracts that challenge broad novelty. A query hit alone never qualifies as a verified finding.
+
+Explain inconsistent judgments on identical evidence even if the saved explanation is incomplete. Attribute the original signal separately from subsequent refinements.

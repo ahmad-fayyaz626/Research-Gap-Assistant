@@ -61,3 +61,5 @@ The old EV-T00 ("a live probe first") moved to EV-T11. A critic round cannot be 
 Close Milestone 7 only when EV-T10 and EV-T11 are recorded in [verification.md](verification.md).
 
 Test observed 1687-token response, over-limit rejection and replay. Confirm that screening limits do not change other stages.
+
+Check the saved plant run, cold-start pacing, replay, oversized inputs, invalid plan, counterexample, unavailable providers, query caps and UI. Keep controlled fixtures separate from live jobs.

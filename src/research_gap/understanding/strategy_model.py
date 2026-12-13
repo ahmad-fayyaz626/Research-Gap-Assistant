@@ -128,6 +128,16 @@ class OmniRouteExtraction:
             self.stop_reason = reply.error
         return reply
 
+    def prepare_batch(self, store):
+        """Read crash history once, before sibling reservations can look like stale calls."""
+        rate = self.settings.requests_per_minute
+        if self.settings.billing_mode == "included_plan":
+            rate = min(rate or 6, 6)
+        with self._pacing:
+            if rate and self._history_path != store.jobs.path:
+                self._restore_dispatches(store, -1, rate)
+                self._history_path = store.jobs.path
+
     def _restore_dispatches(self, store, attempt, rate):
         wall, clock = time(), monotonic()
         with store.jobs.connect() as db:
