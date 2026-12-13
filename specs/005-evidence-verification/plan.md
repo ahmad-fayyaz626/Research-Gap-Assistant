@@ -130,3 +130,5 @@ $env:PYTHONPATH = (Resolve-Path src).Path
 .\.venv\Scripts\python -m unittest discover -s tests -v                                   # full suite, before and after every task
 .\.venv\Scripts\python -m unittest discover -s tests/verification -t tests -v              # Engine 5 only
 ```
+
+Reserve 2048 output tokens per standard five-paper screening request in the targeted dashboard profile only. Preserve smaller explicit limits, original controls and replay settings.

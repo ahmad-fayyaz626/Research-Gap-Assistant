@@ -67,4 +67,10 @@ def brief_payload(brief: DecisionBrief, quote_characters: int = QUOTE_CHARACTERS
                          for item in brief.evidence if item.study_id == study_id],
             "unknown_fields": list(brief.unknown_fields.get(study_id, ())),
         })
+    if brief.readable_versions is not None:
+        for study in studies:
+            version = brief.readable_versions.get(study["study_id"])
+            study["readable_full_text"] = version is not None
+            study["checkable_ids"] = [ref.alias for ref in brief.evidence
+                                      if ref.study_id == study["study_id"] and ref.version_id == version]
     return {"idea": brief.idea, "studies": studies}

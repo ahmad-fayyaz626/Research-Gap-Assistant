@@ -81,6 +81,23 @@ def run_checks(checks: list[VerificationCheck], data: ComparisonInput, investiga
     return done
 
 
+def prioritize_checks(draft: Draft) -> list[VerificationCheck]:
+    """Prefer cited fields across independent studies before repeats for the same candidate."""
+    ordered = []
+    for index, candidate in enumerate(draft.candidates):
+        fields = {(ref.study_id, ref.field) for ref in candidate.evidence}
+        own = [check for check in draft.checks if check.candidate_index == index]
+        seen, repeats = set(), []
+        for check in sorted(own, key=lambda c: (c.study_id, c.field) not in fields):
+            if check.study_id in seen:
+                repeats.append(check)
+            else:
+                ordered.append(check)
+                seen.add(check.study_id)
+        ordered.extend(repeats)
+    return ordered
+
+
 def _supported(check: VerificationCheck) -> bool:
     return check.status == "verified" and check.verdict == "fully_supported"
 
@@ -185,7 +202,7 @@ def _ledger_tokens(repo: AcquisitionRepository, strategy: str) -> tuple[int, int
 def make_decision(*, repo: AcquisitionRepository, idea: str, snapshot: ComparisonSnapshot, data: ComparisonInput,
                   model: StrategyModel, settings: StrategySettings, investigate: Investigate, rebuild: Rebuild,
                   screened: tuple[str, ...] = (), unscreened: tuple[str, ...] = (),
-                  call_budget: int | None = None) -> DecisionResult:
+                  call_budget: int | None = None, targeted_checks: bool = False) -> DecisionResult:
     """Decide once per (idea, snapshot). A committed decision replays with zero calls.
 
     `call_budget`, when given, bounds the decision call and its checks together: the checks and the
@@ -200,6 +217,9 @@ def make_decision(*, repo: AcquisitionRepository, idea: str, snapshot: Compariso
         return DecisionResult.model_validate(saved)
 
     brief = build_brief(snapshot, data, idea, screened)
+    if targeted_checks:
+        readable = {sid: version for sid in brief.titles if (version := full_text_version(data, sid))}
+        brief = brief.model_copy(update={"readable_versions": readable})
     outcome = decide(repo, model, settings, brief)
     stages = [StageUsage(stage="decision", calls=outcome.calls, input_tokens=outcome.input_tokens,
                          output_tokens=outcome.output_tokens, seconds=outcome.seconds)]
@@ -210,6 +230,8 @@ def make_decision(*, repo: AcquisitionRepository, idea: str, snapshot: Compariso
     before = _ledger_tokens(repo, "on_demand")
     budget = MAX_VERIFICATION_CALLS if call_budget is None else max(
         0, min(MAX_VERIFICATION_CALLS, call_budget - outcome.calls))
+    if targeted_checks and draft.candidates:
+        draft.checks = prioritize_checks(draft)
     checks = run_checks(draft.checks, data, investigate, budget - 1 if budget >= 3 else 0)
     after = _ledger_tokens(repo, "on_demand")
     spent = sum(item.calls for item in checks)

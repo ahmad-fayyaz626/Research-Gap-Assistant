@@ -4,6 +4,7 @@ import ipaddress
 import os
 import re
 import socket
+from threading import Lock
 from contextlib import closing
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
@@ -91,6 +92,8 @@ class PdfFetcher:
         self.resolver = resolver
         self.clock = clock
         self.wait = wait
+        self._host_locks = {}
+        self._hosts_guard = Lock()
         self.last_request: dict[str, float] = {}
 
     def fetch(self, location: str, deadline: float) -> tuple[bytes, str]:
@@ -106,14 +109,17 @@ class PdfFetcher:
             # cannot reuse a TLS connection authenticated for another host.
             for hop in range(self.config.max_redirects + 1):
                 ip = public_ip(url, self.resolver)
-                now = self.clock()
-                previous = self.last_request.get(url.host, float("-inf"))
-                pause = max(0, previous + self.config.per_host_interval - now)
-                if now + pause >= deadline:
-                    raise FetchError("transfer_deadline", retryable=self.config.retry_deadlines)
-                if pause:
-                    self.wait(pause)
-                self.last_request[url.host] = self.clock()
+                with self._hosts_guard:
+                    gate = self._host_locks.setdefault(url.host, Lock())
+                with gate:
+                    now = self.clock()
+                    previous = self.last_request.get(url.host, float("-inf"))
+                    pause = max(0, previous + self.config.per_host_interval - now)
+                    if now + pause >= deadline:
+                        raise FetchError("transfer_deadline", retryable=self.config.retry_deadlines)
+                    if pause:
+                        self.wait(pause)
+                    self.last_request[url.host] = self.clock()
                 with httpx.Client(transport=self.transport, trust_env=False) as client:
                     # Connect to the checked address, while TLS and HTTP still identify
                     # the original host. This avoids a second DNS lookup at connect time.

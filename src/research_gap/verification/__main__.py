@@ -83,6 +83,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--vector-path", type=Path, required=True)
     parser.add_argument("--rounds", type=int, choices=range(1, MAX_ROUNDS + 1), default=MAX_ROUNDS,
                         help="critic rounds; may only lower the limit of 2")
+    parser.add_argument("--targeted-checks", action="store_true", help="Use dashboard screening limits")
     parser.add_argument("--burst", type=int, default=5)
     parser.add_argument("--acquisition-seconds", type=float, default=120)
     parser.add_argument("--sequential-index", action="store_true", help="Wait for all critic papers before indexing")
@@ -101,6 +102,7 @@ def main(argv: list[str] | None = None) -> int:
         with run_slot(args.database), build(args, settings) as parts:
             # One run at a time per job database (a second command gets WorkerBusy).
             result = run_verification(**parts, limits=limits, progress=_progress, close_refinements=True,
+                                      targeted_checks=args.targeted_checks,
                                       acquisition_seconds=args.acquisition_seconds, overlap_index=not args.sequential_index)
     except (WorkerBusy, ValueError) as error:
         print(json.dumps({"error": str(error)}), file=sys.stderr)

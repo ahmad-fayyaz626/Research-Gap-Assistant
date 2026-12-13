@@ -59,3 +59,5 @@ The old EV-T00 ("a live probe first") moved to EV-T11. A critic round cannot be 
 | EV-A to EV-F (amendment), EV-G to EV-N (planning review) | As listed in each `task.md` |
 
 Close Milestone 7 only when EV-T10 and EV-T11 are recorded in [verification.md](verification.md).
+
+Test observed 1687-token response, over-limit rejection and replay. Confirm that screening limits do not change other stages.

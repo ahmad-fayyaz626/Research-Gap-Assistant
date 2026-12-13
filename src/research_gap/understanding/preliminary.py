@@ -472,6 +472,13 @@ def ranked_subset(discovery, limit: int | None):
     return tuple(study for study in discovery.selected if study.id in chosen)
 
 
+def dashboard_screen_settings(settings: StrategySettings) -> StrategySettings:
+    """Reserve room for five structured rows. Keep custom sizes and all aggregate limits."""
+    if settings.billing_mode != "included_plan" or settings.output_tokens != 1500:
+        return settings
+    return settings.model_copy(update={"output_tokens": 2048})
+
+
 def balanced_width(count: int) -> int:
     """Spread remaining abstracts across the same number of five-paper calls."""
     groups = (count + 4) // 5

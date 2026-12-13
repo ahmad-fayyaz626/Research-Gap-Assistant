@@ -425,3 +425,9 @@ Live-provider demonstrations, not controlled experiments. The code was at `44b33
   - In 1a, two candidate checks stayed `evidence_found_unverified`.
 - **RD-12.** The arXiv lookup ran once per run and attached an arXiv version for every looked-up ID in all 10 runs. DF-T10 is not needed.
 - **Screening retries.** 3b used 6 screening calls and 5b used 4 (invalid replies retried within the bound).
+
+## Dashboard coverage profile
+52 targeted tests passed across test_dashboard, test_dashboard_map, test_decision_first_engine2, test_decision_first_engine4 and test_acquisition. The local Chromium fixture passed. A single offline acquisition comparison with six distinct hosts returning simulated 403 responses after 500 ms each took 3.39 s sequentially and 1.31 s with three transfers. This measures failed-transfer latency only. Live end-to-end elapsed time, usable evidence yield and gap accuracy remain unmeasured for the new profile.
+
+## Coverage v2
+83 tests passed across decision-first Engines 2 and 4, dashboard and graph, verification ingestion and workflow, and demo reliability. The usage regression accepts a valid 1687-token fixture, rejects 2049 and checks replay. Browser checks used the existing plant report and simulated pending status. The previous live run took 802.4 seconds, analyzed 6 of 45 and lost six screening batches to oversized replies. New live timing and accuracy remain unmeasured.

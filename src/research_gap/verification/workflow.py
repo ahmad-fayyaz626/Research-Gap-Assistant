@@ -21,7 +21,7 @@ from ..gaps.contracts import VerificationCheck
 from ..gaps.decide import full_text_version, run_checks
 from ..jobs.worker import WorkerBusy, worker_slot
 from ..understanding.on_demand import EvidenceBudget, EvidenceRequest, investigate_paper
-from ..understanding.preliminary import critic_studies
+from ..understanding.preliminary import critic_studies, dashboard_screen_settings
 from ..understanding.strategy_contracts import StrategyModel, StrategySettings
 from .contracts import MAX_ROUNDS, MAX_TOTAL_STUDIES, RoundOutcome, VerificationLimits, VerificationResult
 from . import adjudicator
@@ -154,7 +154,8 @@ def run_verification(*, repo: AcquisitionRepository, model: StrategyModel, setti
                      limits: VerificationLimits = VerificationLimits(), progress: Progress = lambda stage, detail: None,
                      clock: Callable[[], float] = time, wait: Callable[[float], None] = sleep,
                      acquisition_seconds: float = 120.0, overlap_index: bool = False, adjudicate: bool = True,
-                     close_refinements: bool = False, rules: str | None = None) -> VerificationResult:
+                     close_refinements: bool = False, rules: str | None = None,
+                     targeted_checks: bool = False) -> VerificationResult:
     """`adjudicate` (EV-O, EV-T12): every reject and retain goes to the evidence adjudicator and fails
     closed to `uncertain` unless upheld. The CLI always adjudicates; `False` keeps the critic layer alone
     (as tested by EV-T09/T10). `rules` (EV-T13; Python only, the CLI has none): the rule set of a fresh
@@ -320,8 +321,9 @@ def run_verification(*, repo: AcquisitionRepository, model: StrategyModel, setti
             # 3. screen, acquire, index, rebuild (screening <= 2 calls)
             gate()
             reserve = limits.model_copy(update={"max_luna_calls": max(0, limits.max_luna_calls - keep)})
+            screen_settings = dashboard_screen_settings(settings) if targeted_checks else settings
             ingested = ingest_round(repo=repo, round_number=round_number, search=search, model=model,
-                                    settings=settings, acquisition=acquisition, index=index,
+                                    settings=screen_settings, acquisition=acquisition, index=index,
                                     index_config_key=index_config_key, ledger=ledger, corpus_before=corpus_before,
                                     snapshot_before=snapshot, data_before=data, limits=reserve,
                                     acquisition_seconds=acquisition_seconds, overlap_index=overlap_index,

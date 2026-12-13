@@ -100,3 +100,7 @@ Engine 3 snapshots are stored by `ComparisonRepository`. The simplest way to rea
 | `tests/comparison/test_abstract_tier.py` | Abstract tier, INV-11 |
 | `tests/test_decision_first_engine4.py` | Brief, validator, verdict rules, checks within budget, quote ladder, runner budget and replay |
 | `tests/test_gap_discovery.py` | GD-01 to GD-07 acceptance cases, enrichment, fallback, interruption replay |
+
+Persist the dashboard profile at submission. Use ranked groups of at most three, limited by remaining target. Respect host pacing, serialize parsing and commit in rank order under the existing job lock. Preserve the stage deadline.
+
+For new dashboard jobs supply readable version availability to the reasoner, prioritize distinct cited studies for the leading candidate, cap enrichment to the reserved budget and display recorded checks and final decisions separately.

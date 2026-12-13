@@ -120,3 +120,5 @@ Exercise these cases offline with frozen provider/discoverable-pool responses (i
 1. **Verification round budget.** `2` rounds max across all candidates; up to `10` new unique attempted studies per round; global run ceiling of `45` total unique attempted studies.
 2. **Balanced search allocation.** Share per-round study slots fairly across active unresolved candidates (`round-robin` per round), issuing at least one counterexample query per unresolved candidate before extra supporting queries.
 3. **Final verdict completeness.** Every active candidate's latest `CandidateRevision` must receive a recorded `Decision` citing the run's `final_corpus_id` before Engine 5 marks the stage complete.
+
+New dashboard screening must accommodate observed five-paper outputs through both screening stages. Preserve validation, call limits and total job budgets.

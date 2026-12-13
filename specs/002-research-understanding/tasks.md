@@ -30,3 +30,5 @@ RU-T02 and RU-T03 can run in parallel after RU-T01. Agree on the owner of each s
 ## Decision-first amendment (approved 2026-12-11)
 
 - DF-T2: sentence-reference screening (`screening_v3`), ranked 12-study subset, bounded concurrent dispatch and decisive full-text acquisition. Pass conditions are in the [decision-first task list](../platform/decision-first/tasks.md).
+
+Test observed 1687-token response, over-limit rejection and replay. Confirm that screening limits do not change other stages.

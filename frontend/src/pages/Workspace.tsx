@@ -298,7 +298,14 @@ export function Workspace({
           ) : report && selected === "Papers" ? (
             <Papers papers={report.papers} saved={saved} bookmark={bookmark} />
           ) : (
-            report && <Results report={report} tab={selected} base={base} />
+            report && (
+              <Results
+                status={job.status}
+                report={report}
+                tab={selected}
+                base={base}
+              />
+            )
           )}
         </>
       )}

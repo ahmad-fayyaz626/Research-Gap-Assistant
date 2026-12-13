@@ -96,9 +96,15 @@ class Run:
                 args = ["--session-id", self.ids.session_id, "--job-id", self.ids.job_id,
                         "--storage", str(self.folder / "sources"), "--vector-path", str(self.folder / "vectors")]
                 if not self.result("gaps"):
-                    self.invoke("gaps", "gaps", args)
+                    profile = self.state.get("acquisition_profile")
+                    extra = ["--screened", "15", "--full-text-target", "8", "--full-text-tries", "15",
+                             "--parallel-downloads"] if profile in {"coverage-v1", "coverage-v2"} else []
+                    if profile == "coverage-v2":
+                        extra.append("--targeted-checks")
+                    self.invoke("gaps", "gaps", args + extra)
                 if (self.result("gaps").get("gaps") or {}).get("candidates") and not self.result("verify"):
-                    self.invoke("verify", "verification", args)
+                    extra = ["--targeted-checks"] if self.state.get("acquisition_profile") == "coverage-v2" else []
+                    self.invoke("verify", "verification", args + extra)
                 self.update(stage="finished")
                 status = "completed"
         except (OSError, subprocess.SubprocessError, ValueError, sqlite3.Error):
@@ -125,7 +131,8 @@ class Workspace:
         repo.initialize()
         ids = repo.submit(request)
         run = Run(folder)
-        run.update(status="queued", stage="discovery", created=time(), elapsed=0)
+        run.update(status="queued", stage="discovery", created=time(), elapsed=0,
+                   acquisition_profile="coverage-v2")
         with self.lock:
             self.runs[ids.job_id] = run
             self.pool.submit(run.execute)

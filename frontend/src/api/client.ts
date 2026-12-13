@@ -54,6 +54,8 @@ type Revision = {
   evidence_ids: string[];
 };
 type Decision = {
+  retention?: "verified" | "provisional" | null;
+  reason_codes?: string[];
   gap_id: string;
   stage: string;
   round_number: number;
@@ -113,6 +115,15 @@ export type Report = {
       evidence: { quotes: string[]; evidence_ids: string[] }[];
     };
     candidates: {
+      support?: string;
+      checks?: {
+        question: string;
+        status: string;
+        reason?: string;
+        answer?: string;
+        study_id: string;
+      }[];
+      contributors?: { study_id: string; strength: string }[];
       statement: string;
       research_question: string;
       evidence: { quotes: string[]; evidence_ids: string[] }[];

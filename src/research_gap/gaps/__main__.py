@@ -32,6 +32,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--full-text-target", type=int, default=FULL_TEXT_TARGET)
     parser.add_argument("--full-text-tries", type=int, default=FULL_TEXT_TRIES)
     parser.add_argument("--acquisition-seconds", type=float, default=240)
+    parser.add_argument("--targeted-checks", action="store_true", help="Plan checks using full-text availability")
+    parser.add_argument("--parallel-downloads", action="store_true", help="Overlap up to three PDF transfers")
     parser.add_argument("--burst", type=int, default=5)
     parser.add_argument("--sequential-index", action="store_true",
                         help="Wait for all papers before indexing instead of overlapping acquisition")
@@ -44,7 +46,7 @@ def main(argv: list[str] | None = None) -> int:
     if not args.database.exists():
         parser.error(f"database not found: {args.database}")
     try:
-        config = FastPathConfig(screened=args.screened, full_text_target=args.full_text_target,
+        config = FastPathConfig(targeted_checks=args.targeted_checks, screened=args.screened, full_text_target=args.full_text_target,
                                 full_text_tries=args.full_text_tries, acquisition_seconds=args.acquisition_seconds)
     except ValueError as error:
         parser.error(str(error))
@@ -73,7 +75,8 @@ def main(argv: list[str] | None = None) -> int:
     load_model_environment()
     acquisition_config = AcquisitionConfig(storage_root=args.storage, retry_deadlines=False, fallback_pages=args.fallback_pages)
     acquisition = AcquisitionService(repo, acquisition_config,
-                                     PdfFetcher(acquisition_config, core_key=core_download_key()))
+                                     PdfFetcher(acquisition_config, core_key=core_download_key()),
+                                     parallel_downloads=args.parallel_downloads)
     settings = configured_field_settings()
     if settings.billing_mode != "included_plan":
         parser.error("the fast path requires the included-plan route")

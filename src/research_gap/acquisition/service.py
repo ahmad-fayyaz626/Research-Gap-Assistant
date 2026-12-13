@@ -1,5 +1,7 @@
 """Turn a ranked discovery shortlist into durable, versioned source documents."""
 
+from concurrent.futures import ThreadPoolExecutor
+from threading import Lock
 from contextlib import AbstractContextManager, nullcontext
 import json
 from typing import Callable
@@ -45,10 +47,13 @@ def _write_atomic(path: Path, data: bytes) -> None:
 
 
 class AcquisitionService:
-    def __init__(self, repository: AcquisitionRepository, config: AcquisitionConfig, fetcher: PdfFetcher):
+    def __init__(self, repository: AcquisitionRepository, config: AcquisitionConfig, fetcher: PdfFetcher,
+                 *, parallel_downloads: bool = False):
         self.repository = repository
         self.config = config
         self.fetcher = fetcher
+        self.parallel_downloads = parallel_downloads
+        self._parser_lock = Lock()
 
     def run(self, discovery: DiscoveryResult, *, seconds: float,
             full_text_studies: tuple[str, ...] | None = None,
@@ -100,21 +105,42 @@ class AcquisitionService:
         else:
             order = list(studies)
         # Finish any work on committed documents before releasing the single-job lock.
-        with worker_slot(self.repository.jobs.path), (consumer or nullcontext()) as submit:
-            for study in order:
+        parallel = self.parallel_downloads and selective and limit == 25
+        pool = ThreadPoolExecutor(max_workers=3) if parallel else nullcontext()
+        pending = {}
+        with worker_slot(self.repository.jobs.path), (consumer or nullcontext()) as submit, pool as workers:
+            for position, study in enumerate(order):
                 if study.id in outcomes:
                     continue
                 saved = self.repository.get(study.id)
                 if saved is None:
                     wanted = not selective or (study.id in full_text_studies and sum(
                         item.document.availability == "full_text" for item in outcomes.values()) < full_text_target)
-                    if wanted and self.fetcher.clock() >= deadline:
-                        time_limit_reached = True
-                        break
-                    if not self.repository.admit(study.id, stable_key(study.model_dump_json()), limit):
-                        cap_reached = True
-                        continue
-                    saved = self._acquire(study, deadline) if wanted else self._abstract_only(study)
+                    if wanted and workers is not None:
+                        # Reserve in rank order. Every pending study could succeed, so never
+                        # schedule more work than the number of remaining full-text slots.
+                        remaining = full_text_target - sum(
+                            item.document.availability == "full_text" for item in outcomes.values())
+                        for candidate in order[position:position + min(3, remaining)]:
+                            if candidate.id in pending:
+                                continue
+                            if (candidate.id not in full_text_studies or self.fetcher.clock() >= deadline
+                                    or self.repository.get(candidate.id) is not None):
+                                break
+                            if not self.repository.admit(candidate.id, stable_key(candidate.model_dump_json()), limit):
+                                cap_reached = True
+                                break
+                            pending[candidate.id] = workers.submit(self._acquire, candidate, deadline)
+                    if study.id in pending:
+                        saved = pending.pop(study.id).result()
+                    else:
+                        if wanted and self.fetcher.clock() >= deadline:
+                            time_limit_reached = True
+                            break
+                        if not self.repository.admit(study.id, stable_key(study.model_dump_json()), limit):
+                            cap_reached = True
+                            continue
+                        saved = self._acquire(study, deadline) if wanted else self._abstract_only(study)
                     if saved is None:
                         time_limit_reached = True
                         break
@@ -155,12 +181,14 @@ class AcquisitionService:
                         return None
                     continue
                 data, source_url = downloaded
-                remaining = deadline - self.fetcher.clock()
-                if remaining <= 0:
-                    return None
                 try:
-                    representation = process_pdf(data, repository=self.repository, config=self.config,
-                                                 study_id=study.id, version_id=record.version_id, seconds=remaining)
+                    # Only transfers overlap. Charge time waiting for the parser to the same deadline.
+                    with self._parser_lock:
+                        remaining = deadline - self.fetcher.clock()
+                        if remaining <= 0:
+                            return None
+                        representation = process_pdf(data, repository=self.repository, config=self.config,
+                                                     study_id=study.id, version_id=record.version_id, seconds=remaining)
                 except ParseError as error:
                     failed = self._outcome(study, record, data, source_url, reason=str(error), failed_page=error.page)
                     if failed_parse is None or (record.abstract and not failed_parse.document.abstract):

@@ -82,3 +82,5 @@ Screen the available abstracts with the existing model adapter and SQLite call l
 Step 1 adds field evidence metadata and the principal-result slot to the existing profiles. Check old checkpoints, explicit unknowns, independent question annotations, and a one-call verification budget that goes to the principal result.
 
 Step 2 joins the saved screening, acquisition, index and verified profiles by job, study and exact version. Exercise the handoff with two versions of a study, where only one has verified claims.
+
+Reserve 2048 output tokens per standard five-paper screening request in the targeted dashboard profile only. Preserve smaller explicit limits, original controls and replay settings.

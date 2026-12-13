@@ -256,6 +256,20 @@ class SeededDecisionTests(unittest.TestCase):
                              settings=self.settings, investigate=investigate,
                              rebuild=lambda: (self.snapshot, self.data), screened=("edgevit",))
 
+    def test_targeted_checks_use_readable_versions_and_distinct_studies(self):
+        from research_gap.gaps.decide import prioritize_checks
+        brief = BRIEF.model_copy(update={"readable_versions": {"a": BRIEF.evidence[0].version_id}})
+        a, b = brief_payload(brief)["studies"]
+        self.assertIn("E1", a["checkable_ids"])
+        self.assertFalse(b["readable_full_text"])
+        self.assertEqual(b["checkable_ids"], [])
+        self.assertNotIn("checkable_ids", brief_payload(BRIEF)["studies"][0])
+        draft = validate_reply(reply("gap_candidates", candidates=[
+            candidate(evidence=("E1", "E3"), checks=[check("a", "metrics"), check("a"), check("b", "limitations")])
+        ]), brief)
+        self.assertEqual([(c.study_id, c.field) for c in prioritize_checks(draft)],
+                         [("a", "methods"), ("b", "limitations"), ("a", "metrics")])
+
     def test_brief_lists_cited_evidence_and_unknowns_without_raw_identifiers(self):
         brief = build_brief(self.snapshot, self.data, IDEA)
         self.assertEqual([(item.alias, item.field, item.tier) for item in brief.evidence],

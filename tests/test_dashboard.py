@@ -57,11 +57,14 @@ class DashboardTests(TestCase):
             if name == "discovery":
                 discovery(run, ask=len(calls) == 1)
             elif name == "gaps":
+                self.assertEqual(args[-1][-8:], ["--screened", "15", "--full-text-target", "8",
+                                                 "--full-text-tries", "15", "--parallel-downloads", "--targeted-checks"])
                 if calls.count("gaps") == 1:
                     raise OSError()
                 (run.folder / "gaps.json").write_text(json.dumps({
                     **run.ids.model_dump(), "gaps":{"candidates":[{}]}}))
             else:
+                self.assertEqual(args[-1][-1], "--targeted-checks")
                 (run.folder / "verify.json").write_text(json.dumps({**run.ids.model_dump(), "status":"partial"}))
 
         with mock.patch.object(Run, "invoke", invoke):

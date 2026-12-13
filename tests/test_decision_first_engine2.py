@@ -154,6 +154,42 @@ class ScreeningRunTests(unittest.TestCase):
     def completed(self, discovery):
         return patch.object(self.jobs, "view", return_value=SimpleNamespace(status="completed", discovery=discovery))
 
+    def test_dashboard_screening_accepts_observed_usage_but_enforces_reservation(self):
+        from research_gap.understanding.preliminary import dashboard_screen_settings
+
+        original = field_settings()
+        settings = dashboard_screen_settings(original)
+        self.assertEqual(settings.job_tokens, original.job_tokens)
+        self.assertEqual(original.output_tokens, 1500)
+        self.assertEqual(dashboard_screen_settings(field_settings(output_tokens=900)).output_tokens, 900)
+        sent = []
+
+        class Model:
+            route = settings.model
+            identity = "screening-usage-test"
+            burst = 1
+
+            def input_size(self, payload):
+                return 3000
+
+            def complete(self, payload, timeout):
+                papers = json.loads(payload["messages"][1]["content"])["papers"]
+                sent.append(payload["max_completion_tokens"])
+                return InferenceReply(served_model=self.route, input_tokens=1500,
+                    output_tokens=1687 if len(sent) == 1 else 2049,
+                    content=json.dumps({"papers": [{"study_id": p["study_id"], "principal_result": None,
+                        "observations": [{"field": "methods", "value": "Method used", "sentences": ["S1"]}]}
+                        for p in papers]}))
+
+        with self.completed(self.discovery(10)):
+            def run():
+                return run_preliminary_profiles(self.repo, Model(), settings, sentence_references=True, limit=10)
+            result = run()
+            self.assertEqual(sum(p.status == "screened" for p in result.papers), 5)
+            self.assertEqual(sum(p.reason == "oversized_response" for p in result.papers), 5)
+            self.assertEqual(run().papers, result.papers)
+            self.assertEqual(sent, [2016, 2016])
+
     def test_ranked_subset_concurrent_batches_and_replay(self):
         discovery = self.discovery(9)
         settings = field_settings(output_tokens=4000)
@@ -370,6 +406,32 @@ class SelectiveAcquisitionTests(unittest.TestCase):
         self.assertEqual(statuses, [item.study_id for item in batch.outcomes])
         self.assertEqual(self.requests, ["/first.pdf"])
         self.assertEqual(batch.attempted_studies, 4)
+
+    def test_parallel_transfers_stop_at_target_and_replay_in_order(self):
+        self.acquisition.parallel_downloads = True
+        gate = threading.Barrier(2)
+        with pymupdf.open() as pdf:
+            pdf.new_page().insert_text((36, 62), "Fixture: the method reduced latency.")
+            data = pdf.tobytes()
+
+        def response(request):
+            self.requests.append(request.url.path)
+            if request.url.path in ("/first.pdf", "/second.pdf"):
+                gate.wait(timeout=10)
+            if request.url.path == "/first.pdf":
+                return httpx.Response(403)
+            return httpx.Response(200, headers={"Content-Type": "application/pdf"}, content=data)
+
+        self.acquisition.fetcher.transport = httpx.MockTransport(response)
+        def run():
+            return self.acquisition.run(self.discovery, seconds=60,
+                                        full_text_studies=("first", "second", "other"), full_text_target=2)
+        batch = run()
+        self.assertEqual([o.study_id for o in batch.outcomes], ["first", "second", "other", "nopdf"])
+        self.assertEqual(batch.outcomes[0].failure_reason, "http_403")
+        self.assertEqual(sum(o.document.availability == "full_text" for o in batch.outcomes), 2)
+        self.assertEqual(run().outcomes, batch.outcomes)
+        self.assertCountEqual(self.requests, ["/first.pdf", "/second.pdf", "/other.pdf"])
 
     def test_full_text_only_until_target_and_replay(self):
         run = lambda: self.acquisition.run(self.discovery, seconds=60,  # noqa: E731

@@ -53,3 +53,5 @@ On 2026-12-13 the frontend production build passed. From the repository root wit
 A separate GET-only local preview followed one running job through 11 requests across three sources, 25 shortlisted studies with 33 source versions, and 48 links at comparison time. These are intermediate counts. Verification can add studies or change the snapshot. The expanded view passed keyboard dismissal and citation checks in Chromium.
 
 The previous server can still display shortlisted papers and completed report graphs after a browser refresh. Load the updated dashboard process once the queue is idle to see search requests and comparison snapshots during a run. No model calls are required to render the graph.
+
+The production build passed. Chromium verified pending labels with simulated progress and the saved plant report with one verified retention and one uncertain result. Confirmed six skipped checks and opened a highlighted citation.

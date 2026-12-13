@@ -72,3 +72,9 @@ Measured (DF-T9, 2026-12-12): 10 live runs on 5 ideas, all completed. The 95th p
 ## Unchanged
 
 Exact study and version scope, immutable citations and corpus snapshots, distinct `unreported`, `insufficient_evidence` and `unavailable` states, the Luna-only route, six calls per rolling minute, one active analysis per database, the 25 and 45 study budgets, and the rule that abstract-only gaps stay tentative.
+
+## Dashboard coverage
+New interactive jobs screen up to 15 ranked abstracts and seek eight full texts among up to 15 eligible studies. Retain inaccessible studies with explicit coverage limits. Keep evidence rules, control runs and existing jobs unchanged.
+
+## Actionable verification
+Distinguish initial idea support from independent literature decisions. Use readable cited evidence where relevant, preserve conflicting results and unknowns. Pending, interrupted and completed jobs must be distinguishable.

@@ -29,7 +29,7 @@ from ..understanding.on_demand import EvidenceBudget, EvidenceRequest, investiga
 from threading import Thread
 
 from ..acquisition.service import _pdf_locations
-from ..understanding.preliminary import run_preliminary_profiles
+from ..understanding.preliminary import dashboard_screen_settings, run_preliminary_profiles
 from ..understanding.strategy_contracts import StrategySettings
 from .contracts import DecisionResult, StageUsage, VerificationCheck
 from .decide import make_decision
@@ -55,6 +55,7 @@ class FastPathConfig:
     full_text_target: int = FULL_TEXT_TARGET
     full_text_tries: int = FULL_TEXT_TRIES
     acquisition_seconds: float = 240
+    targeted_checks: bool = False
 
     def __post_init__(self):
         if not 1 <= self.screened <= 25:
@@ -138,7 +139,8 @@ def prepare(*, repo: AcquisitionRepository, acquisition, index, model, settings:
 
     started = monotonic()
     options = {"balance": True} if balance_screening else {}
-    screening = run_preliminary_profiles(repo, model, settings, sentence_references=True, limit=config.screened,
+    screen_settings = dashboard_screen_settings(settings) if config.targeted_checks else settings
+    screening = run_preliminary_profiles(repo, model, screen_settings, sentence_references=True, limit=config.screened,
                                          **options)
     timings.append(StageUsage(stage="screen", calls=screening.usage.calls, input_tokens=screening.usage.input_tokens,
                               output_tokens=screening.usage.output_tokens, seconds=round(monotonic() - started, 2)))
@@ -219,6 +221,7 @@ def run_fast_path(*, repo: AcquisitionRepository, acquisition, index, model, set
                            model=model, settings=decision_settings(settings), investigate=investigate,
                            rebuild=ready.rebuild, screened=ready.screened,
                            unscreened=ready.screening.unscreened_study_ids,
+                           targeted_checks=config.targeted_checks,
                            call_budget=MAX_LUNA_CALLS - GAP_RESERVE - ready.screening.usage.calls)
     progress("decide", {"verdict": result.verdict, "tier": result.evidence_tier,
                         "calls": sum(item.calls for item in result.stages)})
@@ -236,10 +239,16 @@ def run_fast_path(*, repo: AcquisitionRepository, acquisition, index, model, set
     ranked = [study.id for study in sorted(ready.discovery.selected, key=lambda study: (study.rank, study.id))
               if study.id in set(ready.screened)]
     first = [result.counterexample.study_id] if result.counterexample else []
+    available = max(0, MAX_LUNA_CALLS - used)
+    if config.targeted_checks:
+        # Spend the reserved reads on relevant papers first. Unused check calls need
+        # not turn into serial limitation reads on unrelated papers.
+        first.extend(ref.study_id for candidate in result.candidates for ref in candidate.evidence)
+        available = min(available, GAP_RESERVE)
     order = tuple(dict.fromkeys([*first, *ranked]))
     gaps = discover_gaps(repo=repo, idea=ready.discovery.idea, snapshot=snapshot, data=data, model=model,
                          settings=decision_settings(settings), verdict=result,
-                         max_calls=max(0, MAX_LUNA_CALLS - used), investigate=investigate,
+                         max_calls=available, investigate=investigate,
                          rebuild=ready.rebuild, studies=order)
     progress("gaps", {"status": gaps.status, "signals": len(gaps.signals), "candidates": len(gaps.candidates),
                       "fallback": gaps.fallback_used, "calls": gaps.model_calls, "seconds": gaps.elapsed_seconds})

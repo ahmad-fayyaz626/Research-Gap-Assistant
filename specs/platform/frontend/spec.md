@@ -68,3 +68,6 @@ The local presentation build also supports read-only M3 and M4 demonstration fol
 ## Live research map
 
 Show committed searches, then selected studies, then the most recent saved comparison. Only a saved comparison edge can represent a research claim. Identify evidence tier, polarity and version. A selection or query does not establish support. Empty and interrupted stages must never show fabricated data.
+
+## Actionable verification
+Distinguish initial idea support from independent literature decisions. Use readable cited evidence where relevant, preserve conflicting results and unknowns. Pending, interrupted and completed jobs must be distinguishable.

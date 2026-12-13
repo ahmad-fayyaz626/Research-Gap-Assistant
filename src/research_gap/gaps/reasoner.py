@@ -41,13 +41,27 @@ class ReasonerOutcome:
     seconds: float
 
 
+def decision_instruction(brief: DecisionBrief) -> str:
+    if brief.readable_versions is None:
+        return INSTRUCTION
+    return INSTRUCTION + (
+        " Address the strongest counterexample even if only its abstract is available. "
+        "For a gap, prefer one precise, testable claim grounded in two independent relevant studies "
+        "when warranted. Cite only necessary evidence, including contrary findings. Never substitute "
+        "a less relevant study for accessibility. checkable_ids identify evidence on the readable version, "
+        "not verified facts. For the leading gap, plan one atomic check per distinct readable cited study "
+        "before any second check. Use the exact cited field and ask whether the text explicitly confirms "
+        "the cited fact or limitation. Avoid compound questions or hypothetical experiments. "
+        "Skip checks for unavailable texts. Keep the rationale under 350 characters in complete sentences.")
+
+
 def fitted_brief_payload(brief: DecisionBrief, model: StrategyModel, settings: StrategySettings) -> dict:
     """The brief with the longest quote cut whose request fits the context. A brief that fits at the
     default cut is unchanged, so stored decisions replay. If none fits, the shortest is returned and
     the call is refused as `context_limit` as before."""
     for limit in QUOTE_LADDER:
         evidence = brief_payload(brief, limit)
-        size = model.input_size(build_payload(settings, INSTRUCTION, evidence, DecisionReply))
+        size = model.input_size(build_payload(settings, decision_instruction(brief), evidence, DecisionReply))
         if size + settings.output_tokens <= settings.context_tokens:
             break
     return evidence
@@ -56,7 +70,7 @@ def fitted_brief_payload(brief: DecisionBrief, model: StrategyModel, settings: S
 def decide(repo: AcquisitionRepository, model: StrategyModel, settings: StrategySettings,
            brief: DecisionBrief) -> ReasonerOutcome:
     return structured_call(repo, model, settings, strategy="decision", document="@decision", phase="decision",
-                           revision=DECISION_REVISION, instruction=INSTRUCTION,
+                           revision=DECISION_REVISION, instruction=decision_instruction(brief),
                            evidence=fitted_brief_payload(brief, model, settings),
                            schema=DecisionReply, evidence_ids=(brief.snapshot_id,))
 

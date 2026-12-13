@@ -79,7 +79,7 @@ The planner, paper analyst, gap reasoner, and critic have distinct decision resp
 | --- | --- |
 | Initial unique studies | 25 |
 | Studies screened on the decision-first path | 12 top-ranked (10–15) |
-| Full-text documents on the decision-first path | 3, trying at most 6 studies |
+| Full-text documents on the decision-first path | CLI control targets 3 from 6. New dashboard jobs use the coverage profile below. |
 | Luna calls on the decision-first path, after discovery | At most 18 (amended 2026-12-12 from 15) |
 | Targeted verification calls for the decision | At most 6, never taken from the gap reserve |
 | Luna calls reserved for literature gaps | 8 (2 for synthesis and support, up to 6 for limitation reads) |
@@ -87,6 +87,8 @@ The planner, paper analyst, gap reasoner, and critic have distinct decision resp
 | Verification rounds shared across all candidates | 2 |
 | Additional unique studies per round, across all candidates | Up to 10 |
 | Total unique studies attempted per run | At most 45 |
+
+Dashboard coverage profile (2026-12-13). New interactive jobs screen 15 of 25 studies and seek up to eight full texts from 15 eligible screened studies with up to three simultaneous transfers. This overrides the screening and acquisition defaults above only for those jobs. Existing jobs and controlled experiments retain their settings. New coverage-v2 dashboard jobs reserve 2,048 output tokens per five-study screening call in both screening phases instead of the standard 1,500. Total job limits and evidence standards stay unchanged. The decision model receives full-text availability and same-version evidence aliases. The literature stage uses at most its eight reserved calls. The UI separates the initial idea assessment from independently adjudicated literature candidates.
 
 Also bound model calls, tokens, elapsed time, and retries. Engine 2 limits Luna to six dispatches per rolling minute using a 62-second safety window and persists timing before network I/O. Up to five dispatches may be in flight together within that window. Unresolved reservations remain charged on restart. Stop dispatch on payment or quota errors. Keep paid providers and fallback routes disabled for Engine 2. Track model identity, usage, missing telemetry, and duration. Report incomplete searches as coverage limits.
 

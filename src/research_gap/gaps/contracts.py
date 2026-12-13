@@ -74,6 +74,8 @@ class EvidenceRef(Contract):
 
 
 class DecisionBrief(Contract):
+    # None preserves the original control prompt. An empty map means no readable PDFs.
+    readable_versions: dict[str, str] | None = None
     idea: Text
     snapshot_id: Text
     evidence: tuple[EvidenceRef, ...]

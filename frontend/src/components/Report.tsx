@@ -152,10 +152,12 @@ function Drawer({ url, close }: { url: string; close: () => void }) {
   );
 }
 export function Results({
+  status,
   report: r,
   tab,
   base,
 }: {
+  status: string;
   report: Report;
   tab: string;
   base: string;
@@ -163,16 +165,44 @@ export function Results({
   const [key, set] = useState("");
   const g = r.gaps,
     v = r.verify;
-  const cite = (ids: string[]) => (
-    <div className="chips">
-      {ids.map((id, i) => (
-        <button key={id} onClick={() => set(id)}>
-          <Quote size={13} />
-          Source {i + 1}
-        </button>
-      ))}
-    </div>
-  );
+  const pending = status === "running" || status === "queued";
+  const candidates = g.gaps?.candidates ?? [];
+  const decided = candidates.filter(
+    ({ revision }) => v.final?.[revision.gap_id],
+  ).length;
+  function decisionLabel(id: string) {
+    const d = v.final?.[id];
+    if (!d) return pending ? "Verification in progress" : "No final decision";
+    switch (d.decision.outcome) {
+      case "retain":
+        return d.retention === "verified"
+          ? "Retained with verified evidence"
+          : d.retention === "provisional"
+            ? "Retained provisionally"
+            : "Retained";
+      case "reject":
+        return "Rejected";
+      case "refine":
+        return "Needs refinement";
+      default:
+        return "Uncertain";
+    }
+  }
+  const cite = (ids: string[]) =>
+    status !== "completed" ? (
+      ids.length ? (
+        <small>Source passages available after completion</small>
+      ) : null
+    ) : (
+      <div className="chips">
+        {ids.map((id, i) => (
+          <button key={id} onClick={() => set(id)}>
+            <Quote size={13} />
+            Source {i + 1}
+          </button>
+        ))}
+      </div>
+    );
   const fields = Object.keys(r.rows[0]?.cells || {});
   return (
     <>
@@ -185,15 +215,69 @@ export function Results({
       )}
       {tab === "Findings" && (
         <>
+          {!!candidates.length && (
+            <section className="card">
+              <small>ENGINE 5 · INDEPENDENT VERIFICATION</small>
+              <p>
+                These are research questions drawn from limitations in the
+                papers. Engine 5 searches for additional studies that support or
+                challenge each one.
+              </p>
+              <strong>
+                {pending
+                  ? "Checking additional studies…"
+                  : decided
+                    ? `${decided} of ${candidates.length} candidates have a recorded decision`
+                    : "No final decision recorded"}
+              </strong>
+              {v.status && (
+                <p>
+                  {human(v.status)} · {human(v.stop_reason)} ·{" "}
+                  {v.analyzed_studies} studies analyzed out of{" "}
+                  {v.attempted_studies} attempted. Decisions apply only to the
+                  evidence reviewed.
+                </p>
+              )}
+              <div className="chips">
+                {candidates.map(({ revision }, index) => (
+                  <button
+                    key={revision.gap_id}
+                    onClick={() =>
+                      document
+                        .getElementById("gap-" + index)
+                        ?.scrollIntoView({ block: "center" })
+                    }
+                  >
+                    Gap {index + 1} · {decisionLabel(revision.gap_id)}
+                  </button>
+                ))}
+              </div>
+            </section>
+          )}
           <section className="card verdict">
-            <small>IDEA ASSESSMENT</small>
-            <h2>{human(g.verdict)}</h2>
+            <small>ENGINE 4 · INITIAL IDEA ASSESSMENT</small>
+            <h2>
+              {g.verdict === "gap_tentative"
+                ? "Possible gap in the initial studies"
+                : human(g.verdict)}
+            </h2>
             <strong>
               {g.evidence_tier === "abstract"
                 ? "Abstract evidence · not verified in full text"
                 : human(g.evidence_tier) + " evidence"}
             </strong>
-            <p>{g.rationale}</p>
+            <p>
+              {g.rationale?.length === 600 && !/[.!?]$/.test(g.rationale)
+                ? g.rationale.replace(/[^.!?]+$/, "")
+                : g.rationale}
+            </p>
+            {g.verdict === "gap_tentative" && (
+              <p>
+                Establishing a gap requires verified support from at least two
+                distinct studies and verification of every contributing field.
+                Expand a question to see its checks.
+              </p>
+            )}
             {g.counterexample && (
               <>
                 <h3>{g.counterexample.title}</h3>
@@ -210,6 +294,31 @@ export function Results({
               <details key={i}>
                 <summary>{c.research_question || c.statement}</summary>
                 <p>{c.statement}</p>
+                {c.contributors && (
+                  <p>
+                    {
+                      new Set(
+                        c.contributors
+                          .filter((x) => x.strength === "verified_basis")
+                          .map((x) => x.study_id),
+                      ).size
+                    }
+                    {" of "}
+                    {new Set(c.contributors.map((x) => x.study_id)).size} cited
+                    studies have a verified contribution.
+                  </p>
+                )}
+                {c.checks?.map((check, k) => (
+                  <p key={k}>
+                    <b>
+                      {check.reason === "no_indexed_full_text"
+                        ? "Skipped · no readable full text"
+                        : human(check.answer || check.reason || check.status)}
+                    </b>
+                    {" — "}
+                    {check.question}
+                  </p>
+                ))}
                 {c.evidence.map((e, j) => (
                   <blockquote key={j}>
                     {e.quotes.join(" … ")}
@@ -219,7 +328,7 @@ export function Results({
               </details>
             ))}
           </section>
-          <h2>Literature gaps</h2>
+          <h2>Literature gap candidates</h2>
           {!g.gaps?.candidates.length && (
             <p className="empty">
               No candidates qualified for verification in this search.
@@ -231,14 +340,13 @@ export function Results({
             const last =
               revs.find((x) => x.id === d?.decision.revision_id) || a;
             return (
-              <article key={a.id} className="card">
+              <article id={"gap-" + i} key={a.id} className="card">
                 <div className="bar">
                   <small>
-                    GAP 0{i + 1} · {human(m.attribution)} ·{" "}
-                    {m.qualitative_strength}
+                    GAP 0{i + 1} · {human(m.attribution)}
                   </small>
                   <span className={"pill " + d?.decision.outcome}>
-                    {human(d?.decision.outcome || "unverified")}
+                    {decisionLabel(a.gap_id)}
                   </span>
                 </div>
                 <h3>{last.question}</h3>
@@ -251,9 +359,14 @@ export function Results({
                 <p>{last.claim}</p>
                 <p>{last.rationale}</p>
                 {cite(last.evidence_ids)}
-                {m.scope_notes.map((s) => (
-                  <small key={s}>{s}</small>
-                ))}
+                <details>
+                  <summary>
+                    Initial evidence · {human(m.qualitative_strength)}
+                  </summary>
+                  {m.scope_notes.map((s) => (
+                    <small key={s}>{s}</small>
+                  ))}
+                </details>
                 {d && (
                   <>
                     <h4>
@@ -264,6 +377,9 @@ export function Results({
                         ? d.decision.reason
                         : "Incomplete saved explanation. Check the evidence below."}
                     </p>
+                    {d.reason_codes?.map((code) => (
+                      <small key={code}>{human(code)}</small>
+                    ))}
                     <div className="columns">
                       {[
                         d.decision.supporting_ids,

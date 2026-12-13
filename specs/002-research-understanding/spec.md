@@ -109,3 +109,5 @@ python -m research_gap.understanding.field_profiles --stage evidence --database 
 ~~~
 
 Use --version-id for an acquired alternate version of the named study. Use --evidence-calls and --evidence-iterations to set the request bounds. The shared job budget remains in RG_ENGINE2_SETTINGS. The stage returns pending work and does not index other papers.
+
+New dashboard screening must accommodate observed five-paper outputs through both screening stages. Preserve validation, call limits and total job budgets.

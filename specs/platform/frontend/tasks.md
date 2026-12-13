@@ -26,3 +26,5 @@ Close Milestone 8 after `npm test`, `npm run build`, XSS checks, and the local e
 Test new submission, progress, reload, clarification, archived evidence, safe rendering and mobile layouts.
 
 - Verify search and shortlist transitions, snapshot isolation, exact link counts, selection, mobile fit, citation access and reduced motion.
+
+Check unavailable studies, multi-study checks, no extra calls, provisional retention, pending status, replay and the completed report.
